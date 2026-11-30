@@ -589,10 +589,10 @@ export function InvoiceDesignerCanvas({
           <div className="absolute inset-0" style={{ pointerEvents: "none" }}>
             {Array.from({ length: Math.ceil(CANVAS_WIDTH / GRID_SIZE) }).map((_, i) => (
               <div key={i} className="absolute top-0 bottom-0 w-px bg-gray-100" style={{ left: i * GRID_SIZE }} />
-            )}
+            ))}
             {Array.from({ length: Math.ceil(CANVAS_HEIGHT / GRID_SIZE) }).map((_, i) => (
               <div key={i} className="absolute left-0 right-0 h-px bg-gray-100" style={{ top: i * GRID_SIZE }} />
-            )}
+            ))}
           </div>
 
           {/* Margins */}
