@@ -254,6 +254,7 @@ export default function EditarPlantillaPage({
           </Link>
         </div>
       </form>
+      ) : null}
 
       <form action={importarPlantilla} className="flex flex-col gap-4 max-w-2xl">
         <fieldset className="flex flex-col gap-3">
