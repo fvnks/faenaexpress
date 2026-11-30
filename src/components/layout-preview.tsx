@@ -17,7 +17,7 @@ interface LayoutPreviewProps {
 }
 
 // Mapeo de nombres de campo a etiquetas cortas para la preview
-const FIELD_LABELS: Record<string, string> = {
+export const FIELD_LABELS: Record<string, string> = {
   mostrarEmpresa: "Empresa",
   mostrarRUT: "RUT",
   mostrarDireccion: "Dirección",
