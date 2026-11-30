@@ -66,7 +66,13 @@ const styles = StyleSheet.create({
   num: { textAlign: "right", fontFamily: "Courier" },
   desc: { fontSize: 8.5 },
   sku: { fontSize: 7, color: "#8A8A8A", fontFamily: "Courier", marginTop: 2 },
-  totals: { width: 300, marginLeft: "auto", marginTop: 26 },
+  totalsRow: {
+    flexDirection: "row", justifyContent: "flex-end", alignItems: "flex-start",
+    gap: 10, marginTop: 26,
+  },
+  totals: { width: 300 },
+  qrBlock: { width: 120, alignItems: "center" },
+  qrCaption: { fontSize: 6.5, color: "#8A8A8A", textAlign: "center", marginTop: 3 },
   totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2 },
   totalLabel: { fontSize: 8 },
   totalVal: { fontSize: 8, fontFamily: "Courier" },
@@ -90,7 +96,7 @@ const styles = StyleSheet.create({
     flexDirection: "row", justifyContent: "space-between",
   },
   barText: { color: "#8A8A8A", fontSize: 7, fontFamily: "Courier" },
-  stamp: { width: 130 },
+  stamp: { width: 110 },
 });
 
 type Config = Record<string, boolean | undefined>;
@@ -130,6 +136,8 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
   // Una nota no se paga: se aplica contra otro documento (lib/ledger.ts).
   const showBalance = invoiceData.erpBalanceVisible !== false;
   const showTimbre = invoiceData.erpTimbreVisible !== false;
+  // El timbre va junto a los totales, no en el pie.
+  const qr = showTimbre && invoiceData.qrCodeIsVisible ? invoiceData.qrCodeData ?? "" : "";
 
   const emisorNombre = visible("mostrarEmpresa") ? emisor.name : "";
   const emisorMeta = [
@@ -268,40 +276,42 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
             </View>
           ) : null}
 
-          {showTotales ? (
-            <View style={styles.totals}>
-              <View style={styles.totalRow}><Text style={styles.totalLabel}>Neto</Text><Text style={styles.totalVal}>{formatCLP(neto)}</Text></View>
-              {exento > 0 && visible("mostrarExento") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Exento</Text><Text style={styles.totalVal}>{formatCLP(exento)}</Text></View> : null}
-              <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>IVA ({String(tasa).replace(".", ",")}%)</Text>
-                <Text style={styles.totalVal}>{formatCLP(iva)}</Text>
-              </View>
-              {recargo > 0 && visible("mostrarRecargo") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Recargo</Text><Text style={styles.totalVal}>{formatCLP(recargo)}</Text></View> : null}
-              {fuel > 0 ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Imp. específico</Text><Text style={styles.totalVal}>{formatCLP(fuel)}</Text></View> : null}
-              {retention > 0 && visible("mostrarRetencion") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Retención</Text><Text style={styles.totalVal}>− {formatCLP(retention)}</Text></View> : null}
-              <View style={styles.totalFinal}><Text style={styles.totalFinalLabel}>Total</Text><Text style={styles.totalFinalVal}>{formatCLP(total)}</Text></View>
-              {montoLetras ? <Text style={styles.totalLetras}>{montoLetras}</Text> : null}
-              {pagado > 0 && showBalance && visible("mostrarPagado") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pagado</Text><Text style={styles.totalVal}>{formatCLP(pagado)}</Text></View> : null}
-              {pagado > 0 && showBalance && visible("mostrarPendiente") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pendiente</Text><Text style={styles.totalVal}>{formatCLP(pendiente)}</Text></View> : null}
+          {showTotales || qr ? (
+            <View style={styles.totalsRow}>
+              {showTotales ? (
+                <View style={styles.totals}>
+                  <View style={styles.totalRow}><Text style={styles.totalLabel}>Neto</Text><Text style={styles.totalVal}>{formatCLP(neto)}</Text></View>
+                  {exento > 0 && visible("mostrarExento") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Exento</Text><Text style={styles.totalVal}>{formatCLP(exento)}</Text></View> : null}
+                  <View style={styles.totalRow}>
+                    <Text style={styles.totalLabel}>IVA ({String(tasa).replace(".", ",")}%)</Text>
+                    <Text style={styles.totalVal}>{formatCLP(iva)}</Text>
+                  </View>
+                  {recargo > 0 && visible("mostrarRecargo") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Recargo</Text><Text style={styles.totalVal}>{formatCLP(recargo)}</Text></View> : null}
+                  {fuel > 0 ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Imp. específico</Text><Text style={styles.totalVal}>{formatCLP(fuel)}</Text></View> : null}
+                  {retention > 0 && visible("mostrarRetencion") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Retención</Text><Text style={styles.totalVal}>− {formatCLP(retention)}</Text></View> : null}
+                  <View style={styles.totalFinal}><Text style={styles.totalFinalLabel}>Total</Text><Text style={styles.totalFinalVal}>{formatCLP(total)}</Text></View>
+                  {montoLetras ? <Text style={styles.totalLetras}>{montoLetras}</Text> : null}
+                  {pagado > 0 && showBalance && visible("mostrarPagado") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pagado</Text><Text style={styles.totalVal}>{formatCLP(pagado)}</Text></View> : null}
+                  {pagado > 0 && showBalance && visible("mostrarPendiente") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pendiente</Text><Text style={styles.totalVal}>{formatCLP(pendiente)}</Text></View> : null}
+                </View>
+              ) : null}
+              {qr ? (
+                <View style={styles.qrBlock}>
+                  {/* eslint-disable-next-line jsx-a11y/alt-text */}
+                  <Image src={qr} style={styles.stamp} />
+                  <Text style={styles.qrCaption}>PDF417 SII · código de referencia</Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
         </View>
 
         <View style={styles.footer} fixed>
-          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
-            {showTimbre && invoiceData.qrCodeIsVisible && invoiceData.qrCodeData ? (
-              <View>
-                {/* eslint-disable-next-line jsx-a11y/alt-text */}
-                <Image src={invoiceData.qrCodeData} style={styles.stamp} />
-                <Text style={styles.footerNote}>PDF417 SII · código de referencia</Text>
-              </View>
-            ) : null}
-            <Text style={styles.footerNote}>
-              {invoiceData.erpFooterNote ?? (showTimbre
-                ? "Código de referencia del documento — no reemplaza el timbre electrónico del SII."
-                : "")}
-            </Text>
-          </View>
+          <Text style={styles.footerNote}>
+            {invoiceData.erpFooterNote ?? (showTimbre
+              ? "Código de referencia del documento — no reemplaza el timbre electrónico del SII."
+              : "")}
+          </Text>
           <Text
             style={styles.footerMeta}
             render={({ pageNumber, totalPages }) => `${folio ? `${folio} · ` : ""}PÁGINA ${pageNumber} DE ${totalPages}`}
