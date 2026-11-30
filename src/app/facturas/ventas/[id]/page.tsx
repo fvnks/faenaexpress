@@ -7,6 +7,7 @@ import { ActionsDropdown } from "@/components/actions-dropdown";
 import { BankReconciliationNote } from "@/components/bank-reconciliation-note";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { DocItemsTable } from "@/components/doc-items-table";
+import { DocumentAttachmentsPanel } from "@/components/document-attachments-panel";
 import { DteXmlPanel } from "@/components/dte-xml-panel";
 import { FetchSaleXmlButton } from "@/components/fetch-sale-xml-button";
 import { PdfFacturaButton } from "@/components/pdf-factura-button";
@@ -17,6 +18,7 @@ import { SubmitButton } from "@/components/submit-button";
 import DocumentHistoryTree from "@/components/document-history-tree";
 import { canWrite, requireContext } from "@/lib/auth";
 import { listCentrosCosto, listReparto, totalAsignable } from "@/lib/centros-costo";
+import { db } from "@/lib/db";
 import { paymentMethodLabel } from "@/lib/labels";
 import { formatCLP, formatDate, todayISO } from "@/lib/money";
 import { listPayments, saleSettleTotal, sumPayments } from "@/lib/payments";
@@ -49,6 +51,15 @@ export default async function SaleDetailPage(props: PageProps<"/facturas/ventas/
   const collected = sale.status === "PAID";
   const canSeeBank = canAccess(ctx.role, "banco");
   const bankLink = sale.bankReconciliations[0] ?? null;
+  // Solo metadatos: el binario se lee en la ruta de descarga.
+  const attachments = await db.documentAttachment.findMany({
+    where: { companyId: ctx.company.id, saleId: sale.id },
+    select: {
+      id: true, fileName: true, mimeType: true, sizeBytes: true, createdAt: true,
+      uploadedBy: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
   const total = Number(sale.totalAmount.toString());
   const retention = Number(sale.retentionAmount.toString());
   const toCollect = Math.max(total - retention, 0);
@@ -448,6 +459,19 @@ export default async function SaleDetailPage(props: PageProps<"/facturas/ventas/
         }
       />
 
+      <DocumentAttachmentsPanel
+        kind="venta"
+        documentId={sale.id}
+        canWrite={writable}
+        attachments={attachments.map((a) => ({
+          id: a.id,
+          fileName: a.fileName,
+          mimeType: a.mimeType,
+          sizeBytes: a.sizeBytes,
+          createdAt: a.createdAt.toISOString().slice(0, 16).replace("T", " "),
+          uploadedBy: a.uploadedBy.name,
+        }))}
+      />
     </div>
   );
 }

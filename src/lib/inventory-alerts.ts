@@ -1,5 +1,6 @@
 import type { NotificationType } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { alertasPorCorreoActivas, enviarAlertaPorCorreo } from "@/lib/email";
 import { daysBetween, todayDate } from "@/lib/money";
 
 const LOW_STOCK: NotificationType = "LOW_STOCK";
@@ -94,6 +95,19 @@ export async function syncInventoryNotifications(companyId: string): Promise<voi
     });
   }
 
+  // Solo se correo cuando una alerta de stock nace (no en cada recálculo).
+  const conCorreo = alertasPorCorreoActivas();
+  const clavesPrevias = conCorreo
+    ? new Set(
+        (
+          await db.notification.findMany({
+            where: { companyId, type: LOW_STOCK },
+            select: { dedupeKey: true },
+          })
+        ).map((n) => n.dedupeKey),
+      )
+    : new Set<string>();
+
   await Promise.all(
     alertas.map((alerta) =>
       db.notification.upsert({
@@ -124,4 +138,16 @@ export async function syncInventoryNotifications(companyId: string): Promise<voi
         : {}),
     },
   });
+
+  if (conCorreo) {
+    for (const alerta of alertas) {
+      if (alerta.type !== LOW_STOCK || clavesPrevias.has(alerta.dedupeKey)) continue;
+      void enviarAlertaPorCorreo({
+        asunto: alerta.title,
+        texto: `${alerta.message}\n\n${alerta.href}`,
+      }).catch((error) => {
+        console.error("No se pudo enviar el correo de alerta de stock:", error);
+      });
+    }
+  }
 }

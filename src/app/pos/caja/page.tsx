@@ -6,6 +6,7 @@ import { formatCLP, formatDate } from "@/lib/money";
 import {
   getOpenPosSession,
   getPosSession,
+  listOpenPosSessions,
   listPosSessions,
   listPosTerminals,
 } from "@/lib/pos";
@@ -27,6 +28,10 @@ export default async function PosCajaPage({
   const history = await listPosSessions(ctx.company.id, 30, terminalId || undefined);
   const terminals = await listPosTerminals(ctx.company.id);
   const warehouses = await listWarehouses(ctx.company.id);
+  // El corte es por terminal: el supervisor ve y cierra los turnos abiertos
+  // por otras personas, aunque no sean suyos.
+  const puedeCerrarAjenas = ctx.role === "ADMIN" || ctx.role === "ACCOUNTANT";
+  const ajenas = puedeCerrarAjenas ? await listOpenPosSessions(ctx.company.id, ctx.user.id) : [];
 
   const sales = session?.sales ?? [];
   const cashSales = sales.reduce(
@@ -155,6 +160,38 @@ export default async function PosCajaPage({
           )}
         </section>
       </div>
+
+      {ajenas.length > 0 ? (
+        <section className={cardClass + " p-5"}>
+          <h2 className="text-sm font-semibold">Otras cajas abiertas</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Turnos abiertos en otras terminales. Como supervisor puedes cerrarlos; el cierre queda
+            registrado a tu nombre con el dueño del turno.
+          </p>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            {ajenas.map((caja) => (
+              <div key={caja.id} className="rounded-control border border-border p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-medium">{caja.openedByName}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {caja.terminalName} · <FormattedTime iso={caja.openedAt.toISOString()} />
+                  </p>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Apertura {formatCLP(caja.openingAmount)} · Esperado {formatCLP(caja.expected)}
+                </p>
+                <div className="mt-3">
+                  <CloseSessionForm
+                    sessionId={caja.id}
+                    expected={caja.expected}
+                    idPrefix={`caja-${caja.id}`}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className={cardClass + " overflow-x-auto"}>
         <div className="border-b border-border px-4 py-3 flex flex-wrap items-center justify-between gap-3">

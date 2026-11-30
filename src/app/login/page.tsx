@@ -14,12 +14,13 @@ import { LoginForm } from "./login-form";
  * entra directo, con varios pasa al selector. Por eso el texto no promete un
  * producto en particular.
  */
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const user = await getCurrentUser();
   if (user) {
     // Ya autenticado: un módulo directo, varios al selector.
     redirect(await postLoginDestination(user.id));
   }
+  const { recuperada } = await searchParams;
 
   return (
     <AuthShell>
@@ -27,6 +28,12 @@ export default async function LoginPage() {
       <p className="mt-2 text-sm text-muted-foreground">
         Entra con tu cuenta para llegar a tus módulos.
       </p>
+
+      {recuperada === "1" ? (
+        <p role="status" className="mt-6 rounded-[4px] border border-success/50 bg-success-soft px-3 py-2 text-sm text-success">
+          Contraseña actualizada. Entra con la nueva.
+        </p>
+      ) : null}
 
       <LoginForm />
 

@@ -83,6 +83,49 @@ export async function getOpenPosSession(companyId: string, userId: string) {
   });
 }
 
+/** La caja abierta en una terminal. Una terminal no puede tener dos turnos abiertos. */
+export async function getOpenPosSessionByTerminal(companyId: string, terminalId: string) {
+  return prisma.posSession.findFirst({
+    where: { companyId, terminalId, status: "OPEN" },
+    include: { openedBy: { select: { name: true } } },
+    orderBy: { openedAt: "desc" },
+  });
+}
+
+/** Cajas abiertas por otras personas: las cierra el supervisor desde /pos/caja. */
+export async function listOpenPosSessions(companyId: string, exceptUserId: string) {
+  const sessions = await prisma.posSession.findMany({
+    where: { companyId, status: "OPEN", openedById: { not: exceptUserId } },
+    include: {
+      openedBy: { select: { name: true } },
+      terminal: { select: { name: true } },
+      sales: {
+        where: { status: "COMPLETED" },
+        select: { payments: { select: { method: true, amount: true } } },
+      },
+    },
+    orderBy: { openedAt: "desc" },
+  });
+
+  return sessions.map((session) => ({
+    id: session.id,
+    openedAt: session.openedAt,
+    openingAmount: session.openingAmount,
+    openedByName: session.openedBy.name,
+    terminalName: session.terminal?.name ?? "Sin terminal",
+    expected:
+      session.openingAmount +
+      session.sales.reduce(
+        (sum, sale) =>
+          sum +
+          sale.payments
+            .filter((payment) => payment.method.toLowerCase().includes("efectivo"))
+            .reduce((inner, payment) => inner + payment.amount, 0),
+        0,
+      ),
+  }));
+}
+
 export async function getPosSession(companyId: string, sessionId: string) {
   return prisma.posSession.findFirst({
     where: { id: sessionId, companyId },

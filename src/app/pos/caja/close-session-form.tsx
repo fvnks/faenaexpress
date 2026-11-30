@@ -10,9 +10,12 @@ import { formatCLP } from "@/lib/money";
 export function CloseSessionForm({
   sessionId,
   expected,
+  idPrefix = "pos-closing",
 }: {
   sessionId: string;
   expected: number;
+  /** Prefijo único cuando hay varios formularios en la misma página. */
+  idPrefix?: string;
 }) {
   const [state, setState] = useState<PosActionState>(undefined);
   const [counted, setCounted] = useState("");
@@ -32,11 +35,11 @@ export function CloseSessionForm({
       <input type="hidden" name="sessionId" value={sessionId} />
 
       <div className={fieldClass}>
-        <label htmlFor="pos-closing-amount" className={labelClass}>
+        <label htmlFor={`${idPrefix}-amount`} className={labelClass}>
           Efectivo contado al cierre
         </label>
         <input
-          id="pos-closing-amount"
+          id={`${idPrefix}-amount`}
           name="closingAmount"
           type="number"
           min="0"
@@ -70,11 +73,11 @@ export function CloseSessionForm({
       ) : null}
 
       <div className={fieldClass}>
-        <label htmlFor="pos-closing-notes" className={labelClass}>
+        <label htmlFor={`${idPrefix}-notes`} className={labelClass}>
           Nota de cierre (opcional)
         </label>
         <input
-          id="pos-closing-notes"
+          id={`${idPrefix}-notes`}
           name="notes"
           type="text"
           maxLength={200}

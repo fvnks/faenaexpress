@@ -6,6 +6,7 @@ import { ActionsDropdown } from "@/components/actions-dropdown";
 import { BankReconciliationNote } from "@/components/bank-reconciliation-note";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { DocItemsTable } from "@/components/doc-items-table";
+import { DocumentAttachmentsPanel } from "@/components/document-attachments-panel";
 import { DteXmlPanel } from "@/components/dte-xml-panel";
 import { FetchPurchaseXmlButton } from "@/components/fetch-purchase-xml-button";
 import { PdfFacturaButton } from "@/components/pdf-factura-button";
@@ -15,6 +16,7 @@ import { PurchaseStatusBadge } from "@/components/purchase-status-badge";
 import { SubmitButton } from "@/components/submit-button";
 import { canWrite, requireContext } from "@/lib/auth";
 import { listCentrosCosto, listReparto, totalAsignable } from "@/lib/centros-costo";
+import { db } from "@/lib/db";
 import { etiquetaTipoCombustible } from "@/lib/fuel";
 import { paymentMethodLabel } from "@/lib/labels";
 import { formatCLP, formatDate } from "@/lib/money";
@@ -49,6 +51,14 @@ export default async function PurchaseDetailPage(props: PageProps<"/facturas/com
   const canSeeBank = canAccess(ctx.role, "banco");
   const canSeeSuppliers = canAccess(ctx.role, "proveedores");
   const bankLink = purchase.bankReconciliations[0] ?? null;
+  const attachments = await db.documentAttachment.findMany({
+    where: { companyId: ctx.company.id, purchaseId: purchase.id },
+    select: {
+      id: true, fileName: true, mimeType: true, sizeBytes: true, createdAt: true,
+      uploadedBy: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
   const payments = await listPayments(ctx.company.id, "purchase", purchase.id);
   const [centros, repartos, totalReparto] = await Promise.all([
     listCentrosCosto(ctx.company.id),
@@ -366,6 +376,19 @@ export default async function PurchaseDetailPage(props: PageProps<"/facturas/com
         }
       />
 
+      <DocumentAttachmentsPanel
+        kind="compra"
+        documentId={purchase.id}
+        canWrite={writable}
+        attachments={attachments.map((a) => ({
+          id: a.id,
+          fileName: a.fileName,
+          mimeType: a.mimeType,
+          sizeBytes: a.sizeBytes,
+          createdAt: a.createdAt.toISOString().slice(0, 16).replace("T", " "),
+          uploadedBy: a.uploadedBy.name,
+        }))}
+      />
     </div>
   );
 }

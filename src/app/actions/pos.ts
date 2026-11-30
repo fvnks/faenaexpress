@@ -14,7 +14,8 @@ import { enabledModuleCodes } from "@/lib/org-module-state";
 import { checkRut } from "@/app/actions/partners";
 import { checkPlanLimit, incrementUsage } from "@/lib/plans";
 import { formatRut, isValidRut, normalizeRut } from "@/lib/rut";
-import { getOpenPosSession } from "@/lib/pos";
+import { getOpenPosSession, getOpenPosSessionByTerminal } from "@/lib/pos";
+import { syncInventoryNotifications } from "@/lib/inventory-alerts";
 import { emitirDtePosSale } from "./pos-sii-emit";
 import { anularDtePosSale } from "./pos-sii-emit";
 
@@ -50,6 +51,18 @@ type NormalizedItem = {
   lineTotal: number;
   tracksStock: boolean;
 };
+
+/**
+ * Recalcula las alertas de stock justo después de mover inventario. Una venta
+ * no debe fallar porque falló el aviso: se registra y se sigue.
+ */
+async function syncAlertasTrasStock(companyId: string) {
+  try {
+    await syncInventoryNotifications(companyId);
+  } catch (error) {
+    console.error("No se pudieron recalcular las alertas de stock del POS:", error);
+  }
+}
 
 async function requirePosWrite() {
   const ctx = await requireContext();
@@ -109,9 +122,15 @@ export async function openPosSession(
   if (terminalId) {
     const terminal = await db.posTerminal.findFirst({
       where: { id: terminalId, companyId: ctx.company.id, active: true },
-      select: { id: true },
+      select: { id: true, name: true },
     });
     if (!terminal) return { error: "La terminal seleccionada no existe o no está activa." };
+    const enTerminal = await getOpenPosSessionByTerminal(ctx.company.id, terminalId);
+    if (enTerminal) {
+      return {
+        error: `La terminal «${terminal.name}» ya tiene una caja abierta por ${enTerminal.openedBy.name}. Ciérrala antes de abrir otra.`,
+      };
+    }
   }
 
   // Si se elige una bodega, verificar que exista y pertenezca a la empresa.
@@ -155,11 +174,16 @@ export async function closePosSession(
   if (error) return { error };
 
   const sessionId = String(formData.get("sessionId") ?? "");
+  // El corte es por terminal, no por persona: un supervisor cierra cualquier
+  // turno abierto de su empresa (por ejemplo, al relevo del cajero).
   const session = await db.posSession.findFirst({
-    where: { id: sessionId, companyId: ctx.company.id, openedById: ctx.user.id },
+    where: { id: sessionId, companyId: ctx.company.id, status: "OPEN" },
+    include: {
+      openedBy: { select: { name: true } },
+      terminal: { select: { name: true } },
+    },
   });
-  if (!session) return { error: "La caja no existe o no es tuya." };
-  if (session.status === "CLOSED") return { error: "Esa caja ya está cerrada." };
+  if (!session) return { error: "La caja no existe o ya está cerrada." };
 
   const closingAmount = Math.max(0, parseInteger(formData.get("closingAmount")));
 
@@ -190,9 +214,10 @@ export async function closePosSession(
     entityType: "PosSession",
     entityId: session.id,
     summary:
-      difference === 0
-        ? `Cerró la caja cuadrada con ${formatCLP(closingAmount)}.`
-        : `Cerró la caja con ${formatCLP(closingAmount)}; ${difference < 0 ? "faltaban" : "sobraban"} ${formatCLP(Math.abs(difference))} respecto de lo esperado.`,
+      `Cerró la caja de ${session.openedBy.name}${session.terminal ? ` (${session.terminal.name})` : ""}: ` +
+      (difference === 0
+        ? `cuadrada con ${formatCLP(closingAmount)}.`
+        : `contado ${formatCLP(closingAmount)}; ${difference < 0 ? "faltaban" : "sobraban"} ${formatCLP(Math.abs(difference))} respecto de lo esperado.`),
   });
 
   await setFlash(
@@ -430,10 +455,13 @@ export async function createPosSale(
     // Emisión falló silenciosamente; el usuario verá el estado en el ticket.
   }
 
+  await syncAlertasTrasStock(ctx.company.id);
+
   revalidatePath("/pos");
   revalidatePath("/pos/venta");
   revalidatePath("/pos/ventas");
   revalidatePath("/pos/caja");
+  revalidatePath("/pos/notificaciones");
   redirect(`/pos/ventas/${saleId}`);
 }
 
@@ -528,8 +556,10 @@ export async function voidPosSale(
   });
 
   await setFlash("success", "Venta anulada", `Ticket ${sale.saleNumber}. El stock volvió al inventario.`);
+  await syncAlertasTrasStock(ctx.company.id);
   revalidatePath("/pos");
   revalidatePath("/pos/ventas");
+  revalidatePath("/pos/notificaciones");
   revalidatePath(`/pos/ventas/${sale.id}`);
   revalidatePath("/pos/caja");
 
@@ -812,8 +842,10 @@ export async function adjustPosStock(input: {
     summary: `Ajustó el stock de «${product.name}» desde el punto de venta: ${current} → ${newQuantity}.`,
   });
 
+  await syncAlertasTrasStock(ctx.company.id);
   revalidatePath("/pos/productos");
   revalidatePath("/pos/venta");
+  revalidatePath("/pos/notificaciones");
   return { ok: true };
 }
 
@@ -970,8 +1002,10 @@ export async function createPosReturn(
   });
 
   await setFlash("success", "Devolución registrada", `Ticket ${original.saleNumber} devuelto.`);
+  await syncAlertasTrasStock(ctx.company.id);
   revalidatePath("/pos");
   revalidatePath("/pos/ventas");
+  revalidatePath("/pos/notificaciones");
   revalidatePath(`/pos/ventas/${saleId}`);
   revalidatePath(`/pos/ventas/${returnId}`);
   revalidatePath("/pos/caja");
@@ -1238,7 +1272,9 @@ export async function transferPosStock(input: {
     summary: `Transfirió ${quantity} unidad(es) de «${product.name}» de bodega ${fromWarehouseId.slice(-6)} a ${toWarehouseId.slice(-6)} desde el punto de venta.`,
   });
 
+  await syncAlertasTrasStock(ctx.company.id);
   revalidatePath("/pos/productos");
   revalidatePath("/pos/venta");
+  revalidatePath("/pos/notificaciones");
   return { ok: true };
 }

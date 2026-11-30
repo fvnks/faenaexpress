@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 
 import { login, type LoginState } from "@/app/actions/auth";
@@ -38,6 +39,13 @@ export function LoginForm() {
           placeholder="••••••••"
         />
       </div>
+
+      <Link
+        href="/olvido-clave"
+        className="-mt-2 self-end text-xs text-muted-foreground hover:text-primary hover:underline"
+      >
+        ¿Olvidaste tu contraseña?
+      </Link>
 
       <label className="flex cursor-pointer select-none items-center gap-2.5 text-sm text-muted-foreground">
         <input type="checkbox" name="remember" defaultChecked className="h-4 w-4 accent-primary rounded-[4px] border-border" />

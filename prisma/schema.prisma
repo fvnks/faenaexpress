@@ -1506,6 +1506,9 @@ model User {
   // Personal de plataforma (Yellow ERP). Un usuario normal no lo es.
   platformStaff                PlatformStaff? @relation("PlatformStaffUser")
   recoveryCodes                RecoveryCode[]
+  // Enlaces de un solo uso para recuperar la contraseña por correo.
+  resetTokens                  PasswordResetToken[]
+  uploadedAttachments          DocumentAttachment[]
   accessLogs                   AccessLog[]
   posSessionsOpened            PosSession[] @relation("PosSessionOpenedBy")
   posSales                     PosSale[]   @relation("PosSaleUser")
@@ -1524,6 +1527,50 @@ model RecoveryCode {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/**
+ * Enlace de recuperación de contraseña. Igual que Invitation: se guarda solo el
+ * hash SHA-256 del token, expira y se marca `usedAt` para que no se reutilice.
+ */
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/**
+ * Archivos adjuntos a una venta o a una compra (XML, PDF, escaneos). Como
+ * `Payment`, exactamente uno de `saleId`/`purchaseId` se llena: lo valida la
+ * Server Action. El binario vive en la BD (Bytes), igual que los documentos de
+ * RRHH y Colegios; la ficha solo consulta metadatos.
+ */
+model DocumentAttachment {
+  id            String   @id @default(cuid())
+  companyId     String
+  saleId        String?
+  purchaseId    String?
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  fileData      Bytes
+  uploadedById  String
+  createdAt     DateTime @default(now())
+
+  company    Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sale       Sale?     @relation("SaleAttachments", fields: [saleId], references: [id], onDelete: Cascade)
+  purchase   Purchase? @relation("PurchaseAttachments", fields: [purchaseId], references: [id], onDelete: Cascade)
+  uploadedBy User      @relation(fields: [uploadedById], references: [id])
+
+  @@index([companyId, saleId])
+  @@index([companyId, purchaseId])
 }
 
 // Entradas a la cuenta: quién entró, desde dónde y cuándo. Es el registro que
@@ -1684,6 +1731,7 @@ model Company {
   bankSyncs             BankSync[]
   bankReconciliations  Reconciliation[]
   payments             Payment[]
+  documentAttachments  DocumentAttachment[]
   invites              Invitation[]
   posSessions           PosSession[]
   posSales              PosSale[]
@@ -2376,6 +2424,7 @@ model Purchase {
   items     PurchaseItem[]
   bankReconciliations Reconciliation[]
   payments            Payment[]
+  attachments         DocumentAttachment[] @relation("PurchaseAttachments")
   posDtes             PosDte[]
   repartosCentroCosto RepartoCentroCosto[]
 
@@ -2457,6 +2506,7 @@ model Sale {
 
   bankReconciliations  Reconciliation[]
   payments             Payment[]
+  attachments          DocumentAttachment[] @relation("SaleAttachments")
   repartosCentroCosto  RepartoCentroCosto[]
 
   // Un documento tiene a lo sumo una asignación de comisión (único por documento).

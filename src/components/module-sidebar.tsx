@@ -39,6 +39,7 @@ const ICONS: Record<string, string> = {
   etiquetas: "M3 7l8-4 10 10-8 8zM7 11h.01",
   cocina: "M5 3h14v6a7 7 0 0 1-14 0zM12 16v5M8 21h8",
   administracion: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 15a7 7 0 0 0 0-6M5 9a7 7 0 0 0 0 6",
+  notificaciones: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
 };
 
 const BRAND_ICONS: Record<string, string> = {

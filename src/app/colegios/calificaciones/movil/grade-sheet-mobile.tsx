@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 
 import { saveGrades, type GradesFormState } from "@/app/actions/schools";
@@ -30,6 +30,7 @@ export function GradeSheetMobile({
     undefined,
   );
   const form = useRef<HTMLFormElement>(null);
+  const inputs = useRef<Array<HTMLInputElement | null>>([]);
 
   // Estado local: estudiante -> { valor, estado }
   const [notas, setNotas] = useState<Map<string, { valor: number | null; estado: string }>>(() =>
@@ -67,10 +68,10 @@ export function GradeSheetMobile({
     return Math.round(n * 10) / 10; // un decimal
   };
 
-  const pegarDesdeExcel = (texto: string) => {
+  const pegarDesdeExcel = (texto: string, inicio = 0) => {
     // Separa por líneas, luego por tab o coma. Cada línea = un alumno en orden.
     const lineas = texto.trim().split(/\r?\n/).filter((l) => l.trim() !== "");
-    const ids = Array.from(notas.keys());
+    const ids = Array.from(notas.keys()).slice(inicio);
     for (let i = 0; i < Math.min(lineas.length, ids.length); i++) {
       const celdas = lineas[i].split(/[\t,]/).filter((c) => c.trim() !== "");
       const valor = parseNota(celdas[0]);
@@ -80,9 +81,46 @@ export function GradeSheetMobile({
     }
   };
 
-  const hayCambios = Array.from(notas.values()).some(
-    (n) => n.valor != null || n.estado === "GRADED",
-  );
+  // Enter baja al siguiente alumno; arriba/abajo recorren la columna.
+  const alTeclado = (event: KeyboardEvent<HTMLInputElement>, index: number) => {
+    if (event.key !== "Enter" && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const destino = event.key === "ArrowUp" ? index - 1 : index + 1;
+    inputs.current[destino]?.focus();
+  };
+
+  // Pegar con Ctrl+V en una celda reparte las notas desde ese alumno.
+  const alPegar = (event: ClipboardEvent<HTMLInputElement>, index: number) => {
+    const texto = event.clipboardData.getData("text");
+    if (!/[\n\t,]/.test(texto)) return;
+    event.preventDefault();
+    pegarDesdeExcel(texto, index);
+  };
+
+  const copiarNotas = async () => {
+    const texto = Array.from(notas.entries())
+      .map(([id, n]) => {
+        const alumno = alumnos.find((a) => a.id === id);
+        return `${alumno?.nombre ?? ""}\t${n.valor ?? ""}`;
+      })
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(texto);
+    } catch {
+      // Safari en HTTP (o sin permiso): el método viejo sigue funcionando.
+      const area = document.createElement("textarea");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.value = texto;
+      area.select();
+      document.execCommand("copy");
+      document.body.removeChild(area);
+    }
+    toast.success("Copiado al portapapeles");
+  };
+
+  const hayCambios = alumnos.some((a) => (notas.get(a.id)?.valor ?? null) !== a.valor);
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -97,22 +135,8 @@ export function GradeSheetMobile({
 
       <div className="flex gap-2 mb-3">
         <button
-          onClick={() => {
-            const input = document.createElement("textarea");
-            input.style.position = "fixed";
-            input.style.opacity = "0";
-            document.body.appendChild(input);
-            input.value = Array.from(notas.entries())
-              .map(([id, n]) => {
-                const alumno = alumnos.find((a) => a.id === id);
-                return `${alumno?.nombre ?? ""}\t${n.valor ?? ""}`;
-              })
-              .join("\n");
-            input.select();
-            document.execCommand("copy");
-            document.body.removeChild(input);
-            toast.success("Copiado al portapapeles");
-          }}
+          type="button"
+          onClick={() => void copiarNotas()}
           className="flex-1 rounded-control border border-success bg-success-soft px-3 py-2 text-xs font-semibold text-success"
         >
           Copiar notas
@@ -129,10 +153,13 @@ export function GradeSheetMobile({
           Pegar desde Excel
         </button>
       </div>
+      <p className="-mt-2 text-[11px] text-muted-foreground">
+        Enter o ↓ baja al siguiente alumno; ↑ sube. Ctrl+V en una nota reparte las filas desde ahí.
+      </p>
 
       <form ref={form} action={action} className="space-y-1">
         <input type="hidden" name="evaluationId" value={evaluationId} />
-        {alumnos.map((a) => {
+        {alumnos.map((a, index) => {
           const actual = notas.get(a.id);
           const valorTexto = actual?.valor ?? "";
           return (
@@ -143,12 +170,15 @@ export function GradeSheetMobile({
               <span className="text-sm font-medium truncate">{a.nombre}</span>
               <div className="flex gap-1">
                 <input
+                  ref={(element) => { inputs.current[index] = element; }}
                   name="nota"
                   type="text"
                   inputMode="decimal"
                   placeholder="–"
                   value={valorTexto}
                   onChange={(e) => setValor(a.id, parseNota(e.target.value))}
+                  onKeyDown={(e) => alTeclado(e, index)}
+                  onPaste={(e) => alPegar(e, index)}
                   className="w-16 rounded-control border px-1.5 py-1.5 text-xs text-center text-foreground"
                 />
                 {actual?.estado === "GRADED" ? (

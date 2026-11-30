@@ -4,12 +4,15 @@ import { logout } from "@/app/actions/auth";
 import { ServiceWorkerRegistration } from "@/components/sw-registration";
 import { ModuleSidebar, type ModuleNavGroup } from "@/components/module-sidebar";
 import { ModuleSwitcher } from "@/components/module-switcher";
+import { NotificationsBell } from "@/components/notifications-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ToasterFlash } from "@/components/toaster-flash";
 import { getActiveMembership, requireUser } from "@/lib/auth";
 import { getFlash } from "@/lib/flash";
+import { syncInventoryNotifications } from "@/lib/inventory-alerts";
 import { roleLabel } from "@/lib/labels";
 import { enabledModules } from "@/lib/modules";
+import { countUnreadNotifications, syncDueNotifications } from "@/lib/notifications";
 
 const GRUPOS: ModuleNavGroup[] = [
   {
@@ -53,6 +56,25 @@ export default async function PosLayout({ children }: LayoutProps<"/pos">) {
   }
   const flash = await getFlash();
 
+  // Las alertas de stock se recalculan al entrar al POS, igual que en Facturas:
+  // un cajero que nunca entra al panel también debe ver las suyas.
+  await Promise.all([
+    syncInventoryNotifications(active.company.id),
+    syncDueNotifications(active.company.id),
+  ]);
+  const unread = await countUnreadNotifications(active.company.id);
+  const grupos = GRUPOS.map((grupo) =>
+    grupo.label === "Operación"
+      ? {
+          ...grupo,
+          items: [
+            ...grupo.items,
+            { href: "/pos/notificaciones", label: "Notificaciones", icon: "notificaciones", badge: unread },
+          ],
+        }
+      : grupo,
+  );
+
   return (
     <div className="min-h-dvh bg-background">
       <div className="lg:flex">
@@ -60,7 +82,7 @@ export default async function PosLayout({ children }: LayoutProps<"/pos">) {
           brand="Punto de Venta"
           brandIcon="pos"
           scopeName={active.company.name}
-          groups={GRUPOS}
+          groups={grupos}
           homeHref="/pos"
           homeLabel="Resumen"
           userName={user.name}
@@ -79,6 +101,7 @@ export default async function PosLayout({ children }: LayoutProps<"/pos">) {
               {active.company.name}
             </span>
             <ThemeToggle />
+            <NotificationsBell unread={unread} href="/pos/notificaciones" />
           </div>
           <main className="catalog-grid min-w-0 flex-1 px-4 py-4 lg:px-8 lg:py-6 print:max-w-none print:p-0 print:bg-none">
             {children}

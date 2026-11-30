@@ -18,7 +18,7 @@ export function toNumber(amount: number | string | { toString(): string }): numb
 
 /**
  * Montos abreviados para ejes y etiquetas: 850.000 → "850k",
- * 1.250.000 → "1,25M", 12.000.000 → "12M", 1.200.000.000 → "1,2MM".
+ * 1.250.000 → "1,3M", 12.000.000 → "12M", 1.200.000.000 → "1,2MM".
  *
  * Es para leer de un vistazo, no para citar un monto: el número exacto va
  * siempre en el texto o en la tabla, con `formatCLP`.
@@ -155,7 +155,11 @@ export function todayDate(timeZone = "America/Santiago"): Date {
  * el offset real de esa fecha; dos pasadas alcanzan incluso cruzando DST.
  */
 export function dayStartUtc(iso: string, timeZone = "America/Santiago"): Date {
-  let guess = new Date(`${iso}T00:00:00.000Z`);
+  // El objetivo es la medianoche LOCAL de esa fecha, no la de UTC: se corrige
+  // contra el offset real de esa fecha. La corrección siempre se aplica sobre
+  // el objetivo (no sobre el valor anterior) o el offset se suma dos veces.
+  const objetivo = Date.parse(`${iso}T00:00:00.000Z`);
+  let instant = objetivo;
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hour12: false,
@@ -168,7 +172,7 @@ export function dayStartUtc(iso: string, timeZone = "America/Santiago"): Date {
   });
   for (let i = 0; i < 2; i += 1) {
     const porTipo = new Map(
-      parts.formatToParts(guess).map((part) => [part.type, part.value] as const),
+      parts.formatToParts(new Date(instant)).map((part) => [part.type, part.value] as const),
     );
     const comoUtc = Date.UTC(
       Number(porTipo.get("year")),
@@ -178,11 +182,11 @@ export function dayStartUtc(iso: string, timeZone = "America/Santiago"): Date {
       Number(porTipo.get("minute")),
       Number(porTipo.get("second")),
     );
-    const diff = comoUtc - guess.getTime();
+    const diff = comoUtc - instant;
     if (diff === 0) break;
-    guess = new Date(guess.getTime() - diff);
+    instant = objetivo - diff;
   }
-  return guess;
+  return new Date(instant);
 }
 
 /** El YYYY-MM-DD del día siguiente al que trae el iso. */

@@ -49,6 +49,8 @@ export type LineaPdf = {
   quantity: number;
   unitPrice: number;
   amount: number;
+  /** SKU del producto asociado, cuando la línea tiene uno. */
+  code?: string;
 };
 
 export type ConfigImpresionFactura = {
@@ -201,9 +203,10 @@ function lineasPdf(
     invoiceItemNumberIsVisible: true,
     name: linea.name,
     nameFieldIsVisible: true,
-    // Sin código GTU: el ERP no lo guarda.
-    typeOfGTU: "",
-    typeOfGTUFieldIsVisible: false,
+    // El SKU del producto viaja en typeOfGTU: es el código que la plantilla
+    // vendorizada ya sabe imprimir bajo la descripción del ítem.
+    typeOfGTU: linea.code ?? "",
+    typeOfGTUFieldIsVisible: Boolean(linea.code),
     // Cantidad: se imprime tal cual (puede tener decimales).
     amount: linea.quantity,
     amountFieldIsVisible: true,

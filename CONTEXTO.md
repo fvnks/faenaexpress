@@ -741,12 +741,19 @@ dropdown nuevo debe seguirlo.
     lo que quedó sin firmar y las notas sin poner del período. Todo es derivado, no guardado.
   - Al editar una clase, `recordedById` **no** se pisa: la clase la registró el docente que
     la dictó, y es el que puede firmarla.
+- **Portal del docente, Fase 2 (densidad móvil)**: `/colegios/asistencia/movil` y
+  `/colegios/calificaciones/movil` ya tenían una fila por alumno, «marcar todos presentes»,
+  el pegado desde Excel y la cola offline. Se agregaron atajos en la hoja de notas:
+  Enter/↓ pasa al siguiente alumno, ↑ sube, Ctrl+V en una celda reparte las notas desde
+  ese alumno, y «Copiar notas» usa `navigator.clipboard` con fallback. El botón de guardar
+  ahora aparece solo si hay cambios reales.
 ### Pendientes / ideas
 
 - **Deploy**: VPS Ubuntu + Coolify (build `pnpm build`, release `pnpm db:deploy`, variables
-  `DATABASE_URL` + `ADMIN_*`). Pendiente: decidir cuál de las dos bases del VPS es la de producción
-  (la del `.env`, 5433, ya quedó baseada en `0_init`; la 5432 hay que basearla antes del próximo
-  deploy o el contenedor no arranca, a propósito).
+  `DATABASE_URL` + `ADMIN_*`). Resuelto 29-11-2026: en este entorno `DATABASE_URL` apunta a la base
+  de producción del VPS (5432, `/postgres`) y ya está baseada (`0_init` aplicada, historial completo),
+  así que no hay que correr `db:baseline` antes del deploy. El puente local (`PRISMA_DATABASE_URL`)
+  sigue apuntando a la 5433 con TLS.
 - **Pagos parciales (abonos)**: implementados. El saldo de un documento es su total (en ventas,
   menos la retención) menos la suma de sus abonos; de ahí se deriva `PENDING`/`PARTIAL`/`PAID`.
   Los abonos viven en la tabla `Payment` y se administran en el detalle de compras y ventas.
@@ -816,11 +823,19 @@ dropdown nuevo debe seguirlo.
   - ✅ Pantalla de cocina (KDS) para restaurantes (implementado): /pos/kds con órdenes pendientes/en preparación, cambio de estado de ítems individuales, cambio de estado de orden completa, historial de órdenes servidas
 - **Landing shadcn-space**: bloque `footer-02` instalado en `src/components/shadcn-space/blocks/footer-02/` y adaptado para la página de contacto. Los bloques de shadcn se instalan con `pnpm dlx shadcn@latest add @shadcn-space/<block>` y se adaptan a los colores de DESIGN.md.
 - **XML de compras**: reutilizar el parser para DTEs recibidos de proveedores (emisor = proveedor).
-- Adjuntar XML/PDF a cada documento (requiere almacenamiento de archivos).
-- OAuth (Google/Microsoft) y recuperación de contraseña (requiere servicio de email) — hoy el
-  login no muestra esos botones/enlaces a propósito.
+- **Adjuntos en ventas/compras**: `DocumentAttachment` guarda el binario en BD (`Bytes`, como en
+  RRHH/Colegios) con `companyId` y exactamente uno de `saleId`/`purchaseId`. Se suben desde la ficha
+  (PDF/XML/PNG/JPG hasta 5 MB, solo quien puede escribir) y se descargan por
+  `/facturas/adjuntos/[id]`, filtrado por empresa. El panel de adjuntos va junto al `DteXmlPanel`;
+  no sobreescribe el `xmlContent` del DTE.
+- OAuth (Google/Microsoft) sigue pendiente: el login no muestra esos botones a propósito. La
+  **recuperación de contraseña** ya está implementada (`/olvido-clave` → correo con enlace de un
+  solo uso → `/restablecer-clave`), siempre que haya `SMTP_HOST` configurado (ver `AGENTS.md`).
 - F29 preliminar en formato de declaración; boletas de honorarios fin de flujo.
-- Tests automatizados (no hay ninguno aún).
+- Tests automatizados: 17 pruebas con `node:test` + `tsx` en `tests/` (reglas puras de
+  `money`, `ledger`, calificaciones y promoción). `pnpm test` corre todas;
+  `pnpm test:one tests/money.test.ts`, una sola. No conectan a la base. Al escribirlos
+  se detectó y corrigió un doble offset en `dayStartUtc` (ahora 03:00Z/04:00Z).
 
 ---
 

@@ -7,6 +7,7 @@ import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/
 import { formatCLP } from "@/lib/money";
 import { PDF_FONT_FAMILY, PDF_FONT_FILES } from "@/lib/pdf/fonts";
 import type { InvoiceData } from "@/lib/pdf/vendor/easy-invoice-pdf/schema";
+import { getAmountInWords } from "./vendor/easy-invoice-pdf/utils/invoice-utils";
 
 Font.register({
   family: PDF_FONT_FAMILY,
@@ -31,6 +32,10 @@ const styles = StyleSheet.create({
     width: 26, height: 26, borderRadius: 5, backgroundColor: "#C45A2A",
     color: "#FFFFFF", textAlign: "center", fontSize: 12, fontFamily: PDF_FONT_FAMILY,
     fontWeight: 700, paddingTop: 5,
+  },
+  logoChip: {
+    width: 46, height: 30, backgroundColor: "#FFFFFF", borderRadius: 4,
+    padding: 4, objectFit: "contain",
   },
   brandName: { color: "#F0F0F0", fontSize: 11, fontWeight: 700 },
   brandMeta: { color: "#9A9A9A", fontSize: 7.5, fontFamily: "Courier", marginTop: 2 },
@@ -71,6 +76,7 @@ const styles = StyleSheet.create({
   },
   totalFinalLabel: { fontSize: 9.5, fontWeight: 700 },
   totalFinalVal: { fontSize: 10, fontWeight: 700, fontFamily: "Courier" },
+  totalLetras: { fontSize: 7, color: "#6B6B6B", lineHeight: 1.4, marginTop: 4 },
   footer: {
     position: "absolute", left: 36, right: 36, bottom: 42,
     borderTopWidth: 1, borderTopColor: "#DCDCDC", paddingTop: 16,
@@ -91,12 +97,20 @@ type Config = Record<string, boolean | undefined>;
 
 export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }) {
   const config = (invoiceData.erpPlantilla?.configuracion ?? {}) as Config;
+  // Misma semántica que la plantilla vendorizada: lo que no está configurado
+  // se imprime. Así una plantilla guardada antes de este diseño sigue igual.
+  const visible = (campo: string) => config[campo] !== false;
+
   const esCompra = Boolean(invoiceData.erpIsPurchase);
+  // `mostrarLogo` ya se aplicó en documento-pdf.ts: si está apagado, no hay logo.
+  const logo = invoiceData.erpEmpresaLogo ?? invoiceData.logo ?? "";
   const emisor = invoiceData.seller;
   const receptor = invoiceData.buyer;
-  const titulo = invoiceData.invoiceType || (esCompra ? "Factura de compra" : "Factura electrónica");
-  const folio = invoiceData.invoiceNumberObject?.value ?? "";
-  const fecha = invoiceData.dateOfIssue;
+  const tituloOriginal = invoiceData.invoiceType || (esCompra ? "Factura de compra" : "Factura electrónica");
+  const titulo = visible("mostrarTipoDocumento") ? tituloOriginal : "";
+  const folio = visible("mostrarFolio") ? invoiceData.invoiceNumberObject?.value ?? "" : "";
+  const fecha = visible("mostrarFechaEmision") ? invoiceData.dateOfIssue : "";
+  const docMeta = [folio, fecha].filter(Boolean).join(" · ");
 
   const retention = invoiceData.erpRetentionAmount ?? 0;
   const exento = invoiceData.erpExemptAmount ?? 0;
@@ -109,56 +123,101 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
   const neto = Math.max(total - iva - exento - recargo - fuel, 0);
   const tasa = invoiceData.erpIvaRate ?? 19;
 
-  const items = config.mostrarItems === false ? [] : invoiceData.items;
-  const showTotales = config.mostrarTotales !== false;
+  const items = visible("mostrarItems") ? invoiceData.items : [];
+  const showTotales = visible("mostrarTotales");
+  // La unidad no se imprime por defecto: su flag nace en false (CAMPOS_PLANTILLA).
   const showUnit = config.mostrarUnidadItem === true;
+  // Una nota no se paga: se aplica contra otro documento (lib/ledger.ts).
+  const showBalance = invoiceData.erpBalanceVisible !== false;
+  const showTimbre = invoiceData.erpTimbreVisible !== false;
+
+  const emisorNombre = visible("mostrarEmpresa") ? emisor.name : "";
+  const emisorMeta = [
+    visible("mostrarRUT") && emisor.vatNo ? `RUT ${emisor.vatNo}` : null,
+    visible("mostrarDireccion") ? emisor.address : null,
+    visible("mostrarDireccion") ? emisor.commune : null,
+    visible("mostrarTelefono") ? emisor.phone : null,
+    visible("mostrarCorreo") ? emisor.email : null,
+  ].filter(Boolean).join("\n");
+  const brandMeta = [
+    visible("mostrarRUT") && emisor.vatNo ? emisor.vatNo : null,
+    visible("mostrarDireccion") ? emisor.notes : null,
+  ].filter(Boolean).join(" · ");
+  const receptorNombre = visible("mostrarReceptor") ? receptor.name : "";
+  const receptorMeta = [
+    visible("mostrarRUTReceptor") && receptor.vatNo ? `RUT ${receptor.vatNo}` : null,
+    visible("mostrarDireccionReceptor") ? receptor.address : null,
+    visible("mostrarDireccionReceptor") ? receptor.commune : null,
+    // En una compra es el giro de la empresa; en una venta, las notas del cliente.
+    visible("mostrarDireccionReceptor") ? receptor.notes : null,
+  ].filter(Boolean).join("\n");
 
   const meta: Array<[string, string]> = [];
-  if (invoiceData.paymentDue) meta.push(["Vence", invoiceData.paymentDue]);
-  if (invoiceData.paymentMethod && config.mostrarFormaPago !== false) meta.push(["Pago", invoiceData.paymentMethod]);
-  if (invoiceData.erpVendedor && config.mostrarVendedor !== false) meta.push(["Vendedor", invoiceData.erpVendedor]);
-  if (invoiceData.erpOrdenCompra && config.mostrarReferencias !== false) meta.push(["OC", invoiceData.erpOrdenCompra]);
-  if (invoiceData.erpHesNumber && config.mostrarHES !== false) meta.push(["HES", invoiceData.erpHesNumber]);
+  if (visible("mostrarFechaVencimiento") && invoiceData.paymentDue) meta.push(["Vence", invoiceData.paymentDue]);
+  if (invoiceData.paymentMethod && visible("mostrarFormaPago")) meta.push(["Pago", invoiceData.paymentMethod]);
+  if (invoiceData.erpVendedor && visible("mostrarVendedor")) meta.push(["Vendedor", invoiceData.erpVendedor]);
+  if (invoiceData.erpOrdenCompra && visible("mostrarReferencias")) meta.push(["OC", invoiceData.erpOrdenCompra]);
+  if (invoiceData.erpHesNumber && visible("mostrarHES")) meta.push(["HES", invoiceData.erpHesNumber]);
+  if (folio) meta.push(["Folio", folio]);
+
+  // La franja inferior habla de vencimiento (el pie del vendor hace lo mismo):
+  // si se ocultó la fecha de vencimiento, cae a la de emisión.
+  const vencimiento = visible("mostrarFechaVencimiento")
+    ? invoiceData.erpFooterDueDate ?? invoiceData.paymentDue ?? ""
+    : "";
+  const montoLetras = showTotales && visible("mostrarImporteLetras")
+    ? `Son: ${getAmountInWords({
+        amount: Math.max(total - retention, 0),
+        language: invoiceData.language,
+      })} ${invoiceData.currency === "CLP" && invoiceData.language === "es" ? "pesos" : invoiceData.currency}`
+    : "";
 
   return (
-    <Document title={`${titulo} ${folio}`} author="Yellow ERP">
+    <Document title={`${tituloOriginal} ${invoiceData.invoiceNumberObject?.value ?? ""}`} author="Yellow ERP">
       <Page size="A4" style={styles.page}>
         <View style={styles.top}>
           <View style={styles.topRow}>
             <View style={styles.brand}>
-              <View style={styles.mark}>{esCompra ? "P" : "Y"}</View>
+              {logo ? (
+                // eslint-disable-next-line jsx-a11y/alt-text
+                <Image src={logo} style={styles.logoChip} />
+              ) : (
+                <Text style={styles.mark}>{esCompra ? "P" : "Y"}</Text>
+              )}
+              {emisorNombre || brandMeta ? (
+                <View>
+                  {emisorNombre ? <Text style={styles.brandName}>{emisorNombre}</Text> : null}
+                  {brandMeta ? <Text style={styles.brandMeta}>{brandMeta}</Text> : null}
+                </View>
+              ) : null}
+            </View>
+            {titulo || docMeta ? (
               <View>
-                <Text style={styles.brandName}>{emisor.name}</Text>
-                <Text style={styles.brandMeta}>
-                  {[emisor.vatNo, emisor.notes].filter(Boolean).join(" · ")}
-                </Text>
+                {titulo ? <Text style={styles.docTitle}>{titulo.toUpperCase()}</Text> : null}
+                {docMeta ? <Text style={styles.docMeta}>{docMeta}</Text> : null}
               </View>
-            </View>
-            <View>
-              <Text style={styles.docTitle}>{titulo.toUpperCase()}</Text>
-              <Text style={styles.docMeta}>{folio} · {fecha}</Text>
-            </View>
+            ) : null}
           </View>
           <View style={styles.rule} />
         </View>
 
         <View style={styles.body}>
           <View style={styles.parties}>
-            <View style={styles.party}>
-              <Text style={styles.label}>{invoiceData.erpLabels?.seller ?? "Emisor"}</Text>
-              <Text style={styles.partyName}>{emisor.name}</Text>
-              <Text style={styles.partyMeta}>
-                {[emisor.vatNo ? `RUT ${emisor.vatNo}` : null, emisor.address, emisor.commune, emisor.phone].filter(Boolean).join("\n")}
-              </Text>
-            </View>
-            <View style={styles.right}>
-              <View style={{ alignItems: "flex-end", width: "100%" }}>
-                <Text style={styles.label}>{invoiceData.erpLabels?.buyer ?? "Receptor"}</Text>
-                <Text style={styles.partyName}>{receptor.name}</Text>
-                <Text style={[styles.partyMeta, { textAlign: "right" }]}>
-                  {[receptor.vatNo ? `RUT ${receptor.vatNo}` : null, receptor.address, receptor.commune].filter(Boolean).join("\n")}
-                </Text>
+            {emisorNombre || emisorMeta ? (
+              <View style={styles.party}>
+                <Text style={styles.label}>{invoiceData.erpLabels?.seller ?? "Emisor"}</Text>
+                {emisorNombre ? <Text style={styles.partyName}>{emisorNombre}</Text> : null}
+                {emisorMeta ? <Text style={styles.partyMeta}>{emisorMeta}</Text> : null}
               </View>
+            ) : <View style={styles.party} />}
+            <View style={styles.right}>
+              {receptorNombre || receptorMeta ? (
+                <View style={{ alignItems: "flex-end", width: "100%" }}>
+                  <Text style={styles.label}>{invoiceData.erpLabels?.buyer ?? "Receptor"}</Text>
+                  {receptorNombre ? <Text style={styles.partyName}>{receptorNombre}</Text> : null}
+                  {receptorMeta ? <Text style={[styles.partyMeta, { textAlign: "right" }]}>{receptorMeta}</Text> : null}
+                </View>
+              ) : null}
 
               {meta.length > 0 ? (
                 <View style={styles.metaBox}>
@@ -196,6 +255,9 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
                   </Text>
                   <Text style={[styles.td, { width: showUnit ? "42%" : "48%" }]}>
                     <Text style={styles.desc}>{item.name ?? "Ítem"}</Text>
+                    {item.typeOfGTU && visible("mostrarCodigoItem") ? (
+                      <Text style={styles.sku}>SKU {item.typeOfGTU}</Text>
+                    ) : null}
                   </Text>
                   {showUnit ? <Text style={[styles.td, { width: "10%", fontFamily: "Courier" }]}>{item.unit ?? "UN"}</Text> : null}
                   <Text style={[styles.td, styles.num, { width: "13%" }]}>{item.amount}</Text>
@@ -209,24 +271,25 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
           {showTotales ? (
             <View style={styles.totals}>
               <View style={styles.totalRow}><Text style={styles.totalLabel}>Neto</Text><Text style={styles.totalVal}>{formatCLP(neto)}</Text></View>
-              {exento > 0 ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Exento</Text><Text style={styles.totalVal}>{formatCLP(exento)}</Text></View> : null}
+              {exento > 0 && visible("mostrarExento") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Exento</Text><Text style={styles.totalVal}>{formatCLP(exento)}</Text></View> : null}
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>IVA ({String(tasa).replace(".", ",")}%)</Text>
                 <Text style={styles.totalVal}>{formatCLP(iva)}</Text>
               </View>
-              {recargo > 0 ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Recargo</Text><Text style={styles.totalVal}>{formatCLP(recargo)}</Text></View> : null}
+              {recargo > 0 && visible("mostrarRecargo") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Recargo</Text><Text style={styles.totalVal}>{formatCLP(recargo)}</Text></View> : null}
               {fuel > 0 ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Imp. específico</Text><Text style={styles.totalVal}>{formatCLP(fuel)}</Text></View> : null}
-              {retention > 0 ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Retención</Text><Text style={styles.totalVal}>− {formatCLP(retention)}</Text></View> : null}
+              {retention > 0 && visible("mostrarRetencion") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Retención</Text><Text style={styles.totalVal}>− {formatCLP(retention)}</Text></View> : null}
               <View style={styles.totalFinal}><Text style={styles.totalFinalLabel}>Total</Text><Text style={styles.totalFinalVal}>{formatCLP(total)}</Text></View>
-              {pagado > 0 ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pagado</Text><Text style={styles.totalVal}>{formatCLP(pagado)}</Text></View> : null}
-              {pagado > 0 ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pendiente</Text><Text style={styles.totalVal}>{formatCLP(pendiente)}</Text></View> : null}
+              {montoLetras ? <Text style={styles.totalLetras}>{montoLetras}</Text> : null}
+              {pagado > 0 && showBalance && visible("mostrarPagado") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pagado</Text><Text style={styles.totalVal}>{formatCLP(pagado)}</Text></View> : null}
+              {pagado > 0 && showBalance && visible("mostrarPendiente") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pendiente</Text><Text style={styles.totalVal}>{formatCLP(pendiente)}</Text></View> : null}
             </View>
           ) : null}
         </View>
 
         <View style={styles.footer} fixed>
           <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
-            {invoiceData.qrCodeIsVisible && invoiceData.qrCodeData ? (
+            {showTimbre && invoiceData.qrCodeIsVisible && invoiceData.qrCodeData ? (
               <View>
                 {/* eslint-disable-next-line jsx-a11y/alt-text */}
                 <Image src={invoiceData.qrCodeData} style={styles.stamp} />
@@ -234,17 +297,21 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
               </View>
             ) : null}
             <Text style={styles.footerNote}>
-              {invoiceData.erpFooterNote ?? "Código de referencia del documento — no reemplaza el timbre electrónico del SII."}
+              {invoiceData.erpFooterNote ?? (showTimbre
+                ? "Código de referencia del documento — no reemplaza el timbre electrónico del SII."
+                : "")}
             </Text>
           </View>
           <Text
             style={styles.footerMeta}
-            render={({ pageNumber, totalPages }) => `${folio} · PÁGINA ${pageNumber} DE ${totalPages}`}
+            render={({ pageNumber, totalPages }) => `${folio ? `${folio} · ` : ""}PÁGINA ${pageNumber} DE ${totalPages}`}
           />
         </View>
 
         <View style={styles.bar}>
-          <Text style={styles.barText}>{`${folio} · ${formatCLP(total)} · ${fecha}`}</Text>
+          <Text style={styles.barText}>
+            {[folio, formatCLP(total), vencimiento ? `Vence ${vencimiento}` : fecha].filter(Boolean).join(" · ")}
+          </Text>
           <Text style={styles.barText}>YELLOW ERP</Text>
         </View>
       </Page>

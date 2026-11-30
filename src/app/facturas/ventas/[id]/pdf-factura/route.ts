@@ -94,6 +94,7 @@ export async function GET(
         quantity: Number(item.quantity),
         unitPrice: Number(item.unitPrice),
         amount: Number(item.amount),
+        code: item.product?.sku ?? undefined,
       })),
     },
     ventaExtra: {
