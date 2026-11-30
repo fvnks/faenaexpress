@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # Entrypoint del contenedor (Coolify).
 #
 # Aplica las migraciones con `prisma migrate deploy` y siembra el admin/empresa.
