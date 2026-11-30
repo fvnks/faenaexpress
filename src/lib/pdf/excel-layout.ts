@@ -18,6 +18,11 @@ export interface ExcelCoord {
   row: number;  // 1-based
   col: number;  // 1-based (A=1)
   sheet?: string;
+  /** Posición y dimensiones opcionales del diseñador visual, en puntos PDF. */
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
   style?: {
     bold?: boolean;
     color?: string;
@@ -79,7 +84,7 @@ export function excelToPdfPosition(
   // Columna: margen izquierdo + (col-1) * ancho_estimado_columna
   // Usamos scaleX para convertir "unidades de columna" a puntos
   const colWidthPt = cfg.defaultColWidth * cfg.scaleX;
-  const x = cfg.marginLeft + (coord.col - 1) * colWidthPt;
+  const x = coord.x ?? cfg.marginLeft + (coord.col - 1) * colWidthPt;
   
   // Fila: margen superior + (row-1) * alto_estimado_fila
   const rowHeightPt = cfg.defaultRowHeight * cfg.scaleY;

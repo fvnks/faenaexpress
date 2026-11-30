@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 import {
@@ -11,6 +11,7 @@ import {
 import { CAMPOS_PLANTILLA } from "@/lib/factura-plantilla-campos";
 import { LayoutPreview } from "@/components/layout-preview";
 import { InvoiceDesignerCanvas } from "@/components/invoice-designer/InvoiceDesignerCanvas";
+import type { ExcelCoord } from "@/lib/pdf/excel-layout";
 
 /** Una plantilla tal como la devuelve la acción. */
 type Plantilla = {
@@ -19,7 +20,7 @@ type Plantilla = {
   tipo: "VENTA" | "COMPRA";
   esPredeterminada: boolean;
   esActiva: boolean;
-  configuracion: Record<string, boolean | Record<string, { row: number; col: number; style?: { bold?: boolean; color?: string; fontSize?: number; align?: "left" | "center" | "right" } }>> | null;
+  configuracion: Record<string, unknown> | null;
 };
 
 /** Campos que la plantilla permite mostrar u ocultar en el PDF. Fuente única:
@@ -37,6 +38,7 @@ export default function EditarPlantillaPage({
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [activeTab, setActiveTab] = useState<"config" | "designer">("config");
+  const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
     let activo = true;
@@ -60,7 +62,11 @@ export default function EditarPlantillaPage({
     };
   }, [id]);
 
-  async function guardarPlantilla(formData: FormData) {
+  function layoutActual(): Record<string, ExcelCoord> {
+    return (plantilla?.configuracion?._layout ?? {}) as Record<string, ExcelCoord>;
+  }
+
+  async function enviarGuardado(formData: FormData) {
     if (!plantilla) return;
     setGuardando(true);
     try {
@@ -74,6 +80,38 @@ export default function EditarPlantillaPage({
       setGuardando(false);
     }
   }
+
+  async function guardarPlantilla(formData: FormData) {
+    const configuracion: Record<string, unknown> = {};
+    for (const campo of CAMPOS) {
+      configuracion[campo.campo] = formData.get(campo.campo) === "on";
+    }
+    if (Object.keys(layoutActual()).length > 0) {
+      configuracion._layout = layoutActual();
+    }
+    formData.set("configuracion", JSON.stringify(configuracion));
+    await enviarGuardado(formData);
+  }
+
+  async function guardarDiseno() {
+    if (!plantilla) return;
+    const formData = new FormData();
+    formData.set("nombre", plantilla.nombre);
+    if (plantilla.esPredeterminada) formData.set("esPredeterminada", "on");
+    if (plantilla.esActiva) formData.set("esActiva", "on");
+    const flags = Object.fromEntries(
+      Object.entries(plantilla.configuracion ?? {}).filter(([key]) => key !== "_layout"),
+    );
+    formData.set("configuracion", JSON.stringify({ ...flags, _layout: layoutActual() }));
+    await enviarGuardado(formData);
+  }
+
+  const handleLayoutChange = useCallback((newLayout: Record<string, ExcelCoord>) => {
+    setPlantilla((current) => current ? {
+      ...current,
+      configuracion: { ...(current.configuracion ?? {}), _layout: newLayout },
+    } : current);
+  }, []);
 
   if (cargando) {
     return (
@@ -100,11 +138,9 @@ export default function EditarPlantillaPage({
     );
   }
 
-  const config = (() => {
-    const c = plantilla.configuracion ?? {};
-    const { _layout, ...flags } = c as Record<string, unknown>;
-    return flags as Record<string, boolean>;
-  })();
+  const config = Object.fromEntries(
+    Object.entries(plantilla.configuracion ?? {}).filter(([key]) => key !== "_layout"),
+  ) as Record<string, boolean>;
 
   async function importarPlantilla(formData: FormData) {
     const resultado = await importarPlantillaExcel(formData);
@@ -289,15 +325,21 @@ export default function EditarPlantillaPage({
                 Arrastra y suelta campos para diseñar el layout de la factura. El diseño se guarda en la plantilla y se usa al generar el PDF.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={guardarDiseno}
+                disabled={guardando}
+                className="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors disabled:pointer-events-none disabled:opacity-50"
+              >
+                {guardando ? "Guardando..." : "Guardar diseño"}
+              </button>
               <span className="text-xs text-muted-foreground">Zoom:</span>
               <select
+                aria-label="Zoom del diseñador"
                 className="rounded-md border border-border bg-background px-2 py-1 text-xs"
-                defaultValue="100"
-                onChange={(e) => {
-                  const canvas = document.querySelector('[data-canvas]');
-                  if (canvas) canvas.style.transform = `scale(${e.target.value / 100})`;
-                }}
+                value={zoom * 100}
+                onChange={(event) => setZoom(Number(event.target.value) / 100)}
               >
                 <option value="50">50%</option>
                 <option value="75">75%</option>
@@ -309,19 +351,10 @@ export default function EditarPlantillaPage({
           </div>
 
           <InvoiceDesignerCanvas
-            initialLayout={plantilla.configuracion?._layout ?? {}}
-            onLayoutChange={(newLayout) => {
-              if (!plantilla) return;
-              const updatedPlantilla = {
-                ...plantilla,
-                configuracion: {
-                  ...plantilla.configuracion,
-                  _layout: newLayout,
-                },
-              };
-              setPlantilla(updatedPlantilla);
-            }}
+            initialLayout={layoutActual()}
+            onLayoutChange={handleLayoutChange}
             disabled={guardando}
+            zoom={zoom}
           />
         </div>
       )}

@@ -134,9 +134,11 @@ function renderItemsTable(
     );
   });
 
+  const tableWidth = layout.mostrarItems?.width ?? 420;
+  const tableHeight = layout.mostrarItems?.height ?? 700;
   let currentY = 20;
   (items ?? []).forEach((item, rowIndex) => {
-    if (currentY > 700) return;
+    if (currentY > tableHeight - 18) return;
     ITEMS_TABLE_COLUMNS.forEach((col) => {
       if (col.key === "unit" && !layout.mostrarUnidadItem) return;
       const idx = activeColumns.findIndex(c => c.key === col.key);
@@ -178,8 +180,8 @@ function renderItemsTable(
         position: "absolute",
         left: startPos.x,
         top: startPos.y,
-        width: 420,
-        height: 700,
+        width: tableWidth,
+        height: tableHeight,
       }}
     >
       {child}
@@ -213,6 +215,8 @@ export function LayoutBasedInvoiceRenderer({ invoiceData, layout }: LayoutRender
       position: "absolute" as const,
       left: pos.x,
       top: pos.y,
+      width: coord.width,
+      height: coord.height,
       fontSize: cellStyle.fontSize ?? 8,
       fontFamily: "Helvetica",
       fontWeight: cellStyle.bold ? "bold" : "normal",
@@ -231,7 +235,7 @@ export function LayoutBasedInvoiceRenderer({ invoiceData, layout }: LayoutRender
     if (coord) {
       const pos = excelToPdfPosition(coord);
       children.push(
-        <View key="logo" style={{ position: "absolute", left: pos.x, top: pos.y, width: 100, height: 40 }}>
+        <View key="logo" style={{ position: "absolute", left: pos.x, top: pos.y, width: coord.width ?? 100, height: coord.height ?? 40 }}>
           {/* eslint-disable-next-line jsx-a11y/alt-text */}
           <Image src={invoiceData.erpEmpresaLogo} style={{ width: "100%", height: "100%" }} />
         </View>
