@@ -443,40 +443,6 @@ export function InvoiceDesignerCanvas({
     );
   };
 
-  // DropZone for palette items (using native HTML5 drag and drop since dnd-kit doesn't work well for external drops)
-  const DropZone = ({ items, onDrop, children }: { items: LayoutItem[]; onDrop: ({ key, x, y }: { key: string; x: number; y: number }) => void; children: React.ReactNode }) => {
-    const [isOver, setIsOver] = useState(false);
-    
-    return (
-      <div
-        onDragOver={(e: React.DragEvent) => {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "copy";
-          setIsOver(true);
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-            setIsOver(false);
-          }
-        }}
-        onDrop={(e: React.DragEvent) => {
-          e.preventDefault();
-          setIsOver(false);
-          const key = e.dataTransfer.getData("application/x-field-key");
-          if (!key) return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
-          onDrop({ key, x, y });
-        }}
-        style={{ position: "absolute", inset: 0, pointerEvents: "auto" }}
-      >
-        {isOver && <div className="absolute inset-0 bg-blue-500/5 border-2 border-dashed border-blue-400 pointer-events-none" />}
-        {children}
-      </div>
-    );
-  };
-
   // DraggableFieldKey for palette
   const DraggableFieldKey = ({ field, disabled }: { field: FieldItem; disabled?: boolean }) => {
     const [isDragging, setIsDragging] = useState(false);
@@ -508,40 +474,6 @@ export function InvoiceDesignerCanvas({
         </span>
         <span className="text-xs font-medium text-gray-700 truncate flex-1">{field.label}</span>
         <span className="text-[10px] text-muted-foreground font-mono">{field.defaultWidth}×{field.defaultHeight}pt</span>
-      </div>
-    );
-  };
-
-  // DropZone for canvas
-  const DropZone = ({ items, onDrop, children }: { items: LayoutItem[]; onDrop: ({ key, x, y }: { key: string; x: number; y: number }) => void; children: React.ReactNode }) => {
-    const [isOver, setIsOver] = useState(false);
-    
-    return (
-      <div
-        onDragOver={(e: React.DragEvent) => {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "copy";
-          setIsOver(true);
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-            setIsOver(false);
-          }
-        }}
-        onDrop={(e: React.DragEvent) => {
-          e.preventDefault();
-          setIsOver(false);
-          const key = e.dataTransfer.getData("application/x-field-key");
-          if (!key) return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
-          onDrop({ key, x, y });
-        }}
-        style={{ position: "absolute", inset: 0, pointerEvents: "auto" }}
-      >
-        {isOver && <div className="absolute inset-0 bg-blue-500/5 border-2 border-dashed border-blue-400 pointer-events-none" />}
-        {children}
       </div>
     );
   };
