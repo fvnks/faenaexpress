@@ -10,6 +10,7 @@ import {
 } from "@/app/actions/factura-plantilla";
 import { CAMPOS_PLANTILLA } from "@/lib/factura-plantilla-campos";
 import { LayoutPreview } from "@/components/layout-preview";
+import { InvoiceDesignerCanvas } from "@/components/invoice-designer/InvoiceDesignerCanvas";
 
 /** Una plantilla tal como la devuelve la acción. */
 type Plantilla = {
@@ -35,6 +36,7 @@ export default function EditarPlantillaPage({
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [activeTab, setActiveTab] = useState<"config" | "designer">("config");
 
   useEffect(() => {
     let activo = true;
@@ -131,10 +133,37 @@ export default function EditarPlantillaPage({
         </p>
       </div>
 
-      <form
-        action={guardarPlantilla}
-        className="flex flex-col gap-6 max-w-2xl"
-      >
+      {/* Tab Navigation */}
+      <div className="border-b border-border">
+        <nav className="flex gap-4" aria-label="Pestañas de plantilla">
+          <button
+            onClick={() => setActiveTab("config")}
+            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+              activeTab === "config"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Configuración
+          </button>
+          <button
+            onClick={() => setActiveTab("designer")}
+            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+              activeTab === "designer"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Diseñador visual
+          </button>
+        </nav>
+      </div>
+
+      {activeTab === "config" ? (
+        <form
+          action={guardarPlantilla}
+          className="flex flex-col gap-6 max-w-2xl"
+        >
         <div className="flex flex-col gap-2">
           <label htmlFor="nombre" className="text-sm font-medium">
             Nombre de la plantilla
@@ -249,6 +278,53 @@ export default function EditarPlantillaPage({
           Importar plantilla desde Excel
         </button>
       </form>
+
+      {activeTab === "designer" && (
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight">Diseñador visual de factura</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Arrastra y suelta campos para diseñar el layout de la factura. El diseño se guarda en la plantilla y se usa al generar el PDF.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">Zoom:</span>
+              <select
+                className="rounded-md border border-border bg-background px-2 py-1 text-xs"
+                defaultValue="100"
+                onChange={(e) => {
+                  const canvas = document.querySelector('[data-canvas]');
+                  if (canvas) canvas.style.transform = `scale(${e.target.value / 100})`;
+                }}
+              >
+                <option value="50">50%</option>
+                <option value="75">75%</option>
+                <option value="100">100%</option>
+                <option value="125">125%</option>
+                <option value="150">150%</option>
+              </select>
+            </div>
+          </div>
+
+          <InvoiceDesignerCanvas
+            initialLayout={plantilla.configuracion?._layout ?? {}}
+            onLayoutChange={(newLayout) => {
+              if (!plantilla) return;
+              const updatedPlantilla = {
+                ...plantilla,
+                configuracion: {
+                  ...plantilla.configuracion,
+                  _layout: newLayout,
+                },
+              };
+              setPlantilla(updatedPlantilla);
+            }}
+            disabled={guardando}
+          />
+        </div>
+      )}
+
     </div>
   );
 }
