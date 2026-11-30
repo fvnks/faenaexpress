@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Propuesta de diseño — Facturas Yellow ERP</title>
+<style>
+  :root{
+    --ground:#0D0D0D; --surface:#141414; --ink:#F0F0F0;
+    --paper:#FFFFFF; --paper-ink:#161616; --muted:#6B6B6B; --line:#DCDCDC;
+    --copper:#C45A2A; --copper-soft:#F7EBE5;
+    --success:#2E7D4A; --success-soft:#E7F3EA;
+    --danger:#A83C2E; --danger-soft:#F8E9E7;
+    --accent:#E8A838; --accent-soft:#FBF3DF;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);padding:32px 20px 64px}
+  .wrap{max-width:1100px;margin:0 auto}
+  .intro{margin-bottom:28px}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--copper)}
+  h1{font-size:28px;margin:6px 0 8px;letter-spacing:-.02em}
+  .intro p{color:#9A9A9A;font-size:14px;max-width:720px;line-height:1.6}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .chip{font-family:var(--mono);font-size:11px;border:1px solid #2A2A2A;border-radius:999px;padding:5px 10px;color:#BDBDBD}
+  .chip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+  .grid{display:grid;gap:28px}
+  @media(min-width:980px){.grid{grid-template-columns:1fr 1fr;align-items:start}}
+  .brandlabel{font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--copper);margin-bottom:2px;font-family:var(--mono)}
+  .label{font-size:11px;color:#9A9A9A;text-transform:uppercase;letter-spacing:.12em;margin-bottom:8px}
+  .sheet{background:var(--paper);color:var(--paper-ink);border-radius:4px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;min-height:1120px}
+  .top{background:var(--ground);color:var(--ink);padding:30px 36px 0}
+  .topline{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+  .brand{display:flex;gap:10px;align-items:center}
+  .mark{width:30px;height:30px;border-radius:6px;background:var(--copper);color:#fff;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:15px}
+  .brand b{display:block;font-size:15px;letter-spacing:-.01em}
+  .brand span{display:block;font-family:var(--mono);font-size:10px;color:#9A9A9A;margin-top:2px}
+  .docno{text-align:right}
+  .docno b{display:block;font-size:21px;letter-spacing:.02em;line-height:1.1}
+  .docno span{font-family:var(--mono);font-size:13px;color:#E8E8E8;margin-top:5px;display:block}
+  .bar{height:3px;background:var(--copper);margin-top:26px}
+  .body{padding:32px 36px 32px;flex:1}
+  .partes{display:grid;grid-template-columns:1.3fr 1fr;gap:32px}
+  .ttl{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:6px}
+  .nombre{font-size:15px;font-weight:700}
+  .meta{font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.7;margin-top:4px}
+  .badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 9px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-family:var(--mono)}
+  .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .pagada{background:var(--success-soft);color:var(--success)}
+  .pendiente{background:var(--accent-soft);color:#9A6B00}
+  .gridbox{border:1px solid var(--line);border-radius:4px;padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;font-size:11px}
+  .gridbox dt{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.08em}
+  .gridbox dd{margin:0;font-family:var(--mono);text-align:right}
+  table{width:100%;border-collapse:collapse;margin-top:34px;font-size:11px}
+  th{text-align:left;text-transform:uppercase;font-size:9px;letter-spacing:.1em;color:var(--muted);border-bottom:1px solid var(--line);padding:8px 6px}
+  td{border-bottom:1px solid #EFEFEF;padding:12px 6px;vertical-align:top}
+  tbody tr:nth-child(even){background:#FAFAFA}
+  .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .sku{font-family:var(--mono);font-size:9px;color:var(--muted);display:block}
+  .totales{width:300px;margin:26px 0 0 auto;font-size:11px}
+  .totales div{display:flex;justify-content:space-between;padding:4px 0}
+  .totales .net{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .totales .final{border-top:2px solid var(--ground);margin-top:6px;padding-top:8px;font-weight:700;font-size:13px}
+  .totales .final span:last-child{font-family:var(--mono)}
+  .pie{margin-top:36px;border-top:1px solid var(--line);padding-top:18px;display:flex;justify-content:space-between;gap:16px;align-items:flex-end;font-size:10px;color:var(--muted)}
+  .timbre{font-family:var(--mono);font-size:9px;line-height:1.5;max-width:200px}
+  .nota{color:var(--copper);font-weight:600}
+  .footerbar{background:var(--ground);color:#8A8A8A;padding:14px 36px;font-family:var(--mono);font-size:9px;display:flex;justify-content:space-between;margin-top:auto}
+  .compra .top{background:#181818}
+  .compra .bar{background:#8A8A8A}
+  .sello{border:1px dashed var(--line);padding:6px 8px;font-family:var(--mono);font-size:9px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <div class="kicker">Yellow ERP · propuesta visual</div>
+    <h1>Facturas: Fábrica de Registros</h1>
+    <p>Misma dirección que <code>DESIGN.md</code>: papel limpio para imprimir, franja superior negro mate, acento cobre estructural, montos monoespaciados y tabulares, estado siempre con punto de color + texto. Una sola maqueta para compra y venta: cambia quién emite y quién recibe.</p>
+    <div class="legend">
+      <span class="chip"><i style="background:#C45A2A"></i>cobre = acento estructural</span>
+      <span class="chip"><i style="background:#2E7D4A"></i>verde = pagado</span>
+      <span class="chip"><i style="background:#E8A838"></i>mostaza = atención</span>
+      <span class="chip"><i style="background:#A83C2E"></i>rojo = inversión/rechazo</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- VENTA -->
+    <div>
+      <div class="label">01 · Factura de venta (emite la empresa)</div>
+      <article class="sheet">
+        <div class="top">
+          <div class="topline">
+            <div class="brand">
+              <div class="mark">Y</div>
+              <div><b>MOLINO SUR SPA</b><span>RUT 76.123.456-7 · COMERCIO</span></div>
+            </div>
+            <div class="docno"><b>FACTURA ELECTRÓNICA</b><span>F-000123 · 26-11-2026</span></div>
+          </div>
+          <div class="bar"></div>
+        </div>
+        <div class="body">
+          <div class="partes">
+            <div>
+              <div class="ttl">Receptor</div>
+              <div class="nombre">Constructora Andes Ltda.</div>
+              <div class="meta">RUT 94.668.000-1<br/>Av. Providencia 1234, Providencia<br/>Giro: Construcción</div>
+            </div>
+            <div>
+              <dl class="gridbox">
+                <dt>Vence</dt><dd>10-12-2026</dd>
+                <dt>Pago</dt><dd>Crédito</dd>
+                <dt>OC</dt><dd>OC-2026-118</dd>
+                <dt>Folio</dt><dd>F-000123</dd>
+              </dl>
+            </div>
+          </div>
+
+          <table>
+            <thead><tr><th>#</th><th>Descripción</th><th class="num">Cant.</th><th class="num">P. unitario</th><th class="num">Importe</th></tr></thead>
+            <tbody>
+              <tr><td>01</td><td>Hormigón H30 <span class="sku">SKU HM-30</span></td><td class="num">12,00 m³</td><td class="num">$ 82.000</td><td class="num">$ 984.000</td></tr>
+              <tr><td>02</td><td>Fierro Ø12 <span class="sku">SKU FI-12</span></td><td class="num">450 kg</td><td class="num">$ 1.250</td><td class="num">$ 562.500</td></tr>
+              <tr><td>03</td><td>Flete y descarga</td><td class="num">1</td><td class="num">$ 95.000</td><td class="num">$ 95.000</td></tr>
+            </tbody>
+          </table>
+
+          <div class="totales">
+            <div><span>Neto</span><span class="net">$ 1.641.500</span></div>
+            <div><span>IVA 19%</span><span class="net">$ 311.885</span></div>
+            <div><span>Retención</span><span class="net">− $ 0</span></div>
+            <div class="final"><span>Total</span><span>$ 1.953.385</span></div>
+            <div><span>Abonado</span><span class="net">$ 400.000</span></div>
+            <div><span>Pendiente</span><span class="net">$ 1.553.385</span></div>
+          </div>
+
+          <div class="pie">
+            <div style="display:flex;align-items:flex-end;gap:10px">
+              <div class="sello" style="width:88px;text-align:center">PDF417 SII<br/>código de referencia</div>
+              <div class="timbre">Código de referencia del documento — no reemplaza el timbre electrónico del SII.</div>
+            </div>
+            <div class="sello">PÁGINA 1 DE 1</div>
+          </div>
+        </div>
+        <div class="footerbar"><span>F-000123 · Total $ 1.953.385 · Vence 10-12-2026</span><span>YELLOW ERP</span></div>
+      </article>
+    </div>
+
+    <!-- COMPRA -->
+    <div>
+      <div class="label">02 · Factura de compra (emite el proveedor)</div>
+      <article class="sheet compra">
+        <div class="top">
+          <div class="topline">
+            <div class="brand">
+              <div class="mark" style="background:#8A8A8A">P</div>
+              <div><b>COMBUSTIBLES ANDES SPA</b><span>RUT 81.556.900-4 · COMERCIO</span></div>
+            </div>
+            <div class="docno"><b>FACTURA DE COMPRA</b><span>F-008871 · 25-11-2026</span></div>
+          </div>
+          <div class="bar"></div>
+        </div>
+        <div class="body">
+          <div class="partes">
+            <div>
+              <div class="ttl">Emisor (proveedor)</div>
+              <div class="nombre">Combustibles Andes SpA</div>
+              <div class="meta">RUT 81.556.900-4<br/>Km. 12 Ruta 5, Talca<br/>Giro: Venta de combustibles</div>
+            </div>
+            <div>
+              <div class="ttl" style="text-align:right">Receptor (empresa)</div>
+              <dl class="gridbox">
+                <dt>Receptor</dt><dd>Molino Sur SpA</dd>
+                <dt>RUT</dt><dd>76.123.456-7</dd>
+                <dt>Vence</dt><dd>25-11-2026</dd>
+                <dt>Pago</dt><dd>Transferencia</dd>
+                <dt>Folio</dt><dd>F-008871</dd>
+              </dl>
+            </div>
+          </div>
+
+          <table>
+            <thead><tr><th>#</th><th>Descripción</th><th class="num">Cant.</th><th class="num">P. unitario</th><th class="num">Importe</th></tr></thead>
+            <tbody>
+              <tr><td>01</td><td>Diésel MEPCO <span class="sku">Ley 18.502</span></td><td class="num">1.200 L</td><td class="num">$ 748</td><td class="num">$ 897.600</td></tr>
+              <tr><td>02</td><td>Impuesto específico</td><td class="num">—</td><td class="num">—</td><td class="num">$ 63.000</td></tr>
+            </tbody>
+          </table>
+
+          <div class="totales">
+            <div><span>Neto</span><span class="net">$ 897.600</span></div>
+            <div><span>IVA 19%</span><span class="net">$ 170.544</span></div>
+            <div><span>Imp. específico</span><span class="net">$ 63.000</span></div>
+            <div class="final"><span>Total</span><span>$ 1.131.144</span></div>
+            <div><span>Retención</span><span class="net">− $ 0</span></div>
+            <div><span>Pagado</span><span class="net">$ 1.131.144</span></div>
+          </div>
+
+          <div class="pie">
+            <div style="display:flex;align-items:flex-end;gap:10px">
+              <div class="sello" style="width:88px;text-align:center">PDF417 SII<br/>código de referencia</div>
+              <div class="timbre">Impuesto específico fuera de la base del IVA, pero incluido en el total del DTE.</div>
+            </div>
+            <div class="sello">PÁGINA 1 DE 1</div>
+          </div>
+        </div>
+        <div class="footerbar"><span>F-008871 · Total $ 1.131.144 · Pagada</span><span>YELLOW ERP</span></div>
+      </article>
+    </div>
+  </div>
+  <p style="color:#6B6B6B;font-size:12px;margin-top:24px">
+    Maqueta de propuesta. Datos ficticios solo para ilustrar el diseño. Si te gusta, la implemento con <code>@react-pdf/renderer</code> y fuentes locales del repo, reemplazando la plantilla vendorizada.
+  </p>
+</div>
+</body>
+</html>

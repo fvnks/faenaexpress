@@ -51,11 +51,11 @@ export function FacturaConfigForm({ inicial }: { inicial: ConfigInicial }) {
               }}
               className={controlClass}
             />
-            <input type="hidden" name="logo" value={logoData ?? config?.logo ?? ""} />
-            {(logoData ?? config?.logo) && (
+            <input type="hidden" name="logo" value={logoData ?? config.logo ?? ""} />
+            {(logoData ?? config.logo) && (
               <div className="flex items-center gap-3 mt-2">
                 <img
-                  src={logoData ?? config?.logo ?? ""}
+                  src={logoData ?? config.logo ?? ""}
                   alt="Logo seleccionado"
                   className="h-12 w-auto rounded border border-border"
                 />
