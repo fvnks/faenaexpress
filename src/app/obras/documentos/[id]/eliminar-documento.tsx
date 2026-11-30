@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { eliminarDocumentoObra } from "@/app/actions/obra-documentacion";
-import { dangerButtonClass } from "@/lib/ui";
+import { RETENCION_DOCUMENTOS_DIAS } from "@/lib/obra-documentacion";
+import { controlClass, dangerButtonClass } from "@/lib/ui";
 
 function ConfirmSubmitButton({
   titulo,
@@ -21,7 +22,7 @@ function ConfirmSubmitButton({
       type="submit"
       disabled={pending}
       onClick={(event) => {
-        if (!window.confirm(`¿Eliminar el documento «${titulo}»? Se borrará también su historial y no se puede deshacer.`)) {
+        if (!window.confirm(`¿Mover el documento «${titulo}» a la papelera? Podrás restaurarlo durante ${RETENCION_DOCUMENTOS_DIAS} días.`)) {
           event.preventDefault();
         }
       }}
@@ -52,8 +53,9 @@ export function EliminarDocumento({
   }, [state, router]);
 
   return (
-    <form action={action}>
+    <form action={action} className="flex flex-col items-end gap-2">
       <input type="hidden" name="documentoId" value={documentoId} />
+      <input name="motivo" className={controlClass} placeholder="Motivo (opcional)" maxLength={300} />
       <ConfirmSubmitButton titulo={titulo} className={dangerButtonClass} />
     </form>
   );

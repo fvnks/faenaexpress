@@ -7,13 +7,20 @@ import { obraCanWrite, requireObraContext } from "@/lib/obra-auth";
 import {
   alertaVencimiento,
   diasParaVencer,
+  DISCIPLINA_LABELS,
+  esDecisionDocumento,
   ESTADO_DOCUMENTO_LABELS,
+  ETAPA_LABELS,
   TIPO_DOCUMENTO_LABELS,
+  TRANSICIONES_DOCUMENTO_OBRA,
 } from "@/lib/obra-documentacion";
+import { puedeAprobarDocumento, puedeVisarDocumento } from "@/lib/obra-permissions";
 import { cardClass } from "@/lib/ui";
 import { EditarDocumento } from "./editar-documento";
 import { EliminarDocumento } from "./eliminar-documento";
+import { RevisionesPanel } from "./revisiones-panel";
 import { SeguimientoForm } from "./seguimiento-form";
+import { VisadoForm } from "./visado-form";
 
 const ALERTA_CLASE: Record<string, string> = {
   VENCIDO: "bg-danger-soft text-danger",
@@ -37,14 +44,25 @@ export default async function DocumentoObraDetallePage({
   const { id } = await params;
   const writable = obraCanWrite(ctx, "documentos");
 
-  const [doc, responsables, mandante] = await Promise.all([
+  const [doc, responsables, mandante, partidas, subcontratosRaw] = await Promise.all([
     db.documentoObra.findFirst({
-      where: { id, obraId: ctx.obra.id },
+      where: { id, obraId: ctx.obra.id, deletedAt: null },
       include: {
         responsable: { select: { name: true } },
         createdBy: { select: { name: true } },
+        aprobadoBy: { select: { name: true } },
+        visadoBy: { select: { name: true } },
+        partida: { select: { codigo: true, descripcion: true } },
+        subcontrato: { select: { numero: true, partner: { select: { name: true } } } },
         seguimientos: {
           orderBy: { fecha: "desc" },
+          include: {
+            createdBy: { select: { name: true } },
+            aprobadoPor: { select: { name: true } },
+          },
+        },
+        versiones: {
+          orderBy: { version: "desc" },
           include: { createdBy: { select: { name: true } } },
         },
       },
@@ -60,11 +78,31 @@ export default async function DocumentoObraDetallePage({
           select: { id: true, name: true },
         })
       : null,
+    db.partida.findMany({
+      where: { obraId: ctx.obra.id, estado: "VIGENTE" },
+      select: { id: true, codigo: true, descripcion: true },
+      orderBy: { codigo: "asc" },
+    }),
+    db.subcontrato.findMany({
+      where: { obraId: ctx.obra.id, estado: "VIGENTE" },
+      select: { id: true, numero: true, partner: { select: { name: true } } },
+      orderBy: { numero: "asc" },
+    }),
   ]);
   if (!doc) notFound();
 
+  const subcontratos = subcontratosRaw.map((s) => ({
+    id: s.id,
+    etiqueta: `SC-${String(s.numero).padStart(4, "0")} · ${s.partner.name}`,
+  }));
+
   const alerta = alertaVencimiento(doc.fechaVencimiento);
   const dias = diasParaVencer(doc.fechaVencimiento);
+  const yaVisado = Boolean(doc.visadoAt && doc.visadoHash === doc.sha256);
+  const puedeDecidir = puedeAprobarDocumento(ctx.role);
+  const estadosPermitidos = TRANSICIONES_DOCUMENTO_OBRA[
+    doc.estado as keyof typeof TRANSICIONES_DOCUMENTO_OBRA
+  ]?.filter((estado) => !esDecisionDocumento(estado) || puedeDecidir) ?? [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -120,6 +158,46 @@ export default async function DocumentoObraDetallePage({
             <dd className="mt-0.5 font-medium">{doc.responsable?.name ?? "Sin asignar"}</dd>
           </div>
           <div>
+            <dt className="text-xs text-muted-foreground">Código / revisión</dt>
+            <dd className="mt-0.5 font-medium">
+              {doc.codigo ?? "Sin código"} · {doc.revision}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Disciplina / etapa</dt>
+            <dd className="mt-0.5">
+              {doc.disciplina ? DISCIPLINA_LABELS[doc.disciplina as keyof typeof DISCIPLINA_LABELS] ?? doc.disciplina : "—"}
+              {" / "}
+              {doc.etapa ? ETAPA_LABELS[doc.etapa as keyof typeof ETAPA_LABELS] ?? doc.etapa : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Emisión / recepción</dt>
+            <dd className="mt-0.5">
+              {doc.fechaEmision ? formatDate(doc.fechaEmision) : "—"} / {doc.fechaRecepcion ? formatDate(doc.fechaRecepcion) : "—"}
+            </dd>
+          </div>
+          {doc.aprobadoAt ? (
+            <div>
+              <dt className="text-xs text-muted-foreground">Decisión</dt>
+              <dd className="mt-0.5">
+                {ESTADO_DOCUMENTO_LABELS[doc.estado as keyof typeof ESTADO_DOCUMENTO_LABELS] ?? doc.estado}
+                {doc.aprobadoBy ? ` por ${doc.aprobadoBy.name}` : ""}
+                {doc.aprobadoAt ? ` · ${formatDate(doc.aprobadoAt)}` : ""}
+              </dd>
+            </div>
+          ) : null}
+          <div>
+            <dt className="text-xs text-muted-foreground">Correlación</dt>
+            <dd className="mt-0.5">
+              {doc.partida ? `Partida ${doc.partida.codigo} · ${doc.partida.descripcion}` : "Sin partida"}
+              <br />
+              {doc.subcontrato
+                ? `SC-${String(doc.subcontrato.numero).padStart(4, "0")} · ${doc.subcontrato.partner.name}`
+                : "Sin subcontrato"}
+            </dd>
+          </div>
+          <div>
             <dt className="text-xs text-muted-foreground">Vencimiento</dt>
             <dd className="mt-0.5 tabular font-medium">
               {doc.fechaVencimiento ? formatDate(doc.fechaVencimiento) : "Sin fecha"}
@@ -160,8 +238,60 @@ export default async function DocumentoObraDetallePage({
           fechaVencimiento={doc.fechaVencimiento ? doc.fechaVencimiento.toISOString().slice(0, 10) : ""}
           descripcion={doc.descripcion}
           fileName={doc.fileName}
+          codigo={doc.codigo}
+          disciplina={doc.disciplina}
+          etapa={doc.etapa}
+          fechaEmision={doc.fechaEmision ? doc.fechaEmision.toISOString().slice(0, 10) : ""}
+          fechaRecepcion={doc.fechaRecepcion ? doc.fechaRecepcion.toISOString().slice(0, 10) : ""}
+          partidas={partidas}
+          subcontratos={subcontratos}
+          partidaId={doc.partidaId}
+          subcontratoId={doc.subcontratoId}
         />
       ) : null}
+
+      <RevisionesPanel
+        documentoId={doc.id}
+        versionActual={doc.version}
+        writable={writable}
+        revisiones={doc.versiones.map((v) => ({
+          id: v.id,
+          version: v.version,
+          revision: v.revision,
+          fileName: v.fileName,
+          sizeBytes: v.sizeBytes,
+          sha256: v.sha256,
+          nota: v.nota,
+          createdAt: formatDate(v.createdAt),
+          creadoPor: v.createdBy.name,
+        }))}
+      />
+
+      <section className={`${cardClass} p-5`}>
+        <h2 className="font-semibold">Visado</h2>
+        {yaVisado ? (
+          <p className="mt-2 text-sm">
+            Visado por <span className="font-medium">{doc.visadoBy?.name ?? "—"}</span>
+            {" · "}{doc.visadoAt ? formatDate(doc.visadoAt) : ""}
+            {" · revisión "}{doc.visadoVersion}
+            <span className="mt-1 block font-mono text-[11px] text-muted-foreground">
+              sha256 {doc.visadoHash?.slice(0, 24)}…
+            </span>
+            {doc.visadoNota ? <span className="mt-1 block text-muted-foreground">{doc.visadoNota}</span> : null}
+          </p>
+        ) : (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {doc.estado === "APROBADO"
+              ? "Pendiente de visado: el visado queda ligado al archivo y a la revisión vigente."
+              : "El visado requiere que el documento esté aprobado y con archivo."}
+          </p>
+        )}
+        {writable && puedeVisarDocumento(ctx.role) && doc.estado === "APROBADO" && !yaVisado ? (
+          <div className="mt-4 border-t border-border pt-4">
+            <VisadoForm documentoId={doc.id} revision={doc.revision} />
+          </div>
+        ) : null}
+      </section>
 
       <section className={`${cardClass} p-5`}>
         <h2 className="font-semibold">Historial de seguimiento</h2>
@@ -179,6 +309,10 @@ export default async function DocumentoObraDetallePage({
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {formatDate(s.fecha)} · {s.createdBy.name}
+                    {s.estado === "APROBADO" || s.estado === "RECHAZADO"
+                      ? ` · decidido por ${s.aprobadoPor?.name ?? s.createdBy.name}`
+                      : ""}
+                    {s.version ? ` · rev. ${doc.versiones.find((v) => v.version === s.version)?.revision ?? s.version}` : ""}
                   </span>
                 </div>
                 {s.nota ? <p className="mt-1 text-sm text-muted-foreground">{s.nota}</p> : null}
@@ -194,7 +328,11 @@ export default async function DocumentoObraDetallePage({
           <p className="mb-4 mt-0.5 text-xs text-muted-foreground">
             Cada cambio queda en el historial con fecha y persona; el estado de la ficha se actualiza solo.
           </p>
-          <SeguimientoForm documentoId={doc.id} estadoActual={doc.estado} />
+          <SeguimientoForm
+            documentoId={doc.id}
+            estadoActual={doc.estado}
+            estadosPermitidos={estadosPermitidos}
+          />
         </section>
       ) : null}
     </div>

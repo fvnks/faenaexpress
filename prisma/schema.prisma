@@ -581,6 +581,8 @@ model Obra {
   bodega       BodegaObra[]
   maquinarias  Maquinaria[]
   documentos   DocumentoObra[]
+  versionesDocumentos DocumentoObraVersion[]
+  notificaciones ObraNotification[]
   compras      Purchase[]
   gastos       Expense[]
   remuneraciones Remuneration[]
@@ -640,9 +642,35 @@ model DocumentoObra {
   tipo             String
   titulo           String
   descripcion      String?
+  // Identificación de control documental (antes solo había tipo + descripción libre).
+  codigo           String?
+  disciplina       String?
+  etapa            String?
+  fechaEmision     DateTime?
+  fechaRecepcion   DateTime?
   responsableId    String?
   fechaVencimiento DateTime?
   estado           String    @default("PENDIENTE")
+  // Revisión vigente. Las anteriores quedan en DocumentoObraVersion.
+  version          Int       @default(1)
+  revision         String    @default("0")
+  vigente          Boolean   @default(true)
+  sha256           String?
+  aprobadoById     String?
+  aprobadoAt       DateTime?
+  // Visado: certificación de la revisión vigente. Si cambia el archivo, se limpia.
+  visadoById       String?
+  visadoAt         DateTime?
+  visadoNota       String?
+  visadoVersion    Int?
+  visadoHash       String?
+  // Borrado lógico: el historial y las revisiones se conservan.
+  deletedAt        DateTime?
+  deletedById      String?
+  deleteReason     String?
+  // Correlación con el presupuesto y los subcontratos de la misma obra.
+  partidaId        String?
+  subcontratoId    String?
   fileName         String?
   mimeType         String?
   sizeBytes        Int?
@@ -654,22 +682,60 @@ model DocumentoObra {
   obra         Obra                   @relation(fields: [obraId], references: [id], onDelete: Cascade)
   responsable  User?                  @relation("DocumentoObraResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
   createdBy    User                   @relation("DocumentoObraCreadoPor", fields: [createdById], references: [id])
+  aprobadoBy   User?                  @relation("DocumentoObraAprobadoPor", fields: [aprobadoById], references: [id], onDelete: SetNull)
+  visadoBy     User?                  @relation("DocumentoObraVisadoPor", fields: [visadoById], references: [id], onDelete: SetNull)
+  deletedBy    User?                  @relation("DocumentoObraEliminadoPor", fields: [deletedById], references: [id], onDelete: SetNull)
+  partida      Partida?               @relation(fields: [partidaId], references: [id], onDelete: SetNull)
+  subcontrato  Subcontrato?           @relation(fields: [subcontratoId], references: [id], onDelete: SetNull)
+  versiones    DocumentoObraVersion[]
   seguimientos SeguimientoDocumento[]
 
   @@index([obraId, estado])
   @@index([obraId, fechaVencimiento])
+  @@index([obraId, codigo])
+  @@index([obraId, disciplina, etapa])
+  @@index([obraId, partidaId])
+  @@index([obraId, subcontratoId])
+  @@index([obraId, deletedAt])
+}
+
+/** Revisión conservada de un documento: el reemplazo de archivo nunca pisa la anterior. */
+model DocumentoObraVersion {
+  id           String   @id @default(cuid())
+  obraId       String
+  documentoId  String
+  version      Int
+  revision     String
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  fileData     Bytes
+  sha256       String
+  nota         String?
+  createdById  String
+  createdAt    DateTime @default(now())
+
+  obra       Obra         @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  documento  DocumentoObra @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+  createdBy  User         @relation(fields: [createdById], references: [id])
+
+  @@unique([documentoId, version])
+  @@index([obraId])
 }
 
 model SeguimientoDocumento {
   id          String   @id @default(cuid())
   documentoId String
-  estado      String
-  nota        String?
-  fecha       DateTime @default(now())
-  createdById String
+  estado       String
+  nota         String?
+  fecha        DateTime @default(now())
+  version      Int?
+  createdById  String
+  aprobadoPorId String?
 
-  documento DocumentoObra @relation(fields: [documentoId], references: [id], onDelete: Cascade)
-  createdBy User          @relation(fields: [createdById], references: [id])
+  documento   DocumentoObra @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+  createdBy   User          @relation(fields: [createdById], references: [id])
+  aprobadoPor User?         @relation("SeguimientoAprobadoPor", fields: [aprobadoPorId], references: [id], onDelete: SetNull)
 
   @@index([documentoId, fecha])
 }
@@ -719,6 +785,7 @@ model Partida {
   estadosPagoDetalle EstadoPagoPartida[]
   estadosPagoSubcontratoDetalle EstadoPagoSubcontratoPartida[]
   subcontratosPartida SubcontratoPartida[]
+  documentos  DocumentoObra[]
   consumosBodega MovimientoBodegaObra[]
 
   @@unique([obraId, codigo])
@@ -922,6 +989,7 @@ model Subcontrato {
   obra        Obra                     @relation(fields: [obraId], references: [id], onDelete: Cascade)
   partner     Partner                  @relation(fields: [partnerId], references: [id])
   partidas    SubcontratoPartida[]
+  documentos  DocumentoObra[]
   estadosPago EstadoPagoSubcontrato[]
 
   @@unique([obraId, numero])
@@ -1500,7 +1568,12 @@ model User {
   movimientosBodegaObra       MovimientoBodegaObra[]
   documentosObraResponsable   DocumentoObra[]       @relation("DocumentoObraResponsable")
   documentosObraCreados       DocumentoObra[]       @relation("DocumentoObraCreadoPor")
+  documentosObraAprobados     DocumentoObra[]       @relation("DocumentoObraAprobadoPor")
+  documentosObraVisados       DocumentoObra[]       @relation("DocumentoObraVisadoPor")
+  documentosObraEliminados    DocumentoObra[]       @relation("DocumentoObraEliminadoPor")
+  versionesDocumentoObra      DocumentoObraVersion[]
   seguimientosDocumento       SeguimientoDocumento[]
+  seguimientosDocumentoAprobados SeguimientoDocumento[] @relation("SeguimientoAprobadoPor")
   // Ficha de docente de la persona (si es docente de un colegio).
   teacherProfile               Teacher?
   // Personal de plataforma (Yellow ERP). Un usuario normal no lo es.
@@ -2801,6 +2874,26 @@ model Notification {
   @@unique([companyId, dedupeKey])
   @@index([companyId, readAt])
   @@index([companyId, createdAt])
+}
+
+/** Alertas de la obra (el Notification de Facturas es por empresa, no por obra). */
+model ObraNotification {
+  id         String    @id @default(cuid())
+  obraId     String
+  /** DOCUMENTO_VENCIDO | DOCUMENTO_POR_VENCER */
+  tipo       String
+  title      String
+  message    String
+  href       String?
+  dedupeKey  String
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  obra Obra @relation(fields: [obraId], references: [id], onDelete: Cascade)
+
+  @@unique([obraId, dedupeKey])
+  @@index([obraId, readAt])
+  @@index([obraId, createdAt])
 }
 
 // ---------------------------------------------------------------------------

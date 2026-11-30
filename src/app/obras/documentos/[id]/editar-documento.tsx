@@ -7,6 +7,10 @@ import { toast } from "sonner";
 import { actualizarDocumentoObra } from "@/app/actions/obra-documentacion";
 import { SubmitButton } from "@/components/submit-button";
 import {
+  DISCIPLINA_LABELS,
+  DISCIPLINAS_DOCUMENTO_OBRA,
+  ETAPA_LABELS,
+  ETAPAS_DOCUMENTO_OBRA,
   TIPOS_DOCUMENTO_OBRA,
   TIPO_DOCUMENTO_LABELS,
 } from "@/lib/obra-documentacion";
@@ -21,6 +25,15 @@ export function EditarDocumento({
   fechaVencimiento,
   descripcion,
   fileName,
+  codigo,
+  disciplina,
+  etapa,
+  fechaEmision,
+  fechaRecepcion,
+  partidas,
+  subcontratos,
+  partidaId,
+  subcontratoId,
 }: {
   documentoId: string;
   titulo: string;
@@ -30,6 +43,15 @@ export function EditarDocumento({
   fechaVencimiento: string;
   descripcion: string | null;
   fileName: string | null;
+  codigo: string | null;
+  disciplina: string | null;
+  etapa: string | null;
+  fechaEmision: string;
+  fechaRecepcion: string;
+  partidas: Array<{ id: string; codigo: string; descripcion: string }>;
+  subcontratos: Array<{ id: string; etiqueta: string }>;
+  partidaId: string | null;
+  subcontratoId: string | null;
 }) {
   const router = useRouter();
   const [state, action] = useActionState(actualizarDocumentoObra, undefined);
@@ -60,6 +82,36 @@ export function EditarDocumento({
           </select>
         </label>
         <label className="flex flex-col gap-1">
+          <span className="text-sm text-muted-foreground">Código</span>
+          <input name="codigo" defaultValue={codigo ?? ""} maxLength={40} className={controlClass} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-muted-foreground">Disciplina</span>
+          <select name="disciplina" defaultValue={disciplina ?? ""} className={controlClass}>
+            <option value="">Sin disciplina</option>
+            {DISCIPLINAS_DOCUMENTO_OBRA.map((d) => (
+              <option key={d} value={d}>{DISCIPLINA_LABELS[d]}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-muted-foreground">Etapa</span>
+          <select name="etapa" defaultValue={etapa ?? ""} className={controlClass}>
+            <option value="">Sin etapa</option>
+            {ETAPAS_DOCUMENTO_OBRA.map((e) => (
+              <option key={e} value={e}>{ETAPA_LABELS[e]}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-muted-foreground">Fecha de emisión</span>
+          <input name="fechaEmision" type="date" defaultValue={fechaEmision} className={controlClass} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-muted-foreground">Fecha de recepción</span>
+          <input name="fechaRecepcion" type="date" defaultValue={fechaRecepcion} className={controlClass} />
+        </label>
+        <label className="flex flex-col gap-1">
           <span className="text-sm text-muted-foreground">Responsable</span>
           <select name="responsableId" defaultValue={responsableId ?? ""} className={controlClass}>
             <option value="">Sin asignar</option>
@@ -70,12 +122,30 @@ export function EditarDocumento({
           <span className="text-sm text-muted-foreground">Fecha de vencimiento</span>
           <input name="fechaVencimiento" type="date" defaultValue={fechaVencimiento} className={controlClass} />
         </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-muted-foreground">Partida del itemizado</span>
+          <select name="partidaId" defaultValue={partidaId ?? ""} className={controlClass}>
+            <option value="">Sin correlación</option>
+            {partidas.map((p) => (
+              <option key={p.id} value={p.id}>{p.codigo} · {p.descripcion}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-muted-foreground">Subcontrato</span>
+          <select name="subcontratoId" defaultValue={subcontratoId ?? ""} className={controlClass}>
+            <option value="">Sin correlación</option>
+            {subcontratos.map((s) => (
+              <option key={s.id} value={s.id}>{s.etiqueta}</option>
+            ))}
+          </select>
+        </label>
         <label className="flex flex-col gap-1 sm:col-span-2">
           <span className="text-sm text-muted-foreground">Descripción</span>
           <input name="descripcion" defaultValue={descripcion ?? ""} className={controlClass} />
         </label>
         <label className="flex flex-col gap-1 sm:col-span-2">
-          <span className="text-sm text-muted-foreground">Reemplazar archivo (opcional, hasta 10 MB)</span>
+          <span className="text-sm text-muted-foreground">Reemplazar archivo: crea una revisión nueva (opcional, hasta 10 MB)</span>
           <input name="file" type="file" className={controlClass} />
         </label>
         {fileName ? (

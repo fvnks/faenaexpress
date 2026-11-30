@@ -11,7 +11,6 @@ import {
 } from "@/app/actions/obra-documentacion";
 import { SubmitButton } from "@/components/submit-button";
 import {
-  ESTADOS_DOCUMENTO_OBRA,
   ESTADO_DOCUMENTO_LABELS,
   TIPOS_DOCUMENTO_OBRA,
   TIPO_DOCUMENTO_LABELS,
@@ -53,7 +52,7 @@ export function AccionesDocumento({
   useEffect(() => {
     if (updateState?.ok) {
       toast.success(updateState.message ?? "Documento actualizado.");
-      setOpen(false);
+      queueMicrotask(() => setOpen(false));
       router.refresh();
     }
     if (updateState?.error) toast.error(updateState.error);
@@ -98,7 +97,7 @@ export function AccionesDocumento({
               <button
                 type="submit"
                 onClick={(event) => {
-                  if (!window.confirm(`¿Eliminar el documento «${titulo}»? Se borrará también su historial y no se puede deshacer.`)) {
+                  if (!window.confirm(`¿Mover el documento «${titulo}» a la papelera? Podrás restaurarlo.`)) {
                     event.preventDefault();
                   }
                 }}
@@ -159,21 +158,18 @@ export function AccionesDocumento({
                 <span className="text-sm text-muted-foreground">Vencimiento</span>
                 <input name="fechaVencimiento" type="date" defaultValue={fechaVencimiento} className={controlClass} />
               </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-sm text-muted-foreground">Estado</span>
-                <select name="estado" defaultValue={estado} className={controlClass}>
-                  {ESTADOS_DOCUMENTO_OBRA.map((value) => (
-                    <option key={value} value={value}>{ESTADO_DOCUMENTO_LABELS[value]}</option>
-                  ))}
-                </select>
-              </label>
+              <p className="text-xs text-muted-foreground">
+                Estado actual: <span className="font-medium text-foreground">
+                  {ESTADO_DOCUMENTO_LABELS[estado as keyof typeof ESTADO_DOCUMENTO_LABELS] ?? estado}
+                </span>. Para cambiarlo, registra un seguimiento en la ficha.
+              </p>
               <label className="flex flex-col gap-1 sm:col-span-2">
                 <span className="text-sm text-muted-foreground">Nota del cambio (opcional)</span>
                 <input name="nota" className={controlClass} />
               </label>
               <label className="flex flex-col gap-1 sm:col-span-2">
                 <span className="text-sm text-muted-foreground">
-                  Reemplazar archivo (opcional, hasta 10 MB)
+                  Reemplazar archivo: crea una revisión nueva (opcional, hasta 10 MB)
                 </span>
                 <input name="file" type="file" className={controlClass} />
               </label>

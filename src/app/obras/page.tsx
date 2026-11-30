@@ -54,7 +54,7 @@ export default async function ObrasHomePage() {
     }),
     db.cubicacion.count({ where: { partida: { obraId: obra.id }, aprobada: false } }),
     db.documentoObra.findMany({
-      where: { obraId: obra.id },
+      where: { obraId: obra.id, deletedAt: null },
       select: { estado: true, fechaVencimiento: true },
     }),
     db.maquinaria.findMany({

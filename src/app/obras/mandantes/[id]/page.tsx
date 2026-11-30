@@ -40,7 +40,7 @@ export default async function MandanteDetallePage({
   });
 
   const documentos = await db.documentoObra.findMany({
-    where: { obraId: { in: ids } },
+    where: { obraId: { in: ids }, deletedAt: null },
     include: { obra: { select: { name: true } } },
     orderBy: [{ fechaVencimiento: "asc" }, { createdAt: "desc" }],
     take: 50,

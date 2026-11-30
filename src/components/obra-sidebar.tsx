@@ -87,6 +87,9 @@ const GROUPS: NavGroup[] = [
       { href: "/obras/mis-obras", label: "Mis obras", section: "panel" },
       { href: "/obras/plantillas", label: "Plantillas de itemizado", section: "presupuesto" },
       { href: "/obras/documentos", label: "Control documental", section: "documentos" },
+      { href: "/obras/notificaciones", label: "Alertas de documentos", section: "documentos" },
+      { href: "/obras/documentos/matriz", label: "Matriz documental", section: "documentos" },
+      { href: "/obras/documentos/papelera", label: "Papelera", section: "documentos" },
       { href: "/obras/equipo", label: "Equipo", section: "equipo" },
       { href: "/obras/administracion", label: "Configuración", section: "administracion" },
     ],
@@ -135,7 +138,7 @@ export function ObraSidebar({
     for (const group of GROUPS) {
       next[group.label] = group.items.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
     }
-    setOpenGroups(next);
+    queueMicrotask(() => setOpenGroups(next));
   }, [pathname]);
 
   const visibleGroups = useMemo(

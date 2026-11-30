@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { logout } from "@/app/actions/auth";
 import { ModuleSwitcher } from "@/components/module-switcher";
+import { NotificationsBell } from "@/components/notifications-bell";
 import { ObraSidebar } from "@/components/obra-sidebar";
 import { ObraSwitcher } from "@/components/obra-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -12,6 +13,10 @@ import { getCurrentUser } from "@/lib/auth";
 import { getFlash } from "@/lib/flash";
 import { enabledModules } from "@/lib/modules";
 import { getActiveObra, visibleObras } from "@/lib/obra-auth";
+import {
+  countUnreadObraNotifications,
+  syncObraDocumentNotifications,
+} from "@/lib/obra-document-notifications";
 import { obraStatusLabel } from "@/lib/obra-permissions";
 
 // Shell del módulo Obras: mismo andamiaje que Facturas (rail lateral fijo,
@@ -36,6 +41,15 @@ export default async function ObrasLayout({ children }: { children: React.ReactN
     const { hasPlatformLevel } = await import("@/lib/platform");
     redirect((await hasPlatformLevel(user.id, "SUPPORT")) ? "/admin/obras" : "/modulos");
   }
+
+  // Las alertas de vencimiento se recalculan al entrar a la obra, igual que en
+  // Facturas. Si falla, el layout sigue vivo: es una alerta, no el contenido.
+  try {
+    await syncObraDocumentNotifications(ctx.obra.id);
+  } catch (error) {
+    console.error("No se pudieron recalcular las alertas de documentos de la obra:", error);
+  }
+  const unread = await countUnreadObraNotifications(ctx.obra.id).catch(() => 0);
 
   const [pendingEP, mandantes] = await Promise.all([
     db.estadoPago.count({ where: { obraId: ctx.obra.id, estado: "BORRADOR" } }),
@@ -80,6 +94,7 @@ export default async function ObrasLayout({ children }: { children: React.ReactN
               activeId={ctx.obra.id}
             />
             <ThemeToggle />
+            <NotificationsBell unread={unread} href="/obras/notificaciones" />
           </div>
           <main className="catalog-grid min-w-0 flex-1 px-4 py-4 lg:px-10 lg:py-6 print:p-0 print:bg-none">
             {children}

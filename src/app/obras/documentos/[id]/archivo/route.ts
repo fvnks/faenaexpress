@@ -7,7 +7,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
 
   const doc = await db.documentoObra.findFirst({
-    where: { id, obraId: ctx.obra.id },
+    where: { id, obraId: ctx.obra.id, deletedAt: null },
     select: { fileName: true, mimeType: true, fileData: true },
   });
   if (!doc?.fileData || !doc.fileName) return new Response("Sin archivo", { status: 404 });

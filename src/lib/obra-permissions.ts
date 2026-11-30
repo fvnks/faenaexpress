@@ -73,6 +73,18 @@ export function puedeAprobarAvance(role: ObraRole): boolean {
   return APRUEBA_AVANCE.includes(role);
 }
 
+/** Aprobar/rechazar documentos es decisión de la dirección de obra, no de quien sube. */
+export const APRUEBA_DOCUMENTOS: readonly ObraRole[] = ["ADMIN_OBRA"];
+export function puedeAprobarDocumento(role: ObraRole): boolean {
+  return APRUEBA_DOCUMENTOS.includes(role);
+}
+
+/** Visar es firmar la revisión: decisión de la dirección de obra, igual que aprobar. */
+export const VISA_DOCUMENTOS: readonly ObraRole[] = ["ADMIN_OBRA"];
+export function puedeVisarDocumento(role: ObraRole): boolean {
+  return VISA_DOCUMENTOS.includes(role);
+}
+
 export const OBRA_ROLES: readonly ObraRole[] = ["ADMIN_OBRA", "CAPATAZ", "CONTADOR", "VISUALIZADOR"];
 
 export const OBRA_ROLE_LABELS: Record<ObraRole, string> = {

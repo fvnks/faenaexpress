@@ -6,18 +6,18 @@ import { toast } from "sonner";
 
 import { registrarSeguimiento } from "@/app/actions/obra-documentacion";
 import { SubmitButton } from "@/components/submit-button";
-import {
-  ESTADOS_DOCUMENTO_OBRA,
-  ESTADO_DOCUMENTO_LABELS,
-} from "@/lib/obra-documentacion";
+import { ESTADO_DOCUMENTO_LABELS } from "@/lib/obra-documentacion";
 import { controlClass, primaryButtonClass } from "@/lib/ui";
 
 export function SeguimientoForm({
   documentoId,
   estadoActual,
+  estadosPermitidos,
 }: {
   documentoId: string;
   estadoActual: string;
+  /** Transiciones válidas desde el estado actual, ya filtradas por rol. */
+  estadosPermitidos: readonly string[];
 }) {
   const router = useRouter();
   const [state, action] = useActionState(registrarSeguimiento, undefined);
@@ -36,8 +36,14 @@ export function SeguimientoForm({
       <label className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">Nuevo estado</span>
         <select name="estado" defaultValue={estadoActual} className={controlClass}>
-          {ESTADOS_DOCUMENTO_OBRA.map((estado) => (
-            <option key={estado} value={estado}>{ESTADO_DOCUMENTO_LABELS[estado]}</option>
+          {estadosPermitidos.map((estado) => (
+            <option
+              key={estado}
+              value={estado}
+            >
+              {ESTADO_DOCUMENTO_LABELS[estado as keyof typeof ESTADO_DOCUMENTO_LABELS] ?? estado}
+              {estado === estadoActual ? " (el actual: sólo nota)" : ""}
+            </option>
           ))}
         </select>
       </label>
