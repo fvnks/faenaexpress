@@ -395,24 +395,6 @@ export function InvoiceDesignerCanvas({
     );
   };
 
-  // DraggableFieldKey component for palette
-  const DraggableFieldKey = ({ field, disabled }: { field: FieldItem; disabled?: boolean }) => {
-    const [isDragging, setIsDragging] = useState(false);
-    
-    return (
-      <div
-        className="group flex items-center gap-2 p-2 rounded-md bg-white border border-border hover:bg-gray-50 cursor-grab active:cursor-grabbing transition-colors"
-        style={{ opacity: disabled ? 0.5 : 1, cursor: disabled ? "not-allowed" : "grab" }}
-      >
-        <span className="w-6 h-6 flex items-center justify-center rounded bg-primary/10 text-primary text-[10px] font-mono">
-          ⋮⋮
-        </span>
-        <span className="text-xs font-medium text-gray-700 truncate flex-1">{field.label}</span>
-        <span className="text-[10px] text-muted-foreground font-mono">{field.defaultWidth}×{field.defaultHeight}pt</span>
-      </div>
-    );
-  };
-
   // DropZone component
   const DropZone = ({ items, onDrop, children }: { items: LayoutItem[]; onDrop: ({ key, x, y }: { key: string; x: number; y: number }) => void; children: React.ReactNode }) => {
     const [isOver, setIsOver] = useState(false);
