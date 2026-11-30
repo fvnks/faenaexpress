@@ -1,47 +1,22 @@
 "use client";
 
-import { useEffect, useState, useActionState } from "react";
+import { useState, useActionState } from "react";
 
-import { saveFacturaConfiguracion, getFacturaConfiguracion, type FacturaConfiguracionState } from "@/app/actions/factura-config";
+import { saveFacturaConfiguracion, type FacturaConfiguracionState } from "@/app/actions/factura-config";
 import { SubmitButton } from "@/components/submit-button";
 import { controlClass, labelClass, fieldClass } from "@/lib/ui";
 
-export function FacturaConfigForm() {
-  const [config, setConfig] = useState<{
-    logo: string | null;
-    mostrarLogo: boolean;
-    mostrarTimbreSii: boolean;
-    textoPie: string | null;
-  } | null>(null);
+type ConfigInicial = {
+  logo: string | null;
+  mostrarLogo: boolean;
+  mostrarTimbreSii: boolean;
+  textoPie: string | null;
+};
+
+export function FacturaConfigForm({ inicial }: { inicial: ConfigInicial }) {
+  const [config] = useState<ConfigInicial>(inicial);
   const [state, saveFacturaConfiguracionAction] = useActionState<FacturaConfiguracionState, FormData>(saveFacturaConfiguracion, undefined);
   const [logoData, setLogoData] = useState<string | null>(null);
-
-  // Cargar configuración inicial al montar
-  useEffect(() => {
-    getFacturaConfiguracion().then((c) => {
-      if (c) {
-        setConfig({
-          logo: c.logo ?? null,
-          mostrarLogo: c.mostrarLogo ?? true,
-          mostrarTimbreSii: c.mostrarTimbreSii ?? true,
-          textoPie: c.textoPie ?? null,
-        });
-      }
-    });
-  }, []);
-
-  if (!config) {
-    return (
-      <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Configuración de Factura</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Cargando configuración de factura…
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="flex flex-col gap-6">

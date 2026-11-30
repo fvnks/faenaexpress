@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { FacturaConfigForm } from "./factura-config-form";
 import { getActiveMembership, requireUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 
 /**
  * Logo y opciones de impresión de la factura comercial.
@@ -17,5 +18,21 @@ export default async function FacturaConfigPage() {
     redirect("/facturas/configuracion");
   }
 
-  return <FacturaConfigForm />;
+  // Sin fila guardada también hay formulario: los defaults viven acá, no en un
+  // useEffect que se queda esperando para siempre.
+  const config = await db.facturaConfiguracion.findUnique({
+    where: { companyId: active.company.id },
+    select: { logo: true, mostrarLogo: true, mostrarTimbreSii: true, textoPie: true },
+  });
+
+  return (
+    <FacturaConfigForm
+      inicial={{
+        logo: config?.logo ?? null,
+        mostrarLogo: config?.mostrarLogo ?? true,
+        mostrarTimbreSii: config?.mostrarTimbreSii ?? true,
+        textoPie: config?.textoPie ?? null,
+      }}
+    />
+  );
 }
