@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   obtenerPlantillasFactura,
   eliminarPlantillaFactura,
   establecerPlantillaPredeterminada,
   crearPlantillaEjemplo,
+  crearPlantillaPredeterminada,
 } from "@/app/actions/factura-plantilla";
 
 /** Una plantilla tal como la devuelve la acción (configuración es JSON). */
@@ -24,6 +26,7 @@ export default function FacturaPlantillasPage() {
   const [plantillas, setPlantillas] = useState<PlantillaListada[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
 
   async function cargarPlantillas() {
     const data = await obtenerPlantillasFactura();
@@ -77,6 +80,15 @@ export default function FacturaPlantillasPage() {
       alert("Plantillas de ejemplo (Venta y Compra) creadas con todos los campos visibles.");
     } else if (resultado?.error) {
       alert(resultado.error || "Error al crear la plantilla de ejemplo.");
+    }
+  }
+
+  async function editarPredeterminado(tipo: "VENTA" | "COMPRA") {
+    const resultado = await crearPlantillaPredeterminada(tipo);
+    if (resultado?.ok && resultado.id) {
+      router.push(`/facturas/plantillas/${resultado.id}`);
+    } else if (resultado?.error) {
+      alert(resultado.error || "No se pudo crear el diseño predeterminado.");
     }
   }
 
@@ -148,13 +160,35 @@ export default function FacturaPlantillasPage() {
 
         {plantillas.length === 0 ? (
           <div className="rounded-lg border border-border p-6 text-center text-muted-foreground">
-            No hay plantillas creadas aún. Cree su primera plantilla de factura.
+            No hay plantillas creadas aún. Cree su primera plantilla de factura
+            o edite el diseño predeterminado de venta y compra.
           </div>
         ) : (
           <div className="space-y-6">
             {["VENTA", "COMPRA"].map((tipo) => {
               const plantillasTipo = plantillas.filter((p) => p.tipo === tipo);
-              if (plantillasTipo.length === 0) return null;
+              const tienePredeterminada = plantillasTipo.some((p) => p.esPredeterminada);
+              if (plantillasTipo.length === 0) {
+                return (
+                  <section key={tipo} className="space-y-3">
+                    <h2 className="text-lg font-semibold text-muted-foreground">
+                      {tipo === "VENTA" ? "Plantillas de Venta" : "Plantillas de Compra"}
+                    </h2>
+                    <div className="rounded-lg border border-border p-6 text-center">
+                      <p className="text-sm text-muted-foreground mb-4">
+                        No hay plantilla de {tipo === "VENTA" ? "venta" : "compra"} aún.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => editarPredeterminado(tipo)}
+                        className="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
+                      >
+                        {tipo === "VENTA" ? "Crear y editar predeterminado de venta" : "Crear y editar predeterminado de compra"}
+                      </button>
+                    </div>
+                  </section>
+                );
+              }
               return (
                 <section key={tipo} className="space-y-3">
                   <h2 className="text-lg font-semibold text-muted-foreground">
@@ -170,13 +204,13 @@ export default function FacturaPlantillasPage() {
                           <div className="flex items-center justify-between gap-2">
                             <h3 className="text-sm font-semibold">
                               {plantilla.nombre}
-                            </h3>
-                            <div className="flex items-center gap-1">
                               {plantilla.esPredeterminada && (
-                                <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                                <span className="ml-2 inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                                   Predeterminada
                                 </span>
                               )}
+                            </h3>
+                            <div className="flex items-center gap-1">
                               {!plantilla.esActiva && (
                                 <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                                   Inactiva
@@ -221,6 +255,17 @@ export default function FacturaPlantillasPage() {
                       </div>
                     ))}
                   </div>
+                  {!tienePredeterminada && (
+                    <div className="mt-2 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => editarPredeterminado(tipo)}
+                        className="text-xs text-primary underline underline-offset-4 hover:text-primary-foreground"
+                      >
+                        Establecer este diseño como predeterminado
+                      </button>
+                    </div>
+                  )}
                 </section>
               );
             })}

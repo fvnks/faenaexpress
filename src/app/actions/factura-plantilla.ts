@@ -317,6 +317,55 @@ export async function establecerPlantillaPredeterminada(id: string): Promise<Fac
 }
 
 /**
+ * Crear la plantilla predeterminada para un tipo (VENTA/COMPRA) si no existe,
+ * y devolver su id para poder editarla. Usa la configuración por defecto de
+ * CAMPOS_PLANTILLA.
+ */
+export async function crearPlantillaPredeterminada(tipo: FacturaPlantillaTipo): Promise<{ ok?: boolean; id?: string; error?: string }> {
+  const ctx = await requireContext();
+  if (!isAdmin(ctx)) return { error: "Solo un administrador puede gestionar plantillas de factura." };
+
+  // Verificar si ya existe una plantilla predeterminada o activa para este tipo
+  const existente = await obtenerPlantillaPredeterminada(ctx.company.id, tipo);
+  if (existente) {
+    return { ok: true, id: existente.id };
+  }
+
+  const configuracion: Record<string, boolean> = {};
+  for (const campo of CAMPOS_PLANTILLA) {
+    configuracion[campo.campo] = campo.porDefecto;
+  }
+
+  const nombre = tipo === "VENTA" ? "Predeterminado (Venta)" : "Predeterminado (Compra)";
+
+  try {
+    const plantilla = await db.facturaPlantilla.create({
+      data: {
+        companyId: ctx.company.id,
+        nombre,
+        tipo,
+        configuracion,
+        esPredeterminada: true,
+        esActiva: true,
+      },
+    });
+
+    await recordAudit(ctx, {
+      action: "CREATE",
+      entityType: "FacturaPlantilla",
+      entityId: plantilla.id,
+      summary: `Creó plantilla predeterminada ${tipo} "${plantilla.nombre}"`,
+    });
+
+    revalidatePath("/facturas/plantillas");
+    return { ok: true, id: plantilla.id };
+  } catch (error) {
+    console.error("Error creando plantilla predeterminada:", error);
+    return { error: "No se pudo crear la plantilla predeterminada." };
+  }
+}
+
+/**
  * Importar una plantilla de factura desde un archivo Excel (.xlsx) subido por
  * el usuario. La hoja debe llamarse «Plantilla» y tener las columnas Campo /
  * Etiqueta / Visible (la descarga la genera automáticamente).
