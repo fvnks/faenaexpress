@@ -3,6 +3,7 @@
 // acento cobre, montos monoespaciados y estado con color + texto.
 
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import type { CSSProperties } from "react";
 
 import { formatCLP } from "@/lib/money";
 import { PDF_FONT_FAMILY, PDF_FONT_FILES } from "@/lib/pdf/fonts";
@@ -188,10 +189,17 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
   const campoRender: Array<{
     key: string;
     texto: string;
-    style: React.CSSProperties;
+    style: CSSProperties;
     x: number;
     y: number;
   }> = [];
+  
+  type EstiloCampo = {
+    fontSize?: number;
+    color?: string;
+    bold?: boolean;
+    align?: "left" | "center" | "right";
+  };
 
   // Helper para obtener estilo de texto del campo
   const estiloCampo = (key: string): React.CSSProperties => {
