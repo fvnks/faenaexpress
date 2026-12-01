@@ -3,7 +3,6 @@
 // acento cobre, montos monoespaciados y estado con color + texto.
 
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import type { CSSProperties } from "react";
 
 import { formatCLP } from "@/lib/money";
 import { PDF_FONT_FAMILY, PDF_FONT_FILES } from "@/lib/pdf/fonts";
@@ -185,31 +184,33 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
     : "";
 
   // Construir mapa de campos renderizables desde el layout del diseñador
-  const layoutConfig = (configuracion._layout as Record<string, ExcelCoord>) ?? {};
+  const layoutConfig = (config._layout as Record<string, ExcelCoord>) ?? {};
+  // Estilos para react-pdf: usar un objeto plano sin el tipo CSSProperties de React
+  // (react-pdf tiene su propio tipo Style, incompatible con CSSProperties)
+  type EstiloTextoPdf = {
+    fontSize: number;
+    color: string;
+    fontWeight: number;
+    textAlign: "left" | "center" | "right";
+    fontFamily: string;
+  };
   const campoRender: Array<{
     key: string;
     texto: string;
-    style: CSSProperties;
+    style: EstiloTextoPdf;
     x: number;
     y: number;
   }> = [];
-  
-  type EstiloCampo = {
-    fontSize?: number;
-    color?: string;
-    bold?: boolean;
-    align?: "left" | "center" | "right";
-  };
 
   // Helper para obtener estilo de texto del campo
-  const estiloCampo = (key: string): CSSProperties => {
+  const estiloCampo = (key: string): EstiloTextoPdf => {
     const estilo = layoutConfig[key]?.style;
-    const colorPlantilla = obtenerColorPlantilla(configuracion, "colorEtiqueta");
+    const colorPlantilla = obtenerColorPlantilla(config, "colorEtiqueta");
     return {
-      fontSize: (estilo?.fontSize ?? 11) as number,
+      fontSize: estilo?.fontSize ?? 11,
       color: estilo?.color ?? colorPlantilla,
       fontWeight: estilo?.bold ? 700 : 400,
-      textAlign: (estilo?.align ?? "left") as "left" | "center" | "right",
+      textAlign: estilo?.align ?? "left",
       fontFamily: PDF_FONT_FAMILY,
     };
   };
@@ -356,11 +357,13 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
   const renderCampo = (campo: {
     key: string;
     texto: string;
-    style: CSSProperties;
+    style: EstiloTextoPdf;
     x: number;
     y: number;
   }) => {
-    const posicion = { position: "absolute", left: campo.x, top: campo.y } as CSSProperties;
+    // react-pdf usa su propio tipo Style; usar any para evitar incompatibilidad
+    // con CSSProperties de React
+    const posicion: any = { position: "absolute", left: campo.x, top: campo.y };
 
     if (campo.key === "mostrarItems") {
       return (
@@ -426,20 +429,20 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
 
     return (
       <View key={campo.key} style={posicion}>
-        <Text style={campo.style}>{campo.texto}</Text>
+        <Text style={campo.style as any}>{campo.texto}</Text>
       </View>
     );
   };
 
   // Colores de plantilla
-  const colorFranja = obtenerColorPlantilla(configuracion, "colorFranjaSuperior");
-  const colorLinea = obtenerColorPlantilla(configuracion, "colorLineaDivisoria");
-  const colorTextoMarca = obtenerColorPlantilla(configuracion, "colorTextoMarca");
-  const colorMetaMarca = obtenerColorPlantilla(configuracion, "colorMetaMarca");
-  const colorTituloDoc = obtenerColorPlantilla(configuracion, "colorTituloDocumento");
-  const colorMetaDoc = obtenerColorPlantilla(configuracion, "colorMetaDocumento");
-  const colorPieFondo = obtenerColorPlantilla(configuracion, "colorPie");
-  const colorTextoPie = obtenerColorPlantilla(configuracion, "colorTextoPie");
+  const colorFranja = obtenerColorPlantilla(config, "colorFranjaSuperior");
+  const colorLinea = obtenerColorPlantilla(config, "colorLineaDivisoria");
+  const colorTextoMarca = obtenerColorPlantilla(config, "colorTextoMarca");
+  const colorMetaMarca = obtenerColorPlantilla(config, "colorMetaMarca");
+  const colorTituloDoc = obtenerColorPlantilla(config, "colorTituloDocumento");
+  const colorMetaDoc = obtenerColorPlantilla(config, "colorMetaDocumento");
+  const colorPieFondo = obtenerColorPlantilla(config, "colorPie");
+  const colorTextoPie = obtenerColorPlantilla(config, "colorTextoPie");
 
   return (
     <Document title={`${tituloOriginal} ${invoiceData.invoiceNumberObject?.value ?? ""}`} author="Yellow ERP">
