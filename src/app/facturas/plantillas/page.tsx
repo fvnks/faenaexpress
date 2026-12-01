@@ -163,32 +163,78 @@ export default function FacturaPlantillasPage() {
             No hay plantillas creadas aún. Cree su primera plantilla de factura
             o edite el diseño predeterminado de venta y compra.
           </div>
-        ) : (
-          <div className="space-y-6">
-            {(["VENTA", "COMPRA"] as const).map((tipo) => {
-              const plantillasTipo = plantillas.filter((p) => p.tipo === tipo);
-              const tienePredeterminada = plantillasTipo.some((p) => p.esPredeterminada);
-              if (plantillasTipo.length === 0) {
-                return (
-                  <section key={tipo} className="space-y-3">
-                    <h2 className="text-lg font-semibold text-muted-foreground">
-                      {tipo === "VENTA" ? "Plantillas de Venta" : "Plantillas de Compra"}
-                    </h2>
-                    <div className="rounded-lg border border-border p-6 text-center">
-                      <p className="text-sm text-muted-foreground mb-4">
-                        No hay plantilla de {tipo === "VENTA" ? "venta" : "compra"} aún.
+        ) : null}
+
+        {/* Diseños predeterminados actuales — siempre visibles para editar el layout */}
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold text-muted-foreground">
+            Diseño predeterminado actual
+          </h2>
+          <p className="text-sm text-muted-foreground mb-4">
+            El diseño que se usa al generar los PDF de factura. Puede editar su
+            layout visual directamente.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {["VENTA", "COMPRA"] as const.map((tipo) => {
+              const plantillaPredeterminada = plantillas.find(
+                (p) => p.tipo === tipo && p.esPredeterminada,
+              );
+              const tienePlantillas = plantillas.some((p) => p.tipo === tipo);
+              return (
+                <div key={tipo} className="border border-border rounded-lg p-4 shadow-sm">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h3 className="text-sm font-semibold">
+                      {tipo === "VENTA" ? "Venta" : "Compra"}
+                    </h3>
+                    {plantillaPredeterminada && (
+                      <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                        Predeterminada
+                      </span>
+                    )}
+                  </div>
+                  {plantillaPredeterminada ? (
+                    <div className="flex flex-col gap-3">
+                      <p className="text-sm text-muted-foreground truncate">
+                        {plantillaPredeterminada.nombre}
+                      </p>
+                      <Link
+                        href={`/facturas/plantillas/${plantillaPredeterminada.id}`}
+                        className="inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:opacity-90"
+                      >
+                        Editar diseño
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      <p className="text-xs text-muted-foreground">
+                        No hay diseño predeterminado aún.
                       </p>
                       <button
                         type="button"
                         onClick={() => editarPredeterminado(tipo)}
-                        className="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
+                        className="inline-flex items-center rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                       >
-                        {tipo === "VENTA" ? "Crear y editar predeterminado de venta" : "Crear y editar predeterminado de compra"}
+                        Crear y editar predeterminado
                       </button>
                     </div>
-                  </section>
-                );
-              }
+                  )}
+                  {!tienePlantillas && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Sin plantillas de {tipo === "VENTA" ? "venta" : "compra"} creadas.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {plantillas.length > 0 && (
+          <div className="space-y-6">
+            {(["VENTA", "COMPRA"] as const).map((tipo) => {
+              const plantillasTipo = plantillas.filter((p) => p.tipo === tipo);
+              const tienePredeterminada = plantillasTipo.some((p) => p.esPredeterminada);
+              if (plantillasTipo.length === 0) return null;
               return (
                 <section key={tipo} className="space-y-3">
                   <h2 className="text-lg font-semibold text-muted-foreground">
