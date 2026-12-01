@@ -6,7 +6,9 @@ import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/
 
 import { formatCLP } from "@/lib/money";
 import { PDF_FONT_FAMILY, PDF_FONT_FILES } from "@/lib/pdf/fonts";
+import { obtenerColorPlantilla } from "@/lib/factura-plantilla-colores";
 import type { InvoiceData } from "@/lib/pdf/vendor/easy-invoice-pdf/schema";
+import type { ExcelCoord } from "./excel-layout";
 import { getAmountInWords } from "./vendor/easy-invoice-pdf/utils/invoice-utils";
 
 Font.register({
@@ -181,10 +183,154 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
       })} ${invoiceData.currency === "CLP" && invoiceData.language === "es" ? "pesos" : invoiceData.currency}`
     : "";
 
+  // Construir mapa de campos renderizables desde el layout del diseñador
+  const layoutConfig = (configuracion._layout as Record<string, ExcelCoord>) ?? {};
+  const campoRender: Array<{
+    key: string;
+    texto: string;
+    style: React.CSSProperties;
+    x: number;
+    y: number;
+  }> = [];
+
+  // Helper para obtener estilo de texto del campo
+  const estiloCampo = (key: string): React.CSSProperties => {
+    const estilo = layoutConfig[key]?.style;
+    const colorPlantilla = obtenerColorPlantilla(configuracion, "colorEtiqueta");
+    return {
+      fontSize: (estilo?.fontSize ?? 11) as number,
+      color: estilo?.color ?? colorPlantilla,
+      fontWeight: estilo?.bold ? 700 : 400,
+      textAlign: (estilo?.align ?? "left") as "left" | "center" | "right",
+      fontFamily: PDF_FONT_FAMILY,
+    };
+  };
+
+  // Mapear campos a renderizar con su posición y estilo
+  if (visible("mostrarEmpresa") && emisorNombre) {
+    const c = layoutConfig.mostrarEmpresa;
+    if (c) {
+      campoRender.push({
+        key: "mostrarEmpresa",
+        texto: emisorNombre,
+        style: { ...estiloCampo("mostrarEmpresa"), fontWeight: 700 },
+        x: c.x ?? 36,
+        y: c.y ?? 40,
+      });
+    }
+  }
+  if (visible("mostrarRUT") && emisor.vatNo) {
+    const c = layoutConfig.mostrarRUT;
+    if (c) {
+      campoRender.push({
+        key: "mostrarRUT",
+        texto: `RUT ${emisor.vatNo}`,
+        style: estiloCampo("mostrarRUT"),
+        x: c.x ?? 36,
+        y: (c.y ?? 40) + 14,
+      });
+    }
+  }
+  if (visible("mostrarDireccion") && emisor.address) {
+    const c = layoutConfig.mostrarDireccion;
+    if (c) {
+      campoRender.push({
+        key: "mostrarDireccion",
+        texto: emisor.address,
+        style: estiloCampo("mostrarDireccion"),
+        x: c.x ?? 36,
+        y: (c.y ?? 40) + 28,
+      });
+    }
+  }
+  if (visible("mostrarFechaEmision") && fecha) {
+    const c = layoutConfig.mostrarFechaEmision;
+    if (c) {
+      campoRender.push({
+        key: "mostrarFechaEmision",
+        texto: fecha,
+        style: estiloCampo("mostrarFechaEmision"),
+        x: c.x ?? 36,
+        y: (c.y ?? 40) + 42,
+      });
+    }
+  }
+  if (visible("mostrarReceptor") && receptorNombre) {
+    const c = layoutConfig.mostrarReceptor;
+    if (c) {
+      campoRender.push({
+        key: "mostrarReceptor",
+        texto: receptorNombre,
+        style: { ...estiloCampo("mostrarReceptor"), fontWeight: 700 },
+        x: c.x ?? 36,
+        y: (c.y ?? 60) + 0,
+      });
+    }
+  }
+  if (visible("mostrarFolio") && folio) {
+    const c = layoutConfig.mostrarFolio;
+    if (c) {
+      campoRender.push({
+        key: "mostrarFolio",
+        texto: `Folio ${folio}`,
+        style: estiloCampo("mostrarFolio"),
+        x: c.x ?? 420,
+        y: c.y ?? 40,
+      });
+    }
+  }
+  if (visible("mostrarTipoDocumento") && titulo) {
+    const c = layoutConfig.mostrarTipoDocumento;
+    if (c) {
+      campoRender.push({
+        key: "mostrarTipoDocumento",
+        texto: titulo.toUpperCase(),
+        style: estiloCampo("mostrarTipoDocumento"),
+        x: c.x ?? 420,
+        y: (c.y ?? 40) + 14,
+      });
+    }
+  }
+  if (visible("mostrarPagado") && pagado > 0) {
+    const c = layoutConfig.mostrarPagado;
+    if (c) {
+      campoRender.push({
+        key: "mostrarPagado",
+        texto: `Pagado: ${formatCLP(pagado)}`,
+        style: estiloCampo("mostrarPagado"),
+        x: c.x ?? 36,
+        y: (c.y ?? 400) + 0,
+      });
+    }
+  }
+  if (visible("mostrarPendiente") && pendiente > 0) {
+    const c = layoutConfig.mostrarPendiente;
+    if (c) {
+      campoRender.push({
+        key: "mostrarPendiente",
+        texto: `Pendiente: ${formatCLP(pendiente)}`,
+        style: estiloCampo("mostrarPendiente"),
+        x: c.x ?? 36,
+        y: (c.y ?? 400) + 14,
+      });
+    }
+  }
+
+  // Colores de plantilla
+  const colorFranja = obtenerColorPlantilla(configuracion, "colorFranjaSuperior");
+  const colorLinea = obtenerColorPlantilla(configuracion, "colorLineaDivisoria");
+  const colorTextoMarca = obtenerColorPlantilla(configuracion, "colorTextoMarca");
+  const colorMetaMarca = obtenerColorPlantilla(configuracion, "colorMetaMarca");
+  const colorTituloDoc = obtenerColorPlantilla(configuracion, "colorTituloDocumento");
+  const colorMetaDoc = obtenerColorPlantilla(configuracion, "colorMetaDocumento");
+  const colorPieFondo = obtenerColorPlantilla(configuracion, "colorPie");
+  const colorTextoPie = obtenerColorPlantilla(configuracion, "colorTextoPie");
+
   return (
     <Document title={`${tituloOriginal} ${invoiceData.invoiceNumberObject?.value ?? ""}`} author="Yellow ERP">
-      <Page size="A4" style={styles.page}>
-        <View style={styles.top}>
+      <Page size="A4" style={{ ...styles.page, backgroundColor: colorFondoCuerpo }}>
+        {/* Franja superior */}
+        <View style={{ ...styles.top, backgroundColor: colorFranja }}>
           <View style={styles.topRow}>
             <View style={styles.brand}>
               {logo ? (
@@ -197,139 +343,58 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
                   ]}
                 />
               ) : (
-                <Text style={styles.mark}>{esCompra ? "P" : "Y"}</Text>
+                <Text style={{ ...styles.mark, backgroundColor: colorLinea }}>{esCompra ? "P" : "Y"}</Text>
               )}
               {emisorNombre || brandMeta ? (
                 <View>
-                  {emisorNombre ? <Text style={styles.brandName}>{emisorNombre}</Text> : null}
-                  {brandMeta ? <Text style={styles.brandMeta}>{brandMeta}</Text> : null}
+                  {emisorNombre ? <Text style={{ ...styles.brandName, color: colorTextoMarca }}>{emisorNombre}</Text> : null}
+                  {brandMeta ? <Text style={{ ...styles.brandMeta, color: colorMetaMarca }}>{brandMeta}</Text> : null}
                 </View>
               ) : null}
             </View>
             {titulo || docMeta ? (
               <View>
-                {titulo ? <Text style={styles.docTitle}>{titulo.toUpperCase()}</Text> : null}
-                {docMeta ? <Text style={styles.docMeta}>{docMeta}</Text> : null}
+                {titulo ? <Text style={{ ...styles.docTitle, color: colorTituloDoc }}>{titulo.toUpperCase()}</Text> : null}
+                {docMeta ? <Text style={{ ...styles.docMeta, color: colorMetaDoc }}>{docMeta}</Text> : null}
               </View>
             ) : null}
           </View>
-          <View style={styles.rule} />
+          <View style={{ ...styles.rule, backgroundColor: colorLinea }} />
         </View>
 
         <View style={styles.body}>
-          <View style={styles.parties}>
-            {emisorNombre || emisorMeta ? (
-              <View style={styles.party}>
-                <Text style={styles.label}>{invoiceData.erpLabels?.seller ?? "Emisor"}</Text>
-                {emisorNombre ? <Text style={styles.partyName}>{emisorNombre}</Text> : null}
-                {emisorMeta ? <Text style={styles.partyMeta}>{emisorMeta}</Text> : null}
-              </View>
-            ) : <View style={styles.party} />}
-            <View style={styles.right}>
-              {receptorNombre || receptorMeta ? (
-                <View style={{ alignItems: "flex-end", width: "100%" }}>
-                  <Text style={styles.label}>{invoiceData.erpLabels?.buyer ?? "Receptor"}</Text>
-                  {receptorNombre ? <Text style={styles.partyName}>{receptorNombre}</Text> : null}
-                  {receptorMeta ? <Text style={[styles.partyMeta, { textAlign: "right" }]}>{receptorMeta}</Text> : null}
-                </View>
-              ) : null}
-
-              {meta.length > 0 ? (
-                <View style={styles.metaBox}>
-                  {meta.map(([clave, valor]) => (
-                    <View key={clave} style={styles.metaRow}>
-                      <Text style={styles.metaKey}>{clave}</Text>
-                      <Text style={styles.metaVal}>{valor}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
+          {/* Campos renderizados según posiciones del layout */}
+          {campoRender.map((campo) => (
+            <View
+              key={campo.key}
+              style={{
+                position: "absolute",
+                left: campo.x,
+                top: campo.y,
+              } as React.CSSProperties
+            >
+              <Text style={campo.style}>{campo.texto}</Text>
             </View>
-          </View>
-
-          {items.length > 0 ? (
-            <View style={styles.table}>
-              <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#DCDCDC" }}>
-                <Text style={[styles.th, { width: "6%" }]}>#</Text>
-                <Text style={[styles.th, { width: showUnit ? "42%" : "48%" }]}>Descripción</Text>
-                {showUnit ? <Text style={[styles.th, { width: "10%" }]}>Unid.</Text> : null}
-                <Text style={[styles.th, { width: "13%" }]}>Cant.</Text>
-                <Text style={[styles.th, { width: "14%" }]}>P. unitario</Text>
-                <Text style={[styles.th, { width: "15%" }]}>Importe</Text>
-              </View>
-              {items.map((item, index) => (
-                <View
-                  key={`${index}-${item.name ?? ""}`}
-                  style={[
-                    { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#EFEFEF" },
-                    index % 2 === 1 ? styles.tdZebra : {},
-                  ]}
-                >
-                  <Text style={[styles.td, { width: "6%", fontFamily: "Courier", fontSize: 7 }]}>
-                    {String(index + 1).padStart(2, "0")}
-                  </Text>
-                  <Text style={[styles.td, { width: showUnit ? "42%" : "48%" }]}>
-                    <Text style={styles.desc}>{item.name ?? "Ítem"}</Text>
-                    {item.typeOfGTU && visible("mostrarCodigoItem") ? (
-                      <Text style={styles.sku}>SKU {item.typeOfGTU}</Text>
-                    ) : null}
-                  </Text>
-                  {showUnit ? <Text style={[styles.td, { width: "10%", fontFamily: "Courier" }]}>{item.unit ?? "UN"}</Text> : null}
-                  <Text style={[styles.td, styles.num, { width: "13%" }]}>{item.amount}</Text>
-                  <Text style={[styles.td, styles.num, { width: "14%" }]}>{formatCLP(item.netPrice)}</Text>
-                  <Text style={[styles.td, styles.num, { width: "15%" }]}>{formatCLP(item.netAmount)}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          {showTotales || qr ? (
-            <View style={styles.totalsRow}>
-              {qr ? (
-                <View style={styles.qrBlock}>
-                  {/* eslint-disable-next-line jsx-a11y/alt-text */}
-                  <Image src={qr} style={styles.stamp} />
-                  <Text style={styles.qrCaption}>PDF417 SII · código de referencia</Text>
-                </View>
-              ) : null}
-              {showTotales ? (
-                <View style={styles.totals}>
-                  <View style={styles.totalRow}><Text style={styles.totalLabel}>Neto</Text><Text style={styles.totalVal}>{formatCLP(neto)}</Text></View>
-                  {exento > 0 && visible("mostrarExento") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Exento</Text><Text style={styles.totalVal}>{formatCLP(exento)}</Text></View> : null}
-                  <View style={styles.totalRow}>
-                    <Text style={styles.totalLabel}>IVA ({String(tasa).replace(".", ",")}%)</Text>
-                    <Text style={styles.totalVal}>{formatCLP(iva)}</Text>
-                  </View>
-                  {recargo > 0 && visible("mostrarRecargo") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Recargo</Text><Text style={styles.totalVal}>{formatCLP(recargo)}</Text></View> : null}
-                  {fuel > 0 ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Imp. específico</Text><Text style={styles.totalVal}>{formatCLP(fuel)}</Text></View> : null}
-                  {retention > 0 && visible("mostrarRetencion") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Retención</Text><Text style={styles.totalVal}>− {formatCLP(retention)}</Text></View> : null}
-                  <View style={styles.totalFinal}><Text style={styles.totalFinalLabel}>Total</Text><Text style={styles.totalFinalVal}>{formatCLP(total)}</Text></View>
-                  {montoLetras ? <Text style={styles.totalLetras}>{montoLetras}</Text> : null}
-                  {pagado > 0 && showBalance && visible("mostrarPagado") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pagado</Text><Text style={styles.totalVal}>{formatCLP(pagado)}</Text></View> : null}
-                  {pagado > 0 && showBalance && visible("mostrarPendiente") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pendiente</Text><Text style={styles.totalVal}>{formatCLP(pendiente)}</Text></View> : null}
-                </View>
-              ) : null}
-            </View>
-          ) : null}
+          ))}
         </View>
 
         <View style={styles.footer} fixed>
-          <Text style={styles.footerNote}>
+          <Text style={{ ...styles.footerNote, color: colorTextoPie }}>
             {invoiceData.erpFooterNote ?? (showTimbre
               ? "Código de referencia del documento — no reemplaza el timbre electrónico del SII."
               : "")}
           </Text>
           <Text
-            style={styles.footerMeta}
+            style={{ ...styles.footerMeta, color: colorTextoPie }}
             render={({ pageNumber, totalPages }) => `${folio ? `${folio} · ` : ""}PÁGINA ${pageNumber} DE ${totalPages}`}
           />
         </View>
 
-        <View style={styles.bar}>
-          <Text style={styles.barText}>
+        <View style={{ ...styles.bar, backgroundColor: colorPie }}>
+          <Text style={{ ...styles.barText, color: colorTextoPie }}>
             {[folio, formatCLP(total), vencimiento ? `Vence ${vencimiento}` : fecha].filter(Boolean).join(" · ")}
           </Text>
-          <Text style={styles.barText}>YELLOW ERP</Text>
+          <Text style={{ ...styles.barText, color: colorTextoPie }}>YELLOW ERP</Text>
         </View>
       </Page>
     </Document>

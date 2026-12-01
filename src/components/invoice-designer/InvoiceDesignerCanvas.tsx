@@ -297,6 +297,46 @@ export function InvoiceDesignerCanvas({
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [resize, setResize] = useState<ResizeState | null>(null);
+  const [estilosCampo, setEstilosCampo] = useState<{
+    fontSize?: number;
+    color?: string;
+    bold?: boolean;
+    align?: "left" | "center" | "right";
+  }>({});
+
+  // Inicializar estilos del campo seleccionado
+  useEffect(() => {
+    if (!selectedKey) {
+      setEstilosCampo({});
+      return;
+    }
+    const item = itemsRef.current.find((i) => i.key === selectedKey);
+    setEstilosCampo({
+      fontSize: item?.style?.fontSize,
+      color: item?.style?.color,
+      bold: item?.style?.bold,
+      align: item?.style?.align,
+    });
+  }, [selectedKey, itemsRef]);
+
+  const actualizarEstiloCampo = (
+    clave: keyof typeof estilosCampo,
+    valor: string | number | boolean | undefined,
+  ) => {
+    if (!selectedKey) return;
+    const nuevoEstilo = { ...estilosCampo, [clave]: valor };
+    setEstilosCampo(nuevoEstilo);
+    mutateItems((current) => current.map((item) => {
+      if (item.key !== selectedKey) return item;
+      return {
+        ...item,
+        style: {
+          ...item.style,
+          [clave]: valor,
+        },
+      };
+    }));
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -573,6 +613,66 @@ export function InvoiceDesignerCanvas({
             );
           })}
         </div>
+
+        {/* Panel de estilos del campo seleccionado */}
+        {selectedKey && !disabled && (
+          <div className="mt-6 pt-4 border-t border-border">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              Estilos del campo
+            </h3>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs text-muted-foreground block mb-1">Tamaño de fuente</label>
+                <select
+                  value={String(estilosCampo.fontSize ?? 11)}
+                  onChange={(e) => actualizarEstiloCampo("fontSize", Number(e.target.value))}
+                  className="w-full rounded-md border border-border bg-background px-2 py-1 text-xs"
+                >
+                  <option value="8">8 px</option>
+                  <option value="9">9 px</option>
+                  <option value="10">10 px</option>
+                  <option value="11">11 px</option>
+                  <option value="12">12 px</option>
+                  <option value="14">14 px</option>
+                  <option value="16">16 px</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground block mb-1">Color</label>
+                <input
+                  type="color"
+                  value={estilosCampo.color ?? "#161616"}
+                  onChange={(e) => actualizarEstiloCampo("color", e.target.value)}
+                  className="w-8 h-8 rounded border-0 cursor-pointer"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={estilosCampo.bold === true}
+                  onChange={(e) => actualizarEstiloCampo("bold", e.target.checked)}
+                  className="size-4 rounded border-border text-primary focus:ring-0"
+                />
+                <label className="text-xs text-muted-foreground">Negrita</label>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground block mb-1">Alineación</label>
+                <div className="flex gap-1">
+                  {["left", "center", "right"] as const.map((align) => (
+                    <button
+                      key={align}
+                      type="button"
+                      onClick={() => actualizarEstiloCampo("align", align)}
+                      className={`flex size-6 items-center justify-center rounded-md border border-border text-xs ${estilosCampo.align === align ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground"}`}
+                    >
+                      {align === "left" ? "Izq" : align === "center" ? "Cen" : "Der"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </aside>
     </div>
   );
