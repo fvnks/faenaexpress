@@ -165,7 +165,7 @@ export default function FacturaPlantillasPage() {
           </div>
         ) : (
           <div className="space-y-6">
-            {["VENTA", "COMPRA"] as const.map((tipo) => {
+            {(["VENTA", "COMPRA"] as const).map((tipo) => {
               const plantillasTipo = plantillas.filter((p) => p.tipo === tipo);
               const tienePredeterminada = plantillasTipo.some((p) => p.esPredeterminada);
               if (plantillasTipo.length === 0) {
