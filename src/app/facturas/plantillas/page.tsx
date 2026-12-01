@@ -175,7 +175,7 @@ export default function FacturaPlantillasPage() {
             layout visual directamente.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {["VENTA", "COMPRA"] as const.map((tipo) => {
+            {(["VENTA", "COMPRA"] as const).map((tipo) => {
               const plantillaPredeterminada = plantillas.find(
                 (p) => p.tipo === tipo && p.esPredeterminada,
               );
