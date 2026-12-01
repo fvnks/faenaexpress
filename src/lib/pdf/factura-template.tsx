@@ -352,6 +352,85 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
     }
   }
 
+  // Renderiza un campo individual del layout (posición absoluta)
+  const renderCampo = (campo: {
+    key: string;
+    texto: string;
+    style: CSSProperties;
+    x: number;
+    y: number;
+  }) => {
+    const posicion = { position: "absolute", left: campo.x, top: campo.y } as CSSProperties;
+
+    if (campo.key === "mostrarItems") {
+      return (
+        <View key={campo.key} style={posicion}>
+          <View style={styles.table}>
+            <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#DCDCDC" }}>
+              <Text style={[styles.th, { width: "6%" }]}>#</Text>
+              <Text style={[styles.th, { width: showUnit ? "42%" : "48%" }]}>Descripción</Text>
+              {showUnit ? <Text style={[styles.th, { width: "10%" }]}>Unid.</Text> : null}
+              <Text style={[styles.th, { width: "13%" }]}>Cant.</Text>
+              <Text style={[styles.th, { width: "14%" }]}>P. unitario</Text>
+              <Text style={[styles.th, { width: "15%" }]}>Importe</Text>
+            </View>
+            {items.map((item, index) => (
+              <View
+                key={`${index}-${item.name ?? ""}`}
+                style={[
+                  { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#EFEFEF" },
+                  index % 2 === 1 ? styles.tdZebra : {},
+                ]}
+              >
+                <Text style={[styles.td, { width: "6%", fontFamily: "Courier", fontSize: 7 }]}>
+                  {String(index + 1).padStart(2, "0")}
+                </Text>
+                <Text style={[styles.td, { width: showUnit ? "42%" : "48%" }]}>
+                  <Text style={styles.desc}>{item.name ?? "Ítem"}</Text>
+                  {item.typeOfGTU && visible("mostrarCodigoItem") ? (
+                    <Text style={styles.sku}>SKU {item.typeOfGTU}</Text>
+                  ) : null}
+                </Text>
+                {showUnit ? <Text style={[styles.td, { width: "10%", fontFamily: "Courier" }]}>{item.unit ?? "UN"}</Text> : null}
+                <Text style={[styles.td, styles.num, { width: "13%" }]}>{item.amount}</Text>
+                <Text style={[styles.td, styles.num, { width: "14%" }]}>{formatCLP(item.netPrice)}</Text>
+                <Text style={[styles.td, styles.num, { width: "15%" }]}>{formatCLP(item.netAmount)}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      );
+    }
+
+    if (campo.key === "mostrarTotales") {
+      return (
+        <View key={campo.key} style={posicion}>
+          <View style={styles.totals}>
+            <View style={styles.totalRow}><Text style={styles.totalLabel}>Neto</Text><Text style={styles.totalVal}>{formatCLP(neto)}</Text></View>
+            {exento > 0 && visible("mostrarExento") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Exento</Text><Text style={styles.totalVal}>{formatCLP(exento)}</Text></View> : null}
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>IVA ({String(tasa).replace(".", ",")}%)</Text>
+              <Text style={styles.totalVal}>{formatCLP(iva)}</Text>
+            </View>
+            {recargo > 0 && visible("mostrarRecargo") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Recargo</Text><Text style={styles.totalVal}>{formatCLP(recargo)}</Text></View> : null}
+            {fuel > 0 ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Imp. específico</Text><Text style={styles.totalVal}>{formatCLP(fuel)}</Text></View> : null}
+            {retention > 0 && visible("mostrarRetencion") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Retención</Text><Text style={styles.totalVal}>− {formatCLP(retention)}</Text></View> : null}
+            <View style={styles.totalFinal}><Text style={styles.totalFinalLabel}>Total</Text><Text style={styles.totalFinalVal}>{formatCLP(total)}</Text></View>
+            {montoLetras ? <Text style={styles.totalLetras}>{montoLetras}</Text> : null}
+            {pagado > 0 && showBalance && visible("mostrarPagado") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pagado</Text><Text style={styles.totalVal}>{formatCLP(pagado)}</Text></View> : null}
+            {pagado > 0 && showBalance && visible("mostrarPendiente") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pendiente</Text><Text style={styles.totalVal}>{formatCLP(pendiente)}</Text></View> : null}
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View key={campo.key} style={posicion}>
+        <Text style={campo.style}>{campo.texto}</Text>
+      </View>
+    );
+  };
+
   // Colores de plantilla
   const colorFranja = obtenerColorPlantilla(configuracion, "colorFranjaSuperior");
   const colorLinea = obtenerColorPlantilla(configuracion, "colorLineaDivisoria");
@@ -400,94 +479,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
 
         <View style={styles.body}>
           {/* Campos renderizados según posiciones del layout */}
-          {campoRender.map((campo) => {
-            if (campo.key === "mostrarItems") {
-              return (
-                <View
-                  key={campo.key}
-                  style={{
-                    position: "absolute",
-                    left: campo.x,
-                    top: campo.y,
-                  } as CSSProperties
-                >
-                  <View style={styles.table}>
-                    <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#DCDCDC" }}>
-                      <Text style={[styles.th, { width: "6%" }]}>#</Text>
-                      <Text style={[styles.th, { width: showUnit ? "42%" : "48%" }]}>Descripción</Text>
-                      {showUnit ? <Text style={[styles.th, { width: "10%" }]}>Unid.</Text> : null}
-                      <Text style={[styles.th, { width: "13%" }]}>Cant.</Text>
-                      <Text style={[styles.th, { width: "14%" }]}>P. unitario</Text>
-                      <Text style={[styles.th, { width: "15%" }]}>Importe</Text>
-                    </View>
-                    {items.map((item, index) => (
-                      <View
-                        key={`${index}-${item.name ?? ""}`}
-                        style={[
-                          { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#EFEFEF" },
-                          index % 2 === 1 ? styles.tdZebra : {},
-                        ]}
-                      >
-                        <Text style={[styles.td, { width: "6%", fontFamily: "Courier", fontSize: 7 }]}>
-                          {String(index + 1).padStart(2, "0")}
-                        </Text>
-                        <Text style={[styles.td, { width: showUnit ? "42%" : "48%" }]}>
-                          <Text style={styles.desc}>{item.name ?? "Ítem"}</Text>
-                          {item.typeOfGTU && visible("mostrarCodigoItem") ? (
-                            <Text style={styles.sku}>SKU {item.typeOfGTU}</Text>
-                          ) : null}
-                        </Text>
-                        {showUnit ? <Text style={[styles.td, { width: "10%", fontFamily: "Courier" }]}>{item.unit ?? "UN"}</Text> : null}
-                        <Text style={[styles.td, styles.num, { width: "13%" }]}>{item.amount}</Text>
-                        <Text style={[styles.td, styles.num, { width: "14%" }]}>{formatCLP(item.netPrice)}</Text>
-                        <Text style={[styles.td, styles.num, { width: "15%" }]}>{formatCLP(item.netAmount)}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              );
-            }
-            if (campo.key === "mostrarTotales") {
-              return (
-                <View
-                  key={campo.key}
-                  style={{
-                    position: "absolute",
-                    left: campo.x,
-                    top: campo.y,
-                  } as CSSProperties
-                >
-                  <View style={styles.totals}>
-                    <View style={styles.totalRow}><Text style={styles.totalLabel}>Neto</Text><Text style={styles.totalVal}>{formatCLP(neto)}</Text></View>
-                    {exento > 0 && visible("mostrarExento") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Exento</Text><Text style={styles.totalVal}>{formatCLP(exento)}</Text></View> : null}
-                    <View style={styles.totalRow}>
-                      <Text style={styles.totalLabel}>IVA ({String(tasa).replace(".", ",")}%)</Text>
-                      <Text style={styles.totalVal}>{formatCLP(iva)}</Text>
-                    </View>
-                    {recargo > 0 && visible("mostrarRecargo") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Recargo</Text><Text style={styles.totalVal}>{formatCLP(recargo)}</Text></View> : null}
-                    {fuel > 0 ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Imp. específico</Text><Text style={styles.totalVal}>{formatCLP(fuel)}</Text></View> : null}
-                    {retention > 0 && visible("mostrarRetencion") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Retención</Text><Text style={styles.totalVal}>− {formatCLP(retention)}</Text></View> : null}
-                    <View style={styles.totalFinal}><Text style={styles.totalFinalLabel}>Total</Text><Text style={styles.totalFinalVal}>{formatCLP(total)}</Text></View>
-                    {montoLetras ? <Text style={styles.totalLetras}>{montoLetras}</Text> : null}
-                    {pagado > 0 && showBalance && visible("mostrarPagado") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pagado</Text><Text style={styles.totalVal}>{formatCLP(pagado)}</Text></View> : null}
-                    {pagado > 0 && showBalance && visible("mostrarPendiente") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pendiente</Text><Text style={styles.totalVal}>{formatCLP(pendiente)}</Text></View> : null}
-                  </View>
-                </View>
-              );
-            }
-            return (
-              <View
-                key={campo.key}
-                style={{
-                  position: "absolute",
-                  left: campo.x,
-                  top: campo.y,
-                } as CSSProperties
-              >
-                <Text style={campo.style}>{campo.texto}</Text>
-              </View>
-            );
-          })}
+          {campoRender.map((campo) => renderCampo(campo))}
         </View>
 
         <View style={styles.footer} fixed>
