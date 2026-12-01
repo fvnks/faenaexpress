@@ -56,6 +56,7 @@ const LEGACY_LABELS: Record<string, string> = {
 };
 
 const FIELD_SIZES: Record<string, { width: number; height: number }> = {
+  mostrarLogo: { width: 100, height: 40 },
   mostrarEmpresa: { width: 180, height: 30 },
   mostrarRUT: { width: 100, height: 24 },
   mostrarDireccion: { width: 200, height: 40 },
@@ -137,6 +138,8 @@ function itemsToLayout(items: LayoutItem[]): Record<string, ExcelCoord> {
       sheet: "Diseño",
       row: Math.max(1, Math.round((item.y - config.marginTop) / rowHeight) + 1),
       col: Math.max(1, Math.round((item.x - config.marginLeft) / columnWidth) + 1),
+      x: Math.round(item.x * 100) / 100,
+      y: Math.round(item.y * 100) / 100,
       width: Math.round(item.width * 100) / 100,
       height: Math.round(item.height * 100) / 100,
       style: item.style,

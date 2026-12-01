@@ -18,6 +18,7 @@ interface LayoutPreviewProps {
 
 // Mapeo de nombres de campo a etiquetas cortas para la preview
 export const FIELD_LABELS: Record<string, string> = {
+  mostrarLogo: "Logo",
   mostrarEmpresa: "Empresa",
   mostrarRUT: "RUT",
   mostrarDireccion: "Dirección",
@@ -88,8 +89,8 @@ function excelToPreviewCoord(
   const colWidthPt = defaultColWidth * scaleX;
   const rowHeightPt = defaultRowHeight;
   
-  const xPt = marginLeft + (coord.col - 1) * colWidthPt;
-  const yPt = marginTop + (coord.row - 1) * rowHeightPt;
+  const xPt = coord.x ?? marginLeft + (coord.col - 1) * colWidthPt;
+  const yPt = coord.y ?? marginTop + (coord.row - 1) * rowHeightPt;
   
   return {
     x: margin + xPt * scale,

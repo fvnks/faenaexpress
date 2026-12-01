@@ -14,6 +14,7 @@ export const CAMPOS_PLANTILLA: Array<{
   etiqueta: string;
   porDefecto: boolean;
 }> = [
+  { campo: "mostrarLogo", etiqueta: "Logo de la empresa", porDefecto: true },
   { campo: "mostrarEmpresa", etiqueta: "Nombre de la empresa", porDefecto: true },
   { campo: "mostrarRUT", etiqueta: "RUT del emisor", porDefecto: true },
   { campo: "mostrarDireccion", etiqueta: "Dirección y giro", porDefecto: true },
