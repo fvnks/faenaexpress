@@ -319,6 +319,24 @@ export function InvoiceDesignerCanvas({
     });
   }, [selectedKey, itemsRef]);
 
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor),
+  );
+
+  const commitItems = useCallback((nextItems: LayoutItem[]) => {
+    itemsRef.current = nextItems;
+    setItems(nextItems);
+    onLayoutChange(itemsToLayout(nextItems));
+  }, [onLayoutChange]);
+
+  const mutateItems = useCallback(
+    (updater: (current: LayoutItem[]) => LayoutItem[]) => {
+      commitItems(updater(itemsRef.current));
+    },
+    [commitItems],
+  );
+
   const actualizarEstiloCampo = (
     clave: keyof typeof estilosCampo,
     valor: string | number | boolean | undefined,
@@ -337,24 +355,6 @@ export function InvoiceDesignerCanvas({
       };
     }));
   };
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor),
-  );
-
-  const commitItems = useCallback((nextItems: LayoutItem[]) => {
-    itemsRef.current = nextItems;
-    setItems(nextItems);
-    onLayoutChange(itemsToLayout(nextItems));
-  }, [onLayoutChange]);
-
-  const mutateItems = useCallback(
-    (updater: (current: LayoutItem[]) => LayoutItem[]) => {
-      commitItems(updater(itemsRef.current));
-    },
-    [commitItems],
-  );
 
   const addField = useCallback((key: string, x?: number, y?: number) => {
     if (disabled || itemsRef.current.some((item) => item.key === key)) return;
