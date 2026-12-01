@@ -444,8 +444,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
                       </View>
                     ))}
                   </View>
-                </View>
-              );
+                );
             }
             if (campo.key === "mostrarTotales") {
               return (
