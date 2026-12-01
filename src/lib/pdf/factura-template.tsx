@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   stamp: { width: 140 },
 });
 
-type Config = Record<string, boolean | number | undefined>;
+type Config = Record<string, unknown>;
 
 export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }) {
   const config = (invoiceData.erpPlantilla?.configuracion ?? {}) as Config;

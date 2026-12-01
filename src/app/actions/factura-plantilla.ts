@@ -7,6 +7,7 @@ import { requireContext, isAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { recordAudit } from "@/lib/audit";
 import { CAMPOS_PLANTILLA, esCampoPlantillaValido, PlaceholderLayout, parsearLayoutDisenio } from "@/lib/factura-plantilla-campos";
+import { LAYOUT_PREDETERMINADO } from "@/lib/factura-plantilla-layout-predeterminado";
 
 export type FacturaPlantillaState = { error?: string; ok?: boolean } | undefined;
 
@@ -331,10 +332,11 @@ export async function crearPlantillaPredeterminada(tipo: FacturaPlantillaTipo): 
     return { ok: true, id: existente.id };
   }
 
-  const configuracion: Record<string, boolean> = {};
+  const configuracion: Record<string, unknown> = {};
   for (const campo of CAMPOS_PLANTILLA) {
     configuracion[campo.campo] = campo.porDefecto;
   }
+  configuracion._layout = LAYOUT_PREDETERMINADO;
 
   const nombre = tipo === "VENTA" ? "Predeterminado (Venta)" : "Predeterminado (Compra)";
 
