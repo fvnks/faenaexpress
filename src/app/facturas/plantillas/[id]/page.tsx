@@ -9,6 +9,7 @@ import {
   importarPlantillaExcel,
 } from "@/app/actions/factura-plantilla";
 import { CAMPOS_PLANTILLA } from "@/lib/factura-plantilla-campos";
+import { LAYOUT_PREDETERMINADO } from "@/lib/factura-plantilla-layout-predeterminado";
 import { LayoutPreview } from "@/components/layout-preview";
 import { InvoiceDesignerCanvas } from "@/components/invoice-designer/InvoiceDesignerCanvas";
 import type { ExcelCoord } from "@/lib/pdf/excel-layout";
@@ -63,7 +64,13 @@ export default function EditarPlantillaPage({
   }, [id]);
 
   function layoutActual(): Record<string, ExcelCoord> {
-    return (plantilla?.configuracion?._layout ?? {}) as Record<string, ExcelCoord>;
+    const guardado = plantilla?.configuracion?._layout ?? {};
+    // Si no hay layout guardado, usar el predeterminado inicial para que
+    // el diseñador no aparezca vacío
+    if (Object.keys(guardado).length === 0) {
+      return LAYOUT_PREDETERMINADO;
+    }
+    return guardado as Record<string, ExcelCoord>;
   }
 
   async function enviarGuardado(formData: FormData) {
