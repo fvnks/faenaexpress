@@ -441,7 +441,8 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
   const colorMetaMarca = obtenerColorPlantilla(config, "colorMetaMarca");
   const colorTituloDoc = obtenerColorPlantilla(config, "colorTituloDocumento");
   const colorMetaDoc = obtenerColorPlantilla(config, "colorMetaDocumento");
-  const colorPieFondo = obtenerColorPlantilla(config, "colorPie");
+  const colorPie = obtenerColorPlantilla(config, "colorPie");
+  const colorFondoCuerpo = obtenerColorPlantilla(config, "colorFondoCuerpo");
   const colorTextoPie = obtenerColorPlantilla(config, "colorTextoPie");
 
   return (
