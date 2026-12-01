@@ -256,7 +256,7 @@ export default function EditarPlantillaPage({
                 <input
                   type="checkbox"
                   name={campo.campo}
-                  defaultChecked={config[campo.campo] ?? campo.porDefecto}
+                  defaultChecked={(config[campo.campo] as boolean) ?? campo.porDefecto}
                   className="size-4 rounded border-border text-primary focus:ring-0"
                 />
                 {campo.etiqueta}
