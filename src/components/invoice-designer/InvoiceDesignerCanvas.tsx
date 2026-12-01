@@ -658,7 +658,7 @@ export function InvoiceDesignerCanvas({
               <div>
                 <label className="text-xs text-muted-foreground block mb-1">Alineación</label>
                 <div className="flex gap-1">
-                  {["left", "center", "right"] as const.map((align) => (
+                  {(["left", "center", "right"] as const).map((align) => (
                     <button
                       key={align}
                       type="button"

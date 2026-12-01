@@ -202,7 +202,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
   };
 
   // Helper para obtener estilo de texto del campo
-  const estiloCampo = (key: string): React.CSSProperties => {
+  const estiloCampo = (key: string): CSSProperties => {
     const estilo = layoutConfig[key]?.style;
     const colorPlantilla = obtenerColorPlantilla(configuracion, "colorEtiqueta");
     return {
@@ -379,7 +379,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
                 position: "absolute",
                 left: campo.x,
                 top: campo.y,
-              } as React.CSSProperties
+              } as CSSProperties
             >
               <Text style={campo.style}>{campo.texto}</Text>
             </View>
