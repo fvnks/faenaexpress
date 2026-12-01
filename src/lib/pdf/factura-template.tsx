@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
     fontWeight: 700, paddingTop: 5,
   },
   logoChip: {
-    width: 46, height: 30, backgroundColor: "#FFFFFF", borderRadius: 4,
+    width: 80, height: 52, backgroundColor: "#FFFFFF", borderRadius: 4,
     padding: 4, objectFit: "contain",
   },
   brandName: { color: "#F0F0F0", fontSize: 11, fontWeight: 700 },
@@ -67,11 +67,11 @@ const styles = StyleSheet.create({
   desc: { fontSize: 8.5 },
   sku: { fontSize: 7, color: "#8A8A8A", fontFamily: "Courier", marginTop: 2 },
   totalsRow: {
-    flexDirection: "row", justifyContent: "flex-end", alignItems: "flex-start",
+    flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start",
     gap: 10, marginTop: 26,
   },
   totals: { width: 300 },
-  qrBlock: { width: 120, alignItems: "center" },
+  qrBlock: { width: 150, alignItems: "center" },
   qrCaption: { fontSize: 6.5, color: "#8A8A8A", textAlign: "center", marginTop: 3 },
   totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 2 },
   totalLabel: { fontSize: 8 },
@@ -96,16 +96,17 @@ const styles = StyleSheet.create({
     flexDirection: "row", justifyContent: "space-between",
   },
   barText: { color: "#8A8A8A", fontSize: 7, fontFamily: "Courier" },
-  stamp: { width: 110 },
+  stamp: { width: 140 },
 });
 
-type Config = Record<string, boolean | undefined>;
+type Config = Record<string, boolean | number | undefined>;
 
 export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }) {
   const config = (invoiceData.erpPlantilla?.configuracion ?? {}) as Config;
   // Misma semántica que la plantilla vendorizada: lo que no está configurado
   // se imprime. Así una plantilla guardada antes de este diseño sigue igual.
   const visible = (campo: string) => config[campo] !== false;
+  const logoSizePx = typeof config.logoSize === "number" ? config.logoSize : 80;
 
   const esCompra = Boolean(invoiceData.erpIsPurchase);
   // `mostrarLogo` ya se aplicó en documento-pdf.ts: si está apagado, no hay logo.
@@ -188,7 +189,13 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
             <View style={styles.brand}>
               {logo ? (
                 // eslint-disable-next-line jsx-a11y/alt-text
-                <Image src={logo} style={styles.logoChip} />
+                <Image
+                  src={logo}
+                  style={[
+                    styles.logoChip,
+                    { width: logoSizePx, height: logoSizePx * (52 / 80) },
+                  ]}
+                />
               ) : (
                 <Text style={styles.mark}>{esCompra ? "P" : "Y"}</Text>
               )}
@@ -278,6 +285,13 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
 
           {showTotales || qr ? (
             <View style={styles.totalsRow}>
+              {qr ? (
+                <View style={styles.qrBlock}>
+                  {/* eslint-disable-next-line jsx-a11y/alt-text */}
+                  <Image src={qr} style={styles.stamp} />
+                  <Text style={styles.qrCaption}>PDF417 SII · código de referencia</Text>
+                </View>
+              ) : null}
               {showTotales ? (
                 <View style={styles.totals}>
                   <View style={styles.totalRow}><Text style={styles.totalLabel}>Neto</Text><Text style={styles.totalVal}>{formatCLP(neto)}</Text></View>
@@ -293,13 +307,6 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
                   {montoLetras ? <Text style={styles.totalLetras}>{montoLetras}</Text> : null}
                   {pagado > 0 && showBalance && visible("mostrarPagado") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pagado</Text><Text style={styles.totalVal}>{formatCLP(pagado)}</Text></View> : null}
                   {pagado > 0 && showBalance && visible("mostrarPendiente") ? <View style={styles.totalRow}><Text style={styles.totalLabel}>Pendiente</Text><Text style={styles.totalVal}>{formatCLP(pendiente)}</Text></View> : null}
-                </View>
-              ) : null}
-              {qr ? (
-                <View style={styles.qrBlock}>
-                  {/* eslint-disable-next-line jsx-a11y/alt-text */}
-                  <Image src={qr} style={styles.stamp} />
-                  <Text style={styles.qrCaption}>PDF417 SII · código de referencia</Text>
                 </View>
               ) : null}
             </View>

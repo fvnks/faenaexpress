@@ -88,7 +88,7 @@ export function excelToPdfPosition(
   
   // Fila: margen superior + (row-1) * alto_estimado_fila
   const rowHeightPt = cfg.defaultRowHeight * cfg.scaleY;
-  const y = cfg.marginTop + (coord.row - 1) * rowHeightPt;
+  const y = coord.y ?? cfg.marginTop + (coord.row - 1) * rowHeightPt;
   
   // Página: por ahora todo en página 1, pero se puede extender
   // Si y > pageHeight - marginBottom, pasar a página siguiente

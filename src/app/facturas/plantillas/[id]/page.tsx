@@ -86,6 +86,10 @@ export default function EditarPlantillaPage({
     for (const campo of CAMPOS) {
       configuracion[campo.campo] = formData.get(campo.campo) === "on";
     }
+    const logoSize = formData.get("logoSize");
+    if (logoSize !== null) {
+      configuracion.logoSize = Number(logoSize);
+    }
     if (Object.keys(layoutActual()).length > 0) {
       configuracion._layout = layoutActual();
     }
@@ -140,7 +144,7 @@ export default function EditarPlantillaPage({
 
   const config = Object.fromEntries(
     Object.entries(plantilla.configuracion ?? {}).filter(([key]) => key !== "_layout"),
-  ) as Record<string, boolean>;
+  ) as Record<string, unknown>;
 
   async function importarPlantilla(formData: FormData) {
     const resultado = await importarPlantillaExcel(formData);
@@ -260,6 +264,23 @@ export default function EditarPlantillaPage({
             ))}
           </div>
         </fieldset>
+
+        <div className="flex flex-col gap-2">
+          <label htmlFor="logoSize" className="text-sm font-medium">
+            Tamaño del logo en la factura (ventas)
+          </label>
+          <select
+            id="logoSize"
+            name="logoSize"
+            defaultValue={String(config.logoSize ?? 80)}
+            className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-ring"
+          >
+            <option value="50">Pequeño (50 px)</option>
+            <option value="80">Mediano (80 px)</option>
+            <option value="110">Grande (110 px)</option>
+            <option value="140">Muy grande (140 px)</option>
+          </select>
+        </div>
 
         <div className="flex items-center gap-2">
           <input
