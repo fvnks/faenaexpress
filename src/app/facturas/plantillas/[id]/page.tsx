@@ -341,8 +341,8 @@ export default function EditarPlantillaPage({
                   <input
                     type="color"
                     name={clave}
-                    value={coloresVivos[clave] ?? valorPredeterminado}
-                    onChange={(e) => setColoresVivos((prev) => ({ ...prev, [clave]: e.target.value }))}
+                    defaultValue={coloresVivos[clave] ?? valorPredeterminado}
+                    onInput={(e) => setColoresVivos((prev) => ({ ...prev, [clave]: e.currentTarget.value }))}
                     className="w-8 h-8 rounded border-0 cursor-pointer"
                   />
                   <span className="font-mono text-[10px] text-muted-foreground">
