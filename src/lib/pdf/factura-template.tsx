@@ -353,6 +353,21 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
     }
   }
 
+  // Colores de plantilla
+  const colorFranja = obtenerColorPlantilla(config, "colorFranjaSuperior");
+  const colorLinea = obtenerColorPlantilla(config, "colorLineaDivisoria");
+  const colorTextoMarca = obtenerColorPlantilla(config, "colorTextoMarca");
+  const colorMetaMarca = obtenerColorPlantilla(config, "colorMetaMarca");
+  const colorTituloDoc = obtenerColorPlantilla(config, "colorTituloDocumento");
+  const colorMetaDoc = obtenerColorPlantilla(config, "colorMetaDocumento");
+  const colorPie = obtenerColorPlantilla(config, "colorPie");
+  const colorFondoCuerpo = obtenerColorPlantilla(config, "colorFondoCuerpo");
+  const colorTextoPie = obtenerColorPlantilla(config, "colorTextoPie");
+  const colorEtiqueta = obtenerColorPlantilla(config, "colorEtiqueta");
+  const colorValor = obtenerColorPlantilla(config, "colorValor");
+  const colorZebra = obtenerColorPlantilla(config, "colorZebra");
+  const colorBordeTabla = obtenerColorPlantilla(config, "colorBordeTabla");
+
   // Renderiza un campo individual del layout (posición absoluta)
   const renderCampo = (campo: {
     key: string;
@@ -369,7 +384,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
       return (
         <View key={campo.key} style={posicion}>
           <View style={styles.table}>
-            <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#DCDCDC" }}>
+            <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colorBordeTabla }}>
               <Text style={[styles.th, { width: "6%" }]}>#</Text>
               <Text style={[styles.th, { width: showUnit ? "42%" : "48%" }]}>Descripción</Text>
               {showUnit ? <Text style={[styles.th, { width: "10%" }]}>Unid.</Text> : null}
@@ -381,23 +396,23 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
               <View
                 key={`${index}-${item.name ?? ""}`}
                 style={[
-                  { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#EFEFEF" },
-                  index % 2 === 1 ? styles.tdZebra : {},
+                  { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colorBordeTabla },
+                  index % 2 === 1 ? { backgroundColor: colorZebra } : {},
                 ]}
               >
-                <Text style={[styles.td, { width: "6%", fontFamily: "Courier", fontSize: 7 }]}>
+                <Text style={[styles.td, { width: "6%", fontFamily: "Courier", fontSize: 7, color: colorEtiqueta }]}>
                   {String(index + 1).padStart(2, "0")}
                 </Text>
                 <Text style={[styles.td, { width: showUnit ? "42%" : "48%" }]}>
-                  <Text style={styles.desc}>{item.name ?? "Ítem"}</Text>
+                  <Text style={[styles.desc, { color: colorValor }]}>{item.name ?? "Ítem"}</Text>
                   {item.typeOfGTU && visible("mostrarCodigoItem") ? (
                     <Text style={styles.sku}>SKU {item.typeOfGTU}</Text>
                   ) : null}
                 </Text>
-                {showUnit ? <Text style={[styles.td, { width: "10%", fontFamily: "Courier" }]}>{item.unit ?? "UN"}</Text> : null}
-                <Text style={[styles.td, styles.num, { width: "13%" }]}>{item.amount}</Text>
-                <Text style={[styles.td, styles.num, { width: "14%" }]}>{formatCLP(item.netPrice)}</Text>
-                <Text style={[styles.td, styles.num, { width: "15%" }]}>{formatCLP(item.netAmount)}</Text>
+                {showUnit ? <Text style={[styles.td, { width: "10%", fontFamily: "Courier", color: colorValor }]}>{item.unit ?? "UN"}</Text> : null}
+                <Text style={[styles.td, styles.num, { width: "13%", color: colorValor }]}>{item.amount}</Text>
+                <Text style={[styles.td, styles.num, { width: "14%", color: colorValor }]}>{formatCLP(item.netPrice)}</Text>
+                <Text style={[styles.td, styles.num, { width: "15%", color: colorValor }]}>{formatCLP(item.netAmount)}</Text>
               </View>
             ))}
           </View>
@@ -433,17 +448,6 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
       </View>
     );
   };
-
-  // Colores de plantilla
-  const colorFranja = obtenerColorPlantilla(config, "colorFranjaSuperior");
-  const colorLinea = obtenerColorPlantilla(config, "colorLineaDivisoria");
-  const colorTextoMarca = obtenerColorPlantilla(config, "colorTextoMarca");
-  const colorMetaMarca = obtenerColorPlantilla(config, "colorMetaMarca");
-  const colorTituloDoc = obtenerColorPlantilla(config, "colorTituloDocumento");
-  const colorMetaDoc = obtenerColorPlantilla(config, "colorMetaDocumento");
-  const colorPie = obtenerColorPlantilla(config, "colorPie");
-  const colorFondoCuerpo = obtenerColorPlantilla(config, "colorFondoCuerpo");
-  const colorTextoPie = obtenerColorPlantilla(config, "colorTextoPie");
 
   return (
     <Document title={`${tituloOriginal} ${invoiceData.invoiceNumberObject?.value ?? ""}`} author="Yellow ERP">
