@@ -10,6 +10,7 @@ import {
 } from "@/app/actions/factura-plantilla";
 import { CAMPOS_PLANTILLA } from "@/lib/factura-plantilla-campos";
 import { LAYOUT_PREDETERMINADO } from "@/lib/factura-plantilla-layout-predeterminado";
+import { COLORES_PREDETERMINADOS } from "@/lib/factura-plantilla-colores";
 import { LayoutPreview } from "@/components/layout-preview";
 import { InvoiceDesignerCanvas } from "@/components/invoice-designer/InvoiceDesignerCanvas";
 import type { ExcelCoord } from "@/lib/pdf/excel-layout";
@@ -28,6 +29,24 @@ type Plantilla = {
  * la misma que usan la descarga en Excel, la importación y el PDF. */
 const CAMPOS = CAMPOS_PLANTILLA;
 
+/** Etiquetas legibles para los colores editables de la plantilla. */
+const etiquetasColores: Record<string, string> = {
+  colorFranjaSuperior: "Franja superior",
+  colorLineaDivisoria: "Línea divisoria / acento",
+  colorTextoMarca: "Texto de la marca",
+  colorMetaMarca: "Datos secundarios de la marca",
+  colorTituloDocumento: "Título del documento",
+  colorMetaDocumento: "Folio y fecha",
+  colorFondoCuerpo: "Fondo del cuerpo",
+  colorBordeCampo: "Borde de los campos",
+  colorEtiqueta: "Etiquetas",
+  colorValor: "Valores numéricos",
+  colorPie: "Franja inferior",
+  colorTextoPie: "Texto del pie",
+  colorZebra: "Fondo filas alternas (ítems)",
+  colorBordeTabla: "Bordes de la tabla",
+};
+
 export default function EditarPlantillaPage({
   params,
 }: {
@@ -40,6 +59,8 @@ export default function EditarPlantillaPage({
   const [guardando, setGuardando] = useState(false);
   const [activeTab, setActiveTab] = useState<"config" | "designer">("config");
   const [zoom, setZoom] = useState(1);
+  // Colores en vivo (se reflejan en el diseñador sin necesidad de guardar)
+  const [coloresVivos, setColoresVivos] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let activo = true;
@@ -47,7 +68,16 @@ export default function EditarPlantillaPage({
       .then((data) => {
         if (!activo) return;
         if (data) {
-          setPlantilla(data as unknown as Plantilla);
+          const cargada = data as unknown as Plantilla;
+          setPlantilla(cargada);
+          const coloresIniciales: Record<string, string> = {};
+          for (const clave of Object.keys(COLORES_PREDETERMINADOS)) {
+            const valor = (cargada.configuracion as Record<string, unknown>)?.[clave];
+            coloresIniciales[clave] = typeof valor === "string" && valor
+              ? valor
+              : COLORES_PREDETERMINADOS[clave];
+          }
+          setColoresVivos(coloresIniciales);
         } else {
           setError("Plantilla no encontrada.");
         }
@@ -97,6 +127,13 @@ export default function EditarPlantillaPage({
     if (logoSize !== null) {
       configuracion.logoSize = Number(logoSize);
     }
+    // Colores de la plantilla (inputs tipo color)
+    for (const clave of Object.keys(COLORES_PREDETERMINADOS)) {
+      const valor = formData.get(clave);
+      if (typeof valor === "string" && valor.length > 0) {
+        configuracion[clave] = valor;
+      }
+    }
     if (Object.keys(layoutActual()).length > 0) {
       configuracion._layout = layoutActual();
     }
@@ -113,7 +150,7 @@ export default function EditarPlantillaPage({
     const flags = Object.fromEntries(
       Object.entries(plantilla.configuracion ?? {}).filter(([key]) => key !== "_layout"),
     );
-    formData.set("configuracion", JSON.stringify({ ...flags, _layout: layoutActual() }));
+    formData.set("configuracion", JSON.stringify({ ...flags, ...coloresVivos, _layout: layoutActual() }));
     await enviarGuardado(formData);
   }
 
@@ -289,6 +326,34 @@ export default function EditarPlantillaPage({
           </select>
         </div>
 
+        {/* Colores editables de la plantilla */}
+        <fieldset className="flex flex-col gap-3 rounded-lg border border-border p-4">
+          <legend className="text-sm font-medium">Colores de la factura</legend>
+          <p className="text-xs text-muted-foreground">
+            Personaliza la franja, las líneas y el texto de tu factura. Los cambios
+            se reflejan en el PDF y en la vista del diseñador.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {Object.entries(COLORES_PREDETERMINADOS).map(([clave, valorPredeterminado]) => (
+              <label key={clave} className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-muted-foreground">{etiquetasColores[clave] ?? clave}</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    name={clave}
+                    value={coloresVivos[clave] ?? valorPredeterminado}
+                    onChange={(e) => setColoresVivos((prev) => ({ ...prev, [clave]: e.target.value }))}
+                    className="w-8 h-8 rounded border-0 cursor-pointer"
+                  />
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    {coloresVivos[clave] ?? valorPredeterminado}
+                  </span>
+                </div>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         <div className="flex items-center gap-2">
           <input
             id="esPredeterminada"
@@ -383,6 +448,7 @@ export default function EditarPlantillaPage({
             onLayoutChange={handleLayoutChange}
             disabled={guardando}
             zoom={zoom}
+            colores={coloresVivos}
           />
         </div>
       )}

@@ -23,6 +23,10 @@ import {
   excelToPdfPosition,
   type ExcelCoord,
 } from "@/lib/pdf/excel-layout";
+import {
+  COLORES_PREDETERMINADOS,
+  obtenerColorPlantilla,
+} from "@/lib/factura-plantilla-colores";
 
 const A4_WIDTH = DEFAULT_EXCEL_TO_PDF_CONFIG.pageWidth;
 const A4_HEIGHT = DEFAULT_EXCEL_TO_PDF_CONFIG.pageHeight;
@@ -117,6 +121,7 @@ type DesignerProps = {
   onLayoutChange: (layout: Record<string, ExcelCoord>) => void;
   disabled?: boolean;
   zoom?: number;
+  colores?: Record<string, unknown>;
 };
 
 function clampValue(value: number, min: number, max: number): number {
@@ -258,7 +263,16 @@ export function InvoiceDesignerCanvas({
   onLayoutChange,
   disabled = false,
   zoom = 1,
+  colores = {},
 }: DesignerProps) {
+  // Colores efectivos de la plantilla (con fallback a los predeterminados)
+  const coloresEfectivos = useMemo(() => {
+    const resultado: Record<string, string> = {};
+    for (const clave of Object.keys(COLORES_PREDETERMINADOS)) {
+      resultado[clave] = obtenerColorPlantilla(colores, clave);
+    }
+    return resultado;
+  }, [colores]);
   const fields = useMemo<FieldDefinition[]>(
     () =>
       CAMPOS_PLANTILLA_KEYS.map((key) => {
@@ -543,14 +557,41 @@ export function InvoiceDesignerCanvas({
                     }
                   }}
                   onDrop={handleDrop}
-                  className="relative shrink-0 bg-white"
-                  style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}
+                  className="relative shrink-0"
+                  style={{
+                    width: CANVAS_WIDTH,
+                    height: CANVAS_HEIGHT,
+                    backgroundColor: coloresEfectivos.colorFondoCuerpo,
+                  }}
                 >
+                  {/* Aspecto real de la plantilla: franja superior, acento y franja inferior */}
+                  <div
+                    className="pointer-events-none absolute left-0 right-0 top-0"
+                    style={{
+                      height: 30 * SCALE,
+                      backgroundColor: coloresEfectivos.colorFranjaSuperior,
+                    }}
+                  />
+                  <div
+                    className="pointer-events-none absolute left-0 right-0"
+                    style={{
+                      top: 30 * SCALE,
+                      height: 3 * SCALE,
+                      backgroundColor: coloresEfectivos.colorLineaDivisoria,
+                    }}
+                  />
+                  <div
+                    className="pointer-events-none absolute bottom-0 left-0 right-0"
+                    style={{
+                      height: 10 * SCALE,
+                      backgroundColor: coloresEfectivos.colorPie,
+                    }}
+                  />
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
                       backgroundImage:
-                        "linear-gradient(to right, #f1f1f1 1px, transparent 1px), linear-gradient(to bottom, #f1f1f1 1px, transparent 1px)",
+                        "linear-gradient(to right, rgba(120,120,120,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(120,120,120,0.12) 1px, transparent 1px)",
                       backgroundSize: `${GRID_SIZE}px ${GRID_SIZE}px`,
                     }}
                   />
