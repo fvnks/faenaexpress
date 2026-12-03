@@ -23,9 +23,17 @@ export default async function DetalleOrdenCompraPage({
   const items = oc.items as unknown as Array<{ name: string; quantity: number; unitPrice: number; amount: number }>;
   const escribir = canWrite(ctx, "compras");
 
-  const aprobar = cambiarEstadoOrdenCompra.bind(null, oc.id, "APPROVED");
-  const enviar = cambiarEstadoOrdenCompra.bind(null, oc.id, "SENT");
-  const convertir = convertirOrdenCompra.bind(null, oc.id);
+  // Los form action deben devolver void: envolvemos las acciones que devuelven
+  // un resultado para descartarlo (el estado se recarga solo al revalidar).
+  async function aprobar() {
+    await cambiarEstadoOrdenCompra(oc.id, "APPROVED");
+  }
+  async function enviar() {
+    await cambiarEstadoOrdenCompra(oc.id, "SENT");
+  }
+  async function convertir() {
+    await convertirOrdenCompra(oc.id);
+  }
 
   return (
     <div className="flex flex-col gap-6">

@@ -84,7 +84,7 @@ export async function crearOrdenCompra(
   formData: FormData,
 ): Promise<{ error?: string; ok?: boolean; id?: string }> {
   const ctx = await requireContext("compras");
-  if (!canWrite(ctx)) return { error: "No tienes permiso para crear órdenes de compra." };
+  if (!canWrite(ctx, "compras")) return { error: "No tienes permiso para crear órdenes de compra." };
 
   const partnerId = String(formData.get("partnerId") ?? "").trim();
   if (!partnerId) return { error: "Selecciona un proveedor." };
@@ -144,7 +144,7 @@ export async function cambiarEstadoOrdenCompra(
   estado: Extract<PurchaseOrderStatus, "APPROVED" | "SENT" | "CANCELLED" | "DRAFT">,
 ): Promise<{ ok?: boolean; error?: string }> {
   const ctx = await requireContext("compras");
-  if (!canWrite(ctx)) return { error: "No tienes permiso para modificar órdenes de compra." };
+  if (!canWrite(ctx, "compras")) return { error: "No tienes permiso para modificar órdenes de compra." };
 
   const oc = await db.purchaseOrder.findFirst({ where: { id, companyId: ctx.company.id } });
   if (!oc) return { error: "Orden de compra no encontrada." };
@@ -171,7 +171,7 @@ export async function cambiarEstadoOrdenCompra(
 /** Convierte una OC aprobada/enviada en una compra real. */
 export async function convertirOrdenCompra(id: string): Promise<{ ok?: boolean; error?: string; purchaseId?: string }> {
   const ctx = await requireContext("compras");
-  if (!canWrite(ctx)) return { error: "No tienes permiso para convertir órdenes de compra." };
+  if (!canWrite(ctx, "compras")) return { error: "No tienes permiso para convertir órdenes de compra." };
 
   const oc = await db.purchaseOrder.findFirst({
     where: { id, companyId: ctx.company.id },
