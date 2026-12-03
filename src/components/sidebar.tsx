@@ -193,6 +193,18 @@ function Icon({ name }: { name: string }) {
           <path d="M8 7h3" /><path d="M8 11h3" /><path d="M8 15h3" />
         </svg>
       );
+    case "calendario":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={iconCls} aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4" /><path d="M8 3v4" /><path d="M3 11h18" />
+        </svg>
+      );
+    case "documentos":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={iconCls} aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M8 13h8" /><path d="M8 17h8" />
+        </svg>
+      );
   }
 }
 
@@ -240,7 +252,15 @@ const groups: SidebarGroup[] = [
         ],
       },
       { href: "/facturas/gastos", label: "Gastos", section: "gastos", icon: "gastos" },
-      { href: "/facturas/rrhh", label: "RRHH", section: "rrhh", icon: "rrhh" },
+    ],
+  },
+  {
+    label: "RRHH",
+    items: [
+      { href: "/facturas/rrhh", label: "Trabajadores", section: "rrhh", icon: "rrhh" },
+      { href: "/facturas/rrhh/nomina", label: "Nómina", section: "rrhh", icon: "reportes" },
+      { href: "/facturas/rrhh/ausencias", label: "Ausencias", section: "rrhh", icon: "calendario" },
+      { href: "/facturas/rrhh/documentos", label: "Documentos", section: "rrhh", icon: "documentos" },
     ],
   },
   {

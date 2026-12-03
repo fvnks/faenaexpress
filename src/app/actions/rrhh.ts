@@ -488,6 +488,11 @@ export async function createAbsence(
   return { ok: true };
 }
 
+/** Versión simple para el listado global de ausencias (form action directo). */
+export async function crearAusenciaSimple(formData: FormData): Promise<void> {
+  await createAbsence(undefined, formData);
+}
+
 export async function deleteAbsence(formData: FormData): Promise<void> {
   const ctx = await requireContext("rrhh");
   if (!canWrite(ctx, "rrhh")) {
