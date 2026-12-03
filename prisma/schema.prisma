@@ -1544,6 +1544,8 @@ model User {
   memberships     Membership[]
   sessions        Session[]
   purchases       Purchase[] @relation("PurchaseCreatedBy")
+  purchaseOrdersCreated PurchaseOrder[] @relation("PurchaseOrderCreatedBy")
+  purchaseOrdersApproved PurchaseOrder[] @relation("PurchaseOrderApprovedBy")
   sales           Sale[]     @relation("SaleCreatedBy")
   createdExpenses Expense[]  @relation("ExpenseCreatedBy")
   createdRemunerations Remuneration[] @relation("RemunerationCreatedBy")
@@ -1776,6 +1778,7 @@ model Company {
   workers                Worker[]
   remunerations          Remuneration[]
   purchases              Purchase[]
+  purchaseOrders         PurchaseOrder[]
   sales                  Sale[]
   purchaseItems          PurchaseItem[]
   saleItems              SaleItem[]
@@ -1856,6 +1859,7 @@ model Partner {
 
   company   Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
   purchases Purchase[]
+  purchaseOrders PurchaseOrder[]
   sales     Sale[]
   dispatchGuides DispatchGuide[]
   products  Product[]  @relation("ProductSupplier")
@@ -1893,6 +1897,7 @@ model Category {
   company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
   centroCosto CentroCosto? @relation(fields: [centroCostoId], references: [id], onDelete: SetNull)
   purchases   Purchase[]
+  purchaseOrders PurchaseOrder[]
   sales       Sale[]
   expenses    Expense[]
 
@@ -1912,6 +1917,7 @@ model Area {
 
   company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
   purchases Purchase[]
+  purchaseOrders PurchaseOrder[]
   sales     Sale[]
   expenses  Expense[]
   workers   Worker[]
@@ -1940,6 +1946,7 @@ model CentroCosto {
   repartos   RepartoCentroCosto[]
   categorias Category[]
   gastos     Expense[]
+  ordenesCompra PurchaseOrder[]
 
   @@unique([companyId, codigo])
   @@index([companyId, active])
@@ -2428,6 +2435,16 @@ enum PaymentStatus {
   PAID
 }
 
+// Estado de una orden de compra: borrador → aprobada → enviada al proveedor.
+// `RECEIVED` indica que ya se recibió la factura y se convirtió en compra.
+enum PurchaseOrderStatus {
+  DRAFT
+  APPROVED
+  SENT
+  RECEIVED
+  CANCELLED
+}
+
 // Estado de una factura de venta. Más granular que PaymentStatus:
 // permite marcar parcialidades, vencimientos y anulaciones.
 enum SaleStatus {
@@ -2498,6 +2515,7 @@ model Purchase {
   bankReconciliations Reconciliation[]
   payments            Payment[]
   attachments         DocumentAttachment[] @relation("PurchaseAttachments")
+  ordenesCompra       PurchaseOrder[]
   posDtes             PosDte[]
   repartosCentroCosto RepartoCentroCosto[]
 
@@ -2651,6 +2669,49 @@ model PurchaseItem {
 
   @@index([purchaseId])
   @@index([companyId, productId])
+}
+
+// Orden de Compra: documento interno emitido al proveedor antes de la factura.
+// Sigue el mismo diseño (plantilla) que las facturas de compra, pero es un
+// documento no tributario: se convierte en Purchase cuando llega la factura.
+model PurchaseOrder {
+  id            String             @id @default(cuid())
+  companyId     String
+  number        String             // folio secuencial por empresa (OC-000001)
+  date          DateTime
+  expectedDate  DateTime?          // fecha estimada de entrega
+  partnerId     String
+  categoryId    String?
+  areaId        String?
+  centroCostoId String?
+  paymentTerms  String?            // condición de pago (texto libre)
+  status        PurchaseOrderStatus @default(DRAFT)
+  items         Json               // [{name, quantity, unitPrice, amount}]
+  netAmount     Int                // neto
+  ivaAmount     Int                @default(0)
+  totalAmount   Int                // total con IVA
+  notes         String?
+  approvedById  String?            // quién aprobó la OC
+  approvedAt    DateTime?
+  sentAt        DateTime?
+  purchaseId    String?            // compra generada al convertir
+  createdById   String
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  partner     Partner  @relation(fields: [partnerId], references: [id])
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  area        Area?    @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  centroCosto CentroCosto? @relation(fields: [centroCostoId], references: [id], onDelete: SetNull)
+  createdBy   User     @relation("PurchaseOrderCreatedBy", fields: [createdById], references: [id])
+  approvedBy  User?    @relation("PurchaseOrderApprovedBy", fields: [approvedById], references: [id])
+  purchase    Purchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, number])
+  @@index([companyId, date])
+  @@index([companyId, status])
+  @@index([companyId, partnerId])
 }
 
 // Detalle de una venta: mismo esquema que PurchaseItem (líneas del EnvioDTE).
