@@ -19,6 +19,9 @@ export default async function DetalleOrdenCompraPage({
   const { id } = await params;
   const oc = await obtenerOrdenCompra(id);
   if (!oc) notFound();
+  // Capturamos el id en una constante no-nula: TypeScript no estrecha el tipo de
+  // `oc` dentro de las funciones anidadas aunque notFound() ya haya cortado.
+  const ocId = oc.id;
 
   const items = oc.items as unknown as Array<{ name: string; quantity: number; unitPrice: number; amount: number }>;
   const escribir = canWrite(ctx, "compras");
@@ -26,13 +29,13 @@ export default async function DetalleOrdenCompraPage({
   // Los form action deben devolver void: envolvemos las acciones que devuelven
   // un resultado para descartarlo (el estado se recarga solo al revalidar).
   async function aprobar() {
-    await cambiarEstadoOrdenCompra(oc.id, "APPROVED");
+    await cambiarEstadoOrdenCompra(ocId, "APPROVED");
   }
   async function enviar() {
-    await cambiarEstadoOrdenCompra(oc.id, "SENT");
+    await cambiarEstadoOrdenCompra(ocId, "SENT");
   }
   async function convertir() {
-    await convertirOrdenCompra(oc.id);
+    await convertirOrdenCompra(ocId);
   }
 
   return (
