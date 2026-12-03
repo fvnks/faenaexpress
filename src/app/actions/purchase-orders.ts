@@ -10,6 +10,8 @@ import type { PurchaseOrderStatus } from "@/generated/prisma/client";
 
 type ItemOc = { name: string; quantity: number; unitPrice: number; amount: number };
 
+type Resultado = { error?: string; ok?: boolean; id?: string; purchaseId?: string };
+
 /** Lista las órdenes de compra de la empresa activa. */
 export async function listarOrdenesCompra() {
   const ctx = await requireContext("compras");
@@ -49,7 +51,7 @@ export async function obtenerOrdenCompra(id: string) {
 async function siguienteNumero(companyId: string): Promise<string> {
   const ultima = await db.purchaseOrder.findFirst({
     where: { companyId, number: { startsWith: "OC-" } },
-    orderBy: { number: "desc" },
+    orderBy: { createdAt: "desc" },
     select: { number: true },
   });
   const correlativo = ultima ? Number(ultima.number.replace(/\D/g, "")) + 1 : 1;
@@ -80,29 +82,37 @@ function parsearItems(valor: FormDataEntryValue | null): ItemOc[] {
 
 /** Crea una orden de compra en estado borrador. */
 export async function crearOrdenCompra(
-  _prev: { error?: string; ok?: boolean; id?: string } | undefined,
+  _prev: Resultado | undefined,
   formData: FormData,
-): Promise<{ error?: string; ok?: boolean; id?: string }> {
-  const ctx = await requireContext("compras");
-  if (!canWrite(ctx, "compras")) return { error: "No tienes permiso para crear órdenes de compra." };
-
-  const partnerId = String(formData.get("partnerId") ?? "").trim();
-  if (!partnerId) return { error: "Selecciona un proveedor." };
-
-  const items = parsearItems(formData.get("items"));
-  if (items.length === 0) return { error: "Agrega al menos un ítem." };
-
-  const neto = items.reduce((a, i) => a + i.amount, 0);
-  const ivaRate = Number(formData.get("ivaRate") ?? ctx.company.ivaRate ?? 19);
-  const iva = Math.round((neto * ivaRate) / 100);
-  const total = computeTotal(neto, iva);
-
-  const numero = await siguienteNumero(ctx.company.id);
-  const fecha = new Date(String(formData.get("date") ?? new Date().toISOString().slice(0, 10)) + "T12:00:00.000Z");
-  const expectedRaw = String(formData.get("expectedDate") ?? "").trim();
-  const expectedDate = expectedRaw ? new Date(expectedRaw + "T12:00:00.000Z") : null;
-
+): Promise<Resultado> {
   try {
+    const ctx = await requireContext("compras");
+    if (!canWrite(ctx, "compras")) return { error: "No tienes permiso para crear órdenes de compra." };
+
+    const partnerId = String(formData.get("partnerId") ?? "").trim();
+    if (!partnerId) return { error: "Selecciona un proveedor." };
+
+    const items = parsearItems(formData.get("items"));
+    if (items.length === 0) return { error: "Agrega al menos un ítem." };
+
+    const neto = items.reduce((a, i) => a + i.amount, 0);
+    const ivaRateRaw = Number(formData.get("ivaRate"));
+    const ivaRate = Number.isFinite(ivaRateRaw) && ivaRateRaw > 0
+      ? ivaRateRaw
+      : Number(ctx.company.ivaRate ?? 19);
+    const iva = Math.round((neto * ivaRate) / 100);
+    const total = computeTotal(neto, iva);
+
+    // Fecha robusta: si llega vacía o inválida, usar hoy.
+    const fechaRaw = String(formData.get("date") ?? "").trim();
+    const fechaTmp = fechaRaw ? new Date(fechaRaw + "T12:00:00.000Z") : new Date();
+    const fecha = Number.isNaN(fechaTmp.getTime()) ? new Date() : fechaTmp;
+    const expectedRaw = String(formData.get("expectedDate") ?? "").trim();
+    const expectedTmp = expectedRaw ? new Date(expectedRaw + "T12:00:00.000Z") : null;
+    const expectedDate = expectedTmp && !Number.isNaN(expectedTmp.getTime()) ? expectedTmp : null;
+
+    const numero = await siguienteNumero(ctx.company.id);
+
     const oc = await db.purchaseOrder.create({
       data: {
         companyId: ctx.company.id,
@@ -133,8 +143,10 @@ export async function crearOrdenCompra(
     revalidatePath("/facturas/compras/orden-compra");
     return { ok: true, id: oc.id };
   } catch (error) {
-    console.error("Error creando orden de compra:", error);
-    return { error: "No se pudo crear la orden de compra." };
+    // Logueamos el error REAL para que aparezca en docker logs.
+    console.error("[crearOrdenCompra] ERROR REAL:", error);
+    const mensaje = error instanceof Error ? error.message : String(error);
+    return { error: `No se pudo crear la orden de compra: ${mensaje}` };
   }
 }
 
@@ -142,48 +154,53 @@ export async function crearOrdenCompra(
 export async function cambiarEstadoOrdenCompra(
   id: string,
   estado: Extract<PurchaseOrderStatus, "APPROVED" | "SENT" | "CANCELLED" | "DRAFT">,
-): Promise<{ ok?: boolean; error?: string }> {
-  const ctx = await requireContext("compras");
-  if (!canWrite(ctx, "compras")) return { error: "No tienes permiso para modificar órdenes de compra." };
+): Promise<Resultado> {
+  try {
+    const ctx = await requireContext("compras");
+    if (!canWrite(ctx, "compras")) return { error: "No tienes permiso para modificar órdenes de compra." };
 
-  const oc = await db.purchaseOrder.findFirst({ where: { id, companyId: ctx.company.id } });
-  if (!oc) return { error: "Orden de compra no encontrada." };
+    const oc = await db.purchaseOrder.findFirst({ where: { id, companyId: ctx.company.id } });
+    if (!oc) return { error: "Orden de compra no encontrada." };
 
-  const datos: Record<string, unknown> = { status: estado };
-  if (estado === "APPROVED") {
-    datos.approvedById = ctx.user.id;
-    datos.approvedAt = new Date();
+    const datos: Record<string, unknown> = { status: estado };
+    if (estado === "APPROVED") {
+      datos.approvedById = ctx.user.id;
+      datos.approvedAt = new Date();
+    }
+    if (estado === "SENT") datos.sentAt = new Date();
+
+    await db.purchaseOrder.update({ where: { id }, data: datos as never });
+    await recordAudit(ctx, {
+      action: "UPDATE",
+      entityType: "PurchaseOrder",
+      entityId: id,
+      summary: `Cambió orden de compra ${oc.number} a ${estado}`,
+    });
+    revalidatePath("/facturas/compras/orden-compra");
+    revalidatePath(`/facturas/compras/orden-compra/${id}`);
+    return { ok: true };
+  } catch (error) {
+    console.error("[cambiarEstadoOrdenCompra] ERROR REAL:", error);
+    return { error: `No se pudo cambiar el estado: ${error instanceof Error ? error.message : String(error)}` };
   }
-  if (estado === "SENT") datos.sentAt = new Date();
-
-  await db.purchaseOrder.update({ where: { id }, data: datos as never });
-  await recordAudit(ctx, {
-    action: "UPDATE",
-    entityType: "PurchaseOrder",
-    entityId: id,
-    summary: `Cambió orden de compra ${oc.number} a ${estado}`,
-  });
-  revalidatePath("/facturas/compras/orden-compra");
-  revalidatePath(`/facturas/compras/orden-compra/${id}`);
-  return { ok: true };
 }
 
 /** Convierte una OC aprobada/enviada en una compra real. */
-export async function convertirOrdenCompra(id: string): Promise<{ ok?: boolean; error?: string; purchaseId?: string }> {
-  const ctx = await requireContext("compras");
-  if (!canWrite(ctx, "compras")) return { error: "No tienes permiso para convertir órdenes de compra." };
-
-  const oc = await db.purchaseOrder.findFirst({
-    where: { id, companyId: ctx.company.id },
-  });
-  if (!oc) return { error: "Orden de compra no encontrada." };
-  if (oc.status === "RECEIVED") return { error: "Esta OC ya fue convertida en compra." };
-  if (oc.status === "DRAFT" || oc.status === "CANCELLED") {
-    return { error: "La OC debe estar aprobada o enviada antes de convertirla." };
-  }
-
-  const items = oc.items as unknown as ItemOc[];
+export async function convertirOrdenCompra(id: string): Promise<Resultado> {
   try {
+    const ctx = await requireContext("compras");
+    if (!canWrite(ctx, "compras")) return { error: "No tienes permiso para convertir órdenes de compra." };
+
+    const oc = await db.purchaseOrder.findFirst({
+      where: { id, companyId: ctx.company.id },
+    });
+    if (!oc) return { error: "Orden de compra no encontrada." };
+    if (oc.status === "RECEIVED") return { error: "Esta OC ya fue convertida en compra." };
+    if (oc.status === "DRAFT" || oc.status === "CANCELLED") {
+      return { error: "La OC debe estar aprobada o enviada antes de convertirla." };
+    }
+
+    const items = oc.items as unknown as ItemOc[];
     const compra = await db.$transaction(async (tx) => {
       const creada = await tx.purchase.create({
         data: {
@@ -234,7 +251,7 @@ export async function convertirOrdenCompra(id: string): Promise<{ ok?: boolean; 
     revalidatePath("/facturas/compras");
     return { ok: true, purchaseId: compra.id };
   } catch (error) {
-    console.error("Error convirtiendo OC:", error);
-    return { error: "No se pudo convertir la orden de compra." };
+    console.error("[convertirOrdenCompra] ERROR REAL:", error);
+    return { error: `No se pudo convertir la OC: ${error instanceof Error ? error.message : String(error)}` };
   }
 }
