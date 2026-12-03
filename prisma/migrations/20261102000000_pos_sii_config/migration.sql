@@ -18,6 +18,7 @@ CREATE TABLE "PosSiiConfig" (
     "resolucionFecha" TIMESTAMP(3),
     "acteco" TEXT,
     "habilitado" BOOLEAN NOT NULL DEFAULT false,
+    "siiEnvironment" TEXT NOT NULL DEFAULT 'pruebas',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
