@@ -5,9 +5,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { SiiCredentialsForm } from "@/app/facturas/configuracion/sii-credentials-form";
 import { requireContext } from "@/lib/auth";
 import { siiSecretKeyConfigured } from "@/lib/sii-credentials";
+import { AuthContext } from "@/lib/types";
 
 export default async function SiiPage() {
   const ctx = await requireContext("configuracion");
+  const { role } = ctx as AuthContext;
 
   return (
     <div className="flex flex-col gap-6">
@@ -26,8 +28,8 @@ export default async function SiiPage() {
 }
 
 async function SiiSettingsClient({ ctx }: { ctx: Awaited<ReturnType<typeof requireContext>> }) {
-  const { company, membership } = ctx;
-  const canWrite = membership?.role === "ADMIN";
+  const { company, role } = ctx;
+  const canWrite = role === "ADMIN";
 
   return (
     <Card>
