@@ -3,7 +3,7 @@ import Link from "next/link";
 import { crearAusenciaSimple, deleteAbsence } from "@/app/actions/rrhh";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { canWrite, requireContext } from "@/lib/auth";
-import { listWorkers } from "@/lib/catalogs";
+import { listWorkersForFilter } from "@/lib/catalogs";
 import { db } from "@/lib/db";
 import { formatDate, todayISO } from "@/lib/money";
 import { cardClass, controlClass } from "@/lib/ui";
@@ -31,13 +31,13 @@ export default async function AusenciasPage(props: PageProps<"/facturas/rrhh/aus
   const workerId = workerRaw || undefined;
 
   const [workers, absences] = await Promise.all([
-    listWorkers(ctx.company.id),
+    listWorkersForFilter(ctx.company.id),
     db.absence.findMany({
       where: {
         companyId: ctx.company.id,
         ...(workerId ? { workerId } : {}),
       },
-      include: { worker: { select: { id: true, name: true } } },
+      include: { worker: { select: { id: true, name: true, active: true } } },
       orderBy: { startDate: "desc" },
       take: 300,
     }),
