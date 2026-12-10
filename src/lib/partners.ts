@@ -1,6 +1,7 @@
 import type { DocumentType, Partner, PartnerType, PaymentStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { PAGE_SIZE } from "@/lib/pagination";
+import { rutSearchPatterns } from "@/lib/rut";
 
 // Listas acotadas a la empresa (para los formularios).
 export async function listSuppliers(companyId: string) {
@@ -47,6 +48,8 @@ export async function listPartners(
     const q = opts.q.trim();
     where.OR = [
       { rut: { contains: q, mode: "insensitive" } },
+      // Variantes con puntos del RUT: buscar "77762940" encuentra "77.762.940-9".
+      ...rutSearchPatterns(q).map((pattern) => ({ rut: { contains: pattern } })),
       { name: { contains: q, mode: "insensitive" } },
     ];
   }
@@ -240,6 +243,8 @@ export async function searchPartners(companyId: string, q: string, kind: "custom
       type: { in: types },
       OR: [
         { rut: { contains: q, mode: "insensitive" } },
+        // Variantes con puntos del RUT: buscar "77762940" encuentra "77.762.940-9".
+        ...rutSearchPatterns(q).map((pattern) => ({ rut: { contains: pattern } })),
         { name: { contains: q, mode: "insensitive" } },
       ],
     },

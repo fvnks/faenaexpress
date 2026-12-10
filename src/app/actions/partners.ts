@@ -8,6 +8,7 @@ import { canWrite, requireContext, type AuthContext } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { setFlash } from "@/lib/flash";
 import type { Section } from "@/lib/permissions";
+import { normalizeRut } from "@/lib/rut";
 import { workerRutExists } from "@/lib/rrhh";
 import { partnerSchema } from "@/lib/validation";
 import { searchPartners, listPartners } from "@/lib/partners";
@@ -115,13 +116,30 @@ export async function checkRut(
   ignoreId?: string,
 ): Promise<string | undefined> {
   if (!rut) return undefined;
+  const normalized = normalizeRut(rut);
+
+  // Búsqueda exacta primero: usa el índice único (companyId, rut) de la base.
   const existing = await db.partner.findFirst({ where: { companyId, rut } });
   if (existing && existing.id !== ignoreId) {
     return "Ya existe un tercero con ese RUT.";
   }
+
+  // Comparación normalizada: detecta duplicados que solo difieren en puntos o
+  // guion (p. ej. "77.762.940-9" vs "77762940-9"), que el índice exacto no cubre.
+  const partners = await db.partner.findMany({
+    where: { companyId, rut: { not: null } },
+    select: { id: true, rut: true },
+  });
+  const duplicado = partners.find(
+    (p) => p.id !== ignoreId && p.rut && normalizeRut(p.rut) === normalized,
+  );
+  if (duplicado) {
+    return "Ya existe un tercero con ese RUT.";
+  }
+
   // Un trabajador no se registra como cliente o proveedor: su RUT no debe
   // entrar a los libros de compra/venta.
-  if (await workerRutExists(companyId, rut)) {
+  if (await workerRutExists(companyId, normalized)) {
     return "Ese RUT pertenece a un trabajador de RRHH. Los trabajadores no se registran como clientes o proveedores.";
   }
   return undefined;
