@@ -9,12 +9,13 @@ export type Period = { from: Date; to: Date };
 
 export type Totals = { net: number; iva: number; total: number };
 
-type SumRow = { documentType: string; netAmount: number; ivaAmount: number; totalAmount: number };
+type SumRow = { documentType?: string; netAmount: number; ivaAmount: number; totalAmount: number };
 
 function sumSigned(rows: SumRow[], extraKey?: "retentionAmount"): Totals & { retention: number } {
   const totals = { net: 0, iva: 0, total: 0, retention: 0 };
   for (const row of rows) {
-    const sign = documentSign(row.documentType);
+    // Los gastos no son documentos con tipo SII: entran siempre con signo +1.
+    const sign = row.documentType ? documentSign(row.documentType) : 1;
     totals.net += sign * row.netAmount;
     totals.iva += sign * row.ivaAmount;
     totals.total += sign * row.totalAmount;
@@ -94,20 +95,8 @@ export async function ivaSummary(companyId: string, period: Period) {
 
   const salesTotals = sumSigned(ventas, "retentionAmount");
 
-  const purchasesTotals: Totals = { net: 0, iva: 0, total: 0 };
-  for (const row of purchases) {
-    const sign = documentSign(row.documentType);
-    purchasesTotals.net += sign * row.netAmount;
-    purchasesTotals.iva += sign * row.ivaAmount;
-    purchasesTotals.total += sign * row.totalAmount;
-  }
-
-  const expensesTotals: Totals = { net: 0, iva: 0, total: 0 };
-  for (const row of expenses) {
-    expensesTotals.net += row.netAmount;
-    expensesTotals.iva += row.ivaAmount;
-    expensesTotals.total += row.totalAmount;
-  }
+  const purchasesTotals = sumSigned(purchases);
+  const expensesTotals = sumSigned(expenses);
 
   const debitoFiscal = salesTotals.iva;
   const creditoFiscal = purchasesTotals.iva + expensesTotals.iva;
