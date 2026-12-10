@@ -269,6 +269,7 @@ const groups: SidebarGroup[] = [
       { href: "/facturas/inventario/conteos", label: "Conteos", section: "inventario", icon: "conteos" },
       { href: "/facturas/inventario/reorden", label: "Reposición", section: "inventario", icon: "reportes" },
       { href: "/facturas/inventario/lotes", label: "Lotes", section: "inventario", icon: "conteos" },
+      { href: "/facturas/inventario/transferencias", label: "Transferencias", section: "inventario", icon: "movimientos" },
     ],
   },
   {
