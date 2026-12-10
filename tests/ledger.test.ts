@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { calcularTotales, type DocumentoContable } from "../src/lib/ledger";
+import { calcularTotales, ventaContable, type DocumentoContable } from "../src/lib/ledger";
 
 function doc(extra: Partial<DocumentoContable> = {}): DocumentoContable {
   return {
@@ -79,4 +79,13 @@ test("la suma de varios documentos mantiene la identidad", () => {
   ]);
   assert.equal(t.total, 190_000);
   assert.equal(t.total, t.movido + t.pendiente);
+});
+
+test("ventaContable: anulación y NC contrapartida quedan fuera, el resto entra", () => {
+  const foliosAnulados = new Set(["NC-2"]);
+  assert.equal(ventaContable({ status: "PENDING", documentType: "INVOICE", documentNumber: "F-1" }, foliosAnulados), true);
+  assert.equal(ventaContable({ status: "CANCELLED", documentType: "INVOICE", documentNumber: "F-2" }, foliosAnulados), false);
+  assert.equal(ventaContable({ status: "PENDING", documentType: "CREDIT_NOTE", documentNumber: "NC-1" }, foliosAnulados), true);
+  assert.equal(ventaContable({ status: "PENDING", documentType: "CREDIT_NOTE", documentNumber: "NC-2" }, foliosAnulados), false);
+  assert.equal(ventaContable({ status: "PENDING", documentType: "CREDIT_NOTE", documentNumber: null }, foliosAnulados), true);
 });

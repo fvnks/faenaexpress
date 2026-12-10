@@ -56,6 +56,29 @@ export type TotalesContables = {
   anuladosMonto: number;
 };
 
+// Regla de inclusión de una venta contable, en un solo lugar: las copias por
+// pantalla (resumen de IVA, libros, top clientes, por área, mensual) se
+// contradicen entre sí cuando una sola cambia. Lo que queda fuera:
+//  - una anulación: no se facturó.
+//  - la nota de crédito que dejó sin efecto una factura anulada: el mismo
+//    hecho contado dos veces, con signo contrario.
+// `contrapartidas` es el set de folios de `notasContrapartida`.
+export function ventaContable(row: {
+  status: string;
+  documentType: string;
+  documentNumber: string | null;
+}, contrapartidas: ReadonlySet<string>): boolean {
+  if (row.status === "CANCELLED") return false;
+  if (
+    row.documentType === "CREDIT_NOTE" &&
+    row.documentNumber !== null &&
+    contrapartidas.has(row.documentNumber)
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function calcularTotales(documentos: DocumentoContable[]): TotalesContables {
   const totales: TotalesContables = {
     total: 0,

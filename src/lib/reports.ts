@@ -1,6 +1,6 @@
 import type { DocumentType, PaymentStatus, Prisma, SaleStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { calcularTotales } from "@/lib/ledger";
+import { calcularTotales, ventaContable } from "@/lib/ledger";
 import { documentSign, formatPeriod } from "@/lib/money";
 import type { FiltrosGastos, FiltrosLibro } from "@/lib/report-filters";
 import { rutSearchPatterns } from "@/lib/rut";
@@ -60,6 +60,7 @@ export async function ivaSummary(companyId: string, period: Period) {
       select: {
         documentType: true,
         documentNumber: true,
+        status: true,
         netAmount: true,
         ivaAmount: true,
         totalAmount: true,
@@ -86,15 +87,10 @@ export async function ivaSummary(companyId: string, period: Period) {
     notasContrapartida(companyId),
   ]);
 
-  // La nota de crédito que dejó sin efecto a una factura anulada no cuenta.
-  const ventas = sales.filter(
-    (row) =>
-      !(
-        row.documentType === "CREDIT_NOTE" &&
-        row.documentNumber !== null &&
-        contraparte.has(row.documentNumber)
-      ),
-  );
+  // La regla de inclusión vive en ledger.ts (ventaContable), igual que en los
+  // libros y el resto de los reportes: una factura anulada no cuenta y la nota
+  // de crédito que la dejó sin efecto tampoco.
+  const ventas = sales.filter((row) => ventaContable(row, contraparte));
 
   const salesTotals = sumSigned(ventas, "retentionAmount");
 
@@ -338,15 +334,7 @@ export async function libroVentas(
   // contra el IVA dé cero: una factura anulada no se facturó, y la nota de
   // crédito que la dejó sin efecto es la otra cara de esa anulación.
   const rows = sales
-    .filter((sale) => sale.status !== "CANCELLED")
-    .filter(
-      (sale) =>
-        !(
-          sale.documentType === "CREDIT_NOTE" &&
-          sale.documentNumber !== null &&
-          contraparte.has(sale.documentNumber)
-        ),
-    )
+    .filter((sale) => ventaContable(sale, contraparte))
     .map((sale) => {
       const sign = documentSign(sale.documentType);
       const total = sign * sale.totalAmount;
@@ -825,16 +813,8 @@ export async function monthlyTotals(companyId: string, months = 12): Promise<Mon
   const index = new Map(buckets.map((bucket) => [bucket.key, bucket]));
 
   for (const row of sales) {
-    // Una factura anulada no se facturó, y la nota de crédito que la dejó sin
-    // efecto tampoco cuenta.
-    if (row.status === "CANCELLED") continue;
-    if (
-      row.documentType === "CREDIT_NOTE" &&
-      row.documentNumber !== null &&
-      contraparte.has(row.documentNumber)
-    ) {
-      continue;
-    }
+    // Misma regla de inclusión que el libro y el resumen de IVA (ventaContable).
+    if (!ventaContable(row, contraparte)) continue;
     const bucket = index.get(monthKeyOf(row.date));
     if (bucket) bucket.ventas += documentSign(row.documentType) * row.totalAmount;
   }
@@ -873,16 +853,8 @@ export async function topClients(companyId: string, period: Period, limit = 5) {
 
   const map = new Map<string, { name: string; total: number }>();
   for (const sale of sales) {
-    // Una factura anulada no se facturó, y la nota de crédito que la dejó sin
-    // efecto tampoco cuenta.
-    if (sale.status === "CANCELLED") continue;
-    if (
-      sale.documentType === "CREDIT_NOTE" &&
-      sale.documentNumber !== null &&
-      contraparte.has(sale.documentNumber)
-    ) {
-      continue;
-    }
+    // Misma regla de inclusión que el libro y el resumen de IVA (ventaContable).
+    if (!ventaContable(sale, contraparte)) continue;
     const entry = map.get(sale.partnerId) ?? { name: sale.partner.name, total: 0 };
     entry.total += documentSign(sale.documentType) * sale.totalAmount;
     map.set(sale.partnerId, entry);
@@ -994,16 +966,8 @@ export async function salesByArea(
 
   const map = new Map<string, SalesByAreaRow>();
   for (const sale of sales) {
-    // Mismas reglas que el libro: una factura anulada no se facturó, y la nota
-    // de crédito que la dejó sin efecto es la otra cara de esa anulación.
-    if (sale.status === "CANCELLED") continue;
-    if (
-      sale.documentType === "CREDIT_NOTE" &&
-      sale.documentNumber !== null &&
-      contraparte.has(sale.documentNumber)
-    ) {
-      continue;
-    }
+    // Misma regla de inclusión que el libro y el resumen de IVA (ventaContable).
+    if (!ventaContable(sale, contraparte)) continue;
 
     const key = sale.areaId ?? "__sin_area__";
     const entry = map.get(key) ?? {
@@ -1405,15 +1369,7 @@ export async function salesMonthlyByArea(
   ]);
 
   const filas = sales
-    .filter((sale) => sale.status !== "CANCELLED")
-    .filter(
-      (sale) =>
-        !(
-          sale.documentType === "CREDIT_NOTE" &&
-          sale.documentNumber !== null &&
-          contraparte.has(sale.documentNumber)
-        ),
-    )
+    .filter((sale) => ventaContable(sale, contraparte))
     .map((sale) => ({
       id: sale.areaId,
       name: sale.area?.name ?? "Sin área",
