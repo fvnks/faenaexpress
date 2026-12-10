@@ -19,10 +19,16 @@ type NavGroup = { label: string; items: NavItem[] };
 
 const GROUPS: NavGroup[] = [
   {
-    label: "Operación",
+    label: "General",
     items: [
       { href: "/admin", label: "Tablero", icon: "panel", min: "SUPPORT" },
+    ],
+  },
+  {
+    label: "Operación",
+    items: [
       { href: "/admin/incidencias", label: "Incidencias", icon: "alert", min: "SUPPORT" },
+      { href: "/admin/impersonaciones", label: "Accesos de soporte", icon: "impersonate", min: "SUPPORT" },
     ],
   },
   {
@@ -46,7 +52,6 @@ const GROUPS: NavGroup[] = [
     label: "Gobernanza",
     items: [
       { href: "/admin/auditoria", label: "Auditoría", icon: "audit", min: "SUPPORT" },
-      { href: "/admin/impersonaciones", label: "Accesos de soporte", icon: "impersonate", min: "SUPPORT" },
       { href: "/admin/equipo", label: "Equipo", icon: "shield", min: "OWNER" },
     ],
   },

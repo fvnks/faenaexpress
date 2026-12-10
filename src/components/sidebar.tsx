@@ -255,18 +255,10 @@ const groups: SidebarGroup[] = [
     ],
   },
   {
-    label: "RRHH",
+    label: "Terceros",
     items: [
-      { href: "/facturas/rrhh", label: "Trabajadores", section: "rrhh", icon: "rrhh" },
-      { href: "/facturas/rrhh/nomina", label: "Nómina", section: "rrhh", icon: "reportes" },
-      { href: "/facturas/rrhh/ausencias", label: "Ausencias", section: "rrhh", icon: "calendario" },
-      { href: "/facturas/rrhh/documentos", label: "Documentos", section: "rrhh", icon: "documentos" },
-    ],
-  },
-  {
-    label: "Banco",
-    items: [
-      { href: "/facturas/banco", label: "Conciliación bancaria", section: "banco", icon: "banco" },
+      { href: "/facturas/clientes", label: "Clientes", section: "clientes", icon: "clientes" },
+      { href: "/facturas/proveedores", label: "Proveedores", section: "proveedores", icon: "proveedores" },
     ],
   },
   {
@@ -280,19 +272,27 @@ const groups: SidebarGroup[] = [
     ],
   },
   {
+    label: "Banco",
+    items: [
+      { href: "/facturas/banco", label: "Conciliación bancaria", section: "banco", icon: "banco" },
+    ],
+  },
+  {
+    label: "RRHH",
+    items: [
+      { href: "/facturas/rrhh", label: "Trabajadores", section: "rrhh", icon: "rrhh" },
+      { href: "/facturas/rrhh/nomina", label: "Nómina", section: "rrhh", icon: "reportes" },
+      { href: "/facturas/rrhh/ausencias", label: "Ausencias", section: "rrhh", icon: "calendario" },
+      { href: "/facturas/rrhh/documentos", label: "Documentos", section: "rrhh", icon: "documentos" },
+    ],
+  },
+  {
     label: "Comisiones",
     items: [
       { href: "/facturas/comisiones", label: "Resumen", section: "comisiones", icon: "comisiones" },
       { href: "/facturas/comisiones/asignaciones", label: "Asignaciones", section: "comisiones", icon: "asignaciones" },
       { href: "/facturas/comisiones/vendedores", label: "Vendedores", section: "comisiones", icon: "vendedores" },
       { href: "/facturas/comisiones/cierres", label: "Cierres", section: "comisiones", icon: "cierres" },
-    ],
-  },
-  {
-    label: "Terceros",
-    items: [
-      { href: "/facturas/clientes", label: "Clientes", section: "clientes", icon: "clientes" },
-      { href: "/facturas/proveedores", label: "Proveedores", section: "proveedores", icon: "proveedores" },
     ],
   },
   {
@@ -324,10 +324,22 @@ const groups: SidebarGroup[] = [
       { href: "/facturas/catalogos", label: "Catálogos", section: "catalogos", icon: "catalogos" },
       { href: "/facturas/centros-costo", label: "Centros de costo", section: "catalogos", icon: "catalogos" },
       { href: "/facturas/importar", label: "Importar", section: "importar", icon: "importar" },
-      { href: "/facturas/plantillas", label: "Plantillas", section: "plantillas", icon: "plantillas" },
+      {
+        href: "/facturas/configuracion",
+        label: "Configuración",
+        section: "configuracion",
+        icon: "configuracion",
+        children: [
+          { href: "/facturas/configuracion/informacion", label: "Datos de la empresa" },
+          { href: "/facturas/configuracion/sii", label: "Credenciales del SII" },
+          { href: "/facturas/configuracion/defontana", label: "Credenciales de Defontana" },
+          { href: "/facturas/configuracion/impresion", label: "Impresión y logo" },
+          { href: "/facturas/plantillas", label: "Plantillas de factura" },
+          { href: "/facturas/configuracion/alertas", label: "Alertas automáticas" },
+        ],
+      },
       { href: "/facturas/organizacion", label: "Organización", section: "organizacion", icon: "organizacion" },
       { href: "/facturas/facturacion", label: "Plan y facturación", section: "organizacion", icon: "plan" },
-      { href: "/facturas/configuracion", label: "Configuración", section: "configuracion", icon: "configuracion" },
     ],
   },
 ];
@@ -339,10 +351,11 @@ const groups: SidebarGroup[] = [
  */
 const groupIcons: Record<string, string> = {
   Movimientos: "caja",
-  Banco: "banco",
-  Inventario: "productos",
-  Comisiones: "comisiones",
   Terceros: "clientes",
+  Inventario: "productos",
+  Banco: "banco",
+  RRHH: "rrhh",
+  Comisiones: "comisiones",
   Análisis: "reportes",
   Administración: "configuracion",
 };

@@ -1,79 +1,78 @@
 import Link from "next/link";
 
-import { AlertCircle, Building, FileText, Shield, User, Settings } from "lucide-react";
+import { requireContext } from "@/lib/auth";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-// TODO: Refactorizar con routes de Next 16 + useClient para estado dinámico
-
-const SECCIONES = [
+// Hub de la sección Configuración: una tarjeta por subsección. El número de
+// catálogo (sello FAC) marca la jerarquía, como en el resto del ERP, en vez de
+// gradientes ni iconos de librería: negro mate, cobre estructural.
+const SUBSECCIONES = [
   {
-    title: "Datos de la empresa",
-    description: "RUT, dirección, contacto, tasas de IVA y retención.",
+    codigo: "01",
+    titulo: "Datos de la empresa",
+    descripcion: "RUT, dirección, contacto, tasas de IVA y retención.",
     href: "/facturas/configuracion/informacion",
-    icon: Building,
-    gradient: "from-blue-500 to-cyan-600",
   },
   {
-    title: "Credenciales del SII",
-    description:
-      "Clave Tributaria para login automático en Importar. Registro de Compras y Ventas (RCV).",
+    codigo: "02",
+    titulo: "Credenciales del SII",
+    descripcion: "Clave Tributaria para el login automático de Importar y el RCV.",
     href: "/facturas/configuracion/sii",
-    icon: FileText,
-    gradient: "from-emerald-500 to-teal-600",
   },
   {
-    title: "Credenciales de Defontana",
-    description: "API del ERP Defontana para traer XML de compras y ventas.",
+    codigo: "03",
+    titulo: "Credenciales de Defontana",
+    descripcion: "API del ERP Defontana para traer XML de compras y ventas.",
     href: "/facturas/configuracion/defontana",
-    icon: Shield,
-    gradient: "from-purple-500 to-violet-600",
   },
   {
-    title: "Plantillas de factura",
-    description: "Diseño de PDFs: logo, campos visibles, impresión.",
-    href: "/facturas/configuracion/plantillas",
-    icon: FileText,
-    gradient: "from-amber-500 to-orange-600",
+    codigo: "04",
+    titulo: "Impresión y logo",
+    descripcion: "Logo de la empresa y opciones de impresión de la factura.",
+    href: "/facturas/configuracion/impresion",
   },
   {
-    title: "Alertas automáticas",
-    description: "Umbrales para notificaciones de vencimiento y pagos.",
+    codigo: "05",
+    titulo: "Plantillas de factura",
+    descripcion: "Campos visibles del PDF, diseño y timbre del SII.",
+    href: "/facturas/plantillas",
+  },
+  {
+    codigo: "06",
+    titulo: "Alertas automáticas",
+    descripcion: "Umbrales de notificación: vencimientos, por pagar y por cobrar.",
     href: "/facturas/configuracion/alertas",
-    icon: AlertCircle,
-    gradient: "from-rose-500 to-pink-600",
-  },
-  {
-    title: "Usuario actual",
-    description: "Gestión de usuarios, roles y acceso por empresa.",
-    href: "/facturas/organizacion",
-    icon: User,
-    gradient: "from-indigo-500 to-blue-600",
   },
 ];
 
-export default function ConfigurationPage() {
+export default async function ConfiguracionPage() {
+  // Misma sección que las subpáginas: sin acceso a Configuración el hub entero
+  // rebota, no solo las tarjetas que lleva.
+  await requireContext("configuracion");
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Configuración</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Ajustes de la empresa, credenciales de servicios y usuarios.
+          Ajustes de la empresa, credenciales de servicios y alertas.
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {SECCIONES.map((sec) => (
-          <Link key={sec.href} href={sec.href}>
-            <Card className="h-full transition-shadow hover:shadow-lg">
-              <CardHeader className="pb-3">
-                <div className={`inline-flex items-center justify-center rounded-lg bg-gradient-to-r ${sec.gradient} w-10 h-10 mb-2`}>
-                  <sec.icon className="h-5 w-5 text-white" />
-                </div>
-                <CardTitle className="text-base">{sec.title}</CardTitle>
-                <CardDescription className="text-sm">{sec.description}</CardDescription>
-              </CardHeader>
-            </Card>
+      <div className="grid gap-4 md:grid-cols-2">
+        {SUBSECCIONES.map((sec) => (
+          <Link
+            key={sec.href}
+            href={sec.href}
+            className={
+              "card-accent group relative flex h-full flex-col rounded-card border border-border bg-surface p-5 transition-all duration-150 " +
+              "hover:-translate-y-0.5 hover:border-primary/60 hover:bg-surface-elevated " +
+              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            }
+          >
+            <span className="catalog-code">{sec.codigo}</span>
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">{sec.titulo}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{sec.descripcion}</p>
+            </div>
           </Link>
         ))}
       </div>
