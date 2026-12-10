@@ -22,8 +22,12 @@ export default async function IvaReportPage(props: PageProps<"/facturas/reportes
 
   const cuadreVentasNeto = iva.sales.net - libroV.totals.net;
   const cuadreComprasNeto = iva.purchases.net - libroC.totals.net;
-  const cuadreGastosIva = iva.expenses.iva - gastos.total; // no IVA drill available; better 0 placeholder? Need reconsider.
-  const cuadreOk = Math.abs(cuadreVentasNeto) < 1 && Math.abs(cuadreComprasNeto) < 1;
+  // expensesBreakdown.total es el total con IVA; el resumen lo separa en
+  // neto + IVA. Comparar el IVA contra el total era una comparación imposible.
+  const cuadreGastosNeto = iva.expenses.net - (gastos.total - iva.expenses.iva);
+  const cuadra = (diferencia: number) => Math.abs(diferencia) < 1;
+  const cuadreOk =
+    cuadra(cuadreVentasNeto) && cuadra(cuadreComprasNeto) && cuadra(cuadreGastosNeto);
 
   const rows = [
     {
@@ -136,17 +140,23 @@ export default async function IvaReportPage(props: PageProps<"/facturas/reportes
 
       <section className={cardClass + " p-5"}>
         <h2 className="font-semibold">Cuadre libros ↔ IVA</h2>
-        <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className="text-sm text-muted-foreground">Diferencia neto ventas</dt>
-            <dd className={"text-lg font-semibold tabular " + (cuadreVentasNeto === 0 ? "text-success" : "text-danger")}>
+            <dd className={"text-lg font-semibold tabular " + (cuadra(cuadreVentasNeto) ? "text-success" : "text-danger")}>
               {formatCLP(cuadreVentasNeto)}
             </dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">Diferencia neto compras</dt>
-            <dd className={"text-lg font-semibold tabular " + (cuadreComprasNeto === 0 ? "text-success" : "text-danger")}>
+            <dd className={"text-lg font-semibold tabular " + (cuadra(cuadreComprasNeto) ? "text-success" : "text-danger")}>
               {formatCLP(cuadreComprasNeto)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">Diferencia neto gastos</dt>
+            <dd className={"text-lg font-semibold tabular " + (cuadra(cuadreGastosNeto) ? "text-success" : "text-danger")}>
+              {formatCLP(cuadreGastosNeto)}
             </dd>
           </div>
           <div>
@@ -157,7 +167,7 @@ export default async function IvaReportPage(props: PageProps<"/facturas/reportes
           </div>
         </dl>
         <p className="mt-2 text-xs text-muted-foreground">
-          El cuadre compara los totales del Libro de ventas y del Libro de compras contra el resumen de IVA del mismo período. Un valor distinto de cero indica documentos sin importar o con diferencia de montos.
+          El cuadre compara el neto del Libro de ventas, del Libro de compras y de los gastos contra el resumen de IVA del mismo período. En gastos se descuenta el IVA del total antes de comparar. Un valor distinto de cero indica documentos sin importar o con diferencia de montos.
         </p>
       </section>
     </div>

@@ -119,17 +119,17 @@ export default async function AnalisisCentrosCostoPage(
           <table className="mt-4 w-full text-sm">
             <thead className="text-xs text-muted-foreground">
               <tr>
-                <th className="py-2 text-left">Centro</th>
-                <th className="py-2 text-right">Compras</th>
-                <th className="py-2 text-right">Ventas</th>
-                <th className="py-2 text-right">Gastos</th>
-                <th className="py-2 text-right">Total</th>
+                <th scope="col" className="py-2 text-left">Centro</th>
+                <th scope="col" className="py-2 text-right">Compras</th>
+                <th scope="col" className="py-2 text-right">Ventas</th>
+                <th scope="col" className="py-2 text-right">Gastos</th>
+                <th scope="col" className="py-2 text-right">Total</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {analisis.centros.map((centro) => (
                 <tr key={centro.id}>
-                  <td className="py-2 pr-4">
+                  <th scope="row" className="py-2 pr-4 text-left font-normal">
                     <span className="font-mono text-xs text-primary">{centro.codigo}</span>{" "}
                     <span className="text-muted-foreground">{centro.nombre}</span>
                     {centro.esSinAsignar ? (
@@ -137,7 +137,7 @@ export default async function AnalisisCentrosCostoPage(
                         Sin asignar
                       </span>
                     ) : null}
-                  </td>
+                  </th>
                   <td className="tabular py-2 text-right">{formatCLP(centro.compras)}</td>
                   <td className="tabular py-2 text-right">{formatCLP(centro.ventas)}</td>
                   <td className="tabular py-2 text-right">{formatCLP(centro.gastos)}</td>
@@ -168,11 +168,11 @@ export default async function AnalisisCentrosCostoPage(
             <table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-2 text-left">Fecha</th>
-                  <th className="px-4 py-2 text-left">Centro</th>
-                  <th className="px-4 py-2 text-left">Documento</th>
-                  <th className="px-4 py-2 text-left">Tercero</th>
-                  <th className="px-4 py-2 text-right">Monto imputado</th>
+                  <th scope="col" className="px-4 py-2 text-left">Fecha</th>
+                  <th scope="col" className="px-4 py-2 text-left">Centro</th>
+                  <th scope="col" className="px-4 py-2 text-left">Documento</th>
+                  <th scope="col" className="px-4 py-2 text-left">Tercero</th>
+                  <th scope="col" className="px-4 py-2 text-right">Monto imputado</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">

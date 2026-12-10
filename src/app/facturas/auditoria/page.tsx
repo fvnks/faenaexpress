@@ -65,6 +65,13 @@ export default async function AuditPage(props: PageProps<"/facturas/auditoria">)
   });
   const hasMore = rawLogs.length > pageSize;
   const logs = hasMore ? rawLogs.slice(0, pageSize) : rawLogs;
+  const conteoAcciones = actions.map((accion) => ({
+    accion,
+    label: auditActionLabels[accion],
+    total: logs.filter((log) => log.action === accion).length,
+  }));
+  const maxConteo = Math.max(1, ...conteoAcciones.map((item) => item.total));
+  const hayFiltros = Boolean(entityType || actionFilter || desde || hasta || page > 1);
 
   const buildHref = (p: number) => {
     const params = new URLSearchParams();
@@ -81,7 +88,7 @@ export default async function AuditPage(props: PageProps<"/facturas/auditoria">)
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Auditoría</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Historial de cambios de {ctx.company.name}. Se muestran los últimos 100 registros.
+          Historial de cambios de {ctx.company.name}. Los filtros viajan en la URL; la lista muestra 50 registros por página, del más reciente al más antiguo.
         </p>
       </div>
 
@@ -142,13 +149,56 @@ export default async function AuditPage(props: PageProps<"/facturas/auditoria">)
         </button>
       </form>
 
+      {hayFiltros ? (
+        <Link href="/facturas/auditoria" className="text-sm text-primary underline-offset-2 hover:underline">
+          Limpiar filtros
+        </Link>
+      ) : null}
+
       {logs.length === 0 ? (
-        <p className={cardClass + " px-4 py-6 text-sm text-muted-foreground"}>
-          No hay registros de auditoría con esos filtros.
-        </p>
+        <div className={`${cardClass} px-4 py-6 text-center`}>
+          <p className="text-sm font-medium">No hay registros de auditoría con esos filtros.</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Prueba con otro tipo de registro, otra acción o un rango de fechas más amplio.
+          </p>
+        </div>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {logs.map((log) => {
+        <>
+          <section className={`${cardClass} p-5`}>
+            <h2 className="font-semibold">Acciones en esta página</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Conteo sobre los {logs.length} registros visibles, no sobre todo el historial.
+            </p>
+            <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {conteoAcciones.map((item) => (
+                <div key={item.accion}>
+                  <dt className="text-xs text-muted-foreground">{item.label}</dt>
+                  <dd className="mt-1">
+                    <span className="tabular text-lg font-semibold">{item.total}</span>
+                    <span
+                      className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-background"
+                      role="img"
+                      aria-label={`${item.label}: ${item.total} de ${logs.length} registros visibles`}
+                    >
+                      <span
+                        className={`block h-full rounded-full ${
+                          item.accion === "DELETE"
+                            ? "bg-danger"
+                            : item.accion === "IMPORT"
+                              ? "bg-accent"
+                              : "bg-primary"
+                        }`}
+                        style={{ width: `${Math.round((item.total / maxConteo) * 100)}%` }}
+                      />
+                    </span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <ul className="flex flex-col gap-2">
+            {logs.map((log) => {
             const changes = log.changes as unknown as Record<
               string,
               { before: unknown; after: unknown }
@@ -194,18 +244,22 @@ export default async function AuditPage(props: PageProps<"/facturas/auditoria">)
               </li>
             );
           })}
-        </ul>
+          </ul>
+        </>
       )}
       <div className="flex items-center justify-between gap-2">
         {page > 1 ? (
-          <Link href={buildHref(page - 1)} className="text-sm text-primary underline-offset-2 hover:underline">
+          <Link href={buildHref(page - 1)} aria-label="Página anterior" className="text-sm text-primary underline-offset-2 hover:underline">
             ← Anterior
           </Link>
         ) : (
           <span />
         )}
+        <span className="tabular text-xs text-muted-foreground" aria-live="polite">
+          Página {page}
+        </span>
         {hasMore ? (
-          <Link href={buildHref(page + 1)} className="text-sm text-primary underline-offset-2 hover:underline">
+          <Link href={buildHref(page + 1)} aria-label="Página siguiente" className="text-sm text-primary underline-offset-2 hover:underline">
             Siguiente →
           </Link>
         ) : null}

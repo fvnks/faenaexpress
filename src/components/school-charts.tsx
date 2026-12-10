@@ -95,11 +95,8 @@ export function AsistenciaLineChart({ data }: { data: AsistenciaDia[] }) {
               cy={y}
               r={3}
               fill="var(--color-primary)"
-            >
-              <title>
-                {d.fecha}: {d.porcentaje}% ({d.alumnosRegistrados} de {d.alumnosEsperados})
-              </title>
-            </circle>
+              aria-label={`${d.fecha}: ${d.porcentaje}% (${d.alumnosRegistrados} de ${d.alumnosEsperados})`}
+            />
           );
         })}
 

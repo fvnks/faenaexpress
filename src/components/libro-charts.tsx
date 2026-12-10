@@ -44,8 +44,9 @@ export function MonthlyDocBars({
   if (data.length === 0 || sinMovimiento) {
     return (
       <div className="rounded-card border border-border p-6 text-center">
-        <p className="text-sm text-muted-foreground">
-          Sin documentos en los últimos 12 meses.
+        <p className="text-sm font-medium">Sin documentos en los últimos {data.length || 12} meses.</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Registra {etiqueta.toLowerCase()} o cambia el período para ver la evolución.
         </p>
       </div>
     );
@@ -53,6 +54,7 @@ export function MonthlyDocBars({
 
   const max = Math.max(1, ...data.map((d) => d.total));
   const promedio = data.reduce((acc, d) => acc + d.total, 0) / data.length;
+  const pico = data.reduce((mejor, actual) => (actual.total > mejor.total ? actual : mejor), data[0]);
 
   // El mes destacado es el que muestra la tabla. La serie termina en ese mes,
   // así que siempre está; si por lo que sea no está, se resalta el último.
@@ -163,10 +165,11 @@ export function MonthlyDocBars({
           const esDestacado = i === indiceDestacado;
 
           return (
-            <g key={bucket.month} className="group" tabIndex={0} role="listitem">
-              <title>
-                {bucket.month}: {formatCLP(bucket.total)} ({bucket.count} documentos)
-              </title>
+            <g
+              key={bucket.month}
+              className="group"
+              aria-label={`${bucket.month}: ${formatCLP(bucket.total)} (${bucket.count} documentos)`}
+            >
               <rect
                 x={x}
                 y={y}
@@ -174,16 +177,19 @@ export function MonthlyDocBars({
                 height={barH}
                 rx="3"
                 fill="var(--color-primary)"
-                opacity={esDestacado ? 1 : 0.35}
-                className="transition-opacity group-hover:opacity-90 group-focus-visible:opacity-90"
+                opacity={esDestacado ? 1 : 0.55}
+                className="transition-opacity group-hover:opacity-100"
               />
-              {/* El monto aparece al pasar el cursor o al enfocar la barra */}
+              {/* El monto aparece al pasar el cursor; la tabla de abajo lo da siempre */}
               {barH > 0 ? (
                 <text
                   x={x + barW / 2}
                   y={y - 7}
                   textAnchor="middle"
-                  className="fill-foreground text-[11px] font-medium opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                  fill="var(--color-foreground)"
+                  fontSize="11"
+                  fontWeight="500"
+                  className="opacity-0 transition-opacity group-hover:opacity-100"
                 >
                   {formatCLPCompact(bucket.total)}
                 </text>
@@ -205,6 +211,11 @@ export function MonthlyDocBars({
           );
         })}
       </svg>
+
+      <figcaption className="text-xs text-muted-foreground">
+        Mes más alto: {etiquetaMes(pico.month)} ({formatCLP(pico.total)}). Promedio mensual:{" "}
+        {formatCLPCompact(promedio)}.
+      </figcaption>
 
       {/* Los números exactos: el gráfico es para ver la forma, la tabla para leer el monto */}
       <details className="rounded-control border border-border">
@@ -378,7 +389,7 @@ export function DocSparkline({
         viewBox={`0 0 ${width} ${height}`}
         className="w-16 h-4"
         role="img"
-        aria-label={label}
+        aria-label={`${label}. ${values.map((v, i) => `Mes ${i + 1}: ${formatCLP(v)}`).join(". ")}. Total: ${formatCLP(total)}`}
       >
         <polyline
           points={points}
@@ -387,11 +398,6 @@ export function DocSparkline({
           strokeWidth="1.5"
           className="drop-shadow-[0_1px_1px_rgba(0,0,0,0.1)]"
         />
-        <title>
-          {label}
-          {values.map((v, i) => `\nMes ${i + 1}: ${formatCLP(v)}`).join("")}
-          Total: {formatCLP(total)}
-        </title>
       </svg>
       <span className="text-[10px] text-muted-foreground tabular">
         {formatCLP(total)}

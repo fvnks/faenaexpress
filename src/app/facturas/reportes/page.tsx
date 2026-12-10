@@ -1,23 +1,37 @@
 import Link from "next/link";
 
+import { MonthlyBarsChart, RankBars } from "@/components/charts";
 import { requireContext } from "@/lib/auth";
 import { formatCLP, formatPeriod, currentPeriod, monthRange } from "@/lib/money";
-import { ivaSummary, pendingTotals, libroVentas, libroCompras, expensesBreakdown, topClients } from "@/lib/reports";
+import {
+  ivaSummary,
+  pendingTotals,
+  libroVentas,
+  libroCompras,
+  expensesBreakdown,
+  topClients,
+  monthlyTotals,
+} from "@/lib/reports";
 import { cardClass } from "@/lib/ui";
-import { ReportNav } from "./report-shell";
+import { PeriodFilter, ReportNav } from "./report-shell";
 
-export default async function ReportsPage() {
+const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
+export default async function ReportsPage(props: PageProps<"/facturas/reportes">) {
   const ctx = await requireContext("reportes");
-  const period = currentPeriod();
+  const searchParams = await props.searchParams;
+  const raw = one(searchParams.periodo);
+  const period = raw && monthRange(raw) ? raw : currentPeriod();
   const range = monthRange(period) ?? { from: new Date(), to: new Date() };
 
-  const [iva, pending, libroV, libroC, expenses, top5] = await Promise.all([
+  const [iva, pending, libroV, libroC, expenses, top5, mensual] = await Promise.all([
     ivaSummary(ctx.company.id, range),
     pendingTotals(ctx.company.id),
     libroVentas(ctx.company.id, range),
     libroCompras(ctx.company.id, range),
     expensesBreakdown(ctx.company.id, range),
     topClients(ctx.company.id, range, 5),
+    monthlyTotals(ctx.company.id, 12),
   ]);
 
   const ventasNetas = libroV.totals.net;
@@ -37,7 +51,8 @@ export default async function ReportsPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PeriodFilter period={period} />
         <a
           href={`/facturas/reportes/export?periodo=${period}`}
           className="btn-liquid btn-liquid-secondary rounded-control border border-border bg-transparent px-3 py-2 text-sm text-foreground"
@@ -112,6 +127,18 @@ export default async function ReportsPage() {
         </dl>
       </section>
 
+      <section className={`${cardClass} p-5`}>
+        <div className="border-b border-border pb-3">
+          <h2 className="font-semibold">Ventas, compras y gastos por mes</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Últimos 12 meses. Las notas de crédito se muestran en negativo.
+          </p>
+        </div>
+        <div className="mt-5">
+          <MonthlyBarsChart data={mensual} idPrefix="reportes-mensuales" />
+        </div>
+      </section>
+
       <section className={cardClass + " p-5"}>
         <h2 className="font-semibold">Estado de pagos</h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -138,30 +165,15 @@ export default async function ReportsPage() {
         </p>
       </section>
 
-      <section className={cardClass + " overflow-x-auto"}>
-        <h2 className="border-b border-border px-4 py-3 font-semibold">
-          Top 5 clientes del período (por facturación)
-        </h2>
-        {top5.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-muted-foreground">Sin ventas positivas en el período.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th scope="col" className="px-4 py-3 font-medium">Cliente</th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {top5.map((item) => (
-                <tr key={item.name} className="border-b border-border last:border-0">
-                  <td className="px-4 py-2.5">{item.name}</td>
-                  <td className="px-4 py-2.5 text-right tabular">{formatCLP(item.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+      <section className={`${cardClass} p-5`}>
+        <h2 className="font-semibold">Top 5 clientes del período (por facturación)</h2>
+        <p className="mb-4 mt-0.5 text-xs text-muted-foreground">
+          El monto y el nombre van escritos; la barra solo ordena la comparación.
+        </p>
+        <RankBars
+          items={top5.map((item) => ({ label: item.name, total: item.total }))}
+          emptyLabel="Sin ventas positivas en el período."
+        />
       </section>
     </div>
   );

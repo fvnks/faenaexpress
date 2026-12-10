@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { anchoRelativo } from "@/lib/charts-math";
 import { requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { currentPeriod, formatCLP, formatDate, formatPeriod, monthRange } from "@/lib/money";
@@ -104,7 +105,7 @@ export default async function ReporteCentrosCostoPage(props: PageProps<"/factura
   const filas = [...porCentro.values()].sort((a, b) =>
     Math.abs(b.compras + b.ventas + b.gastos) - Math.abs(a.compras + a.ventas + a.gastos),
   );
-  const max = Math.max(1, ...filas.map((f) => Math.abs(f.compras) + Math.abs(f.ventas) + Math.abs(f.gastos)));
+  const max = Math.max(1, ...filas.map((f) => Math.abs(f.compras + f.ventas + f.gastos)));
   const totalCompras = filas.reduce((s, f) => s + f.compras, 0);
   const totalVentas = filas.reduce((s, f) => s + f.ventas, 0);
   const totalGastos = filas.reduce((s, f) => s + f.gastos, 0);
@@ -141,7 +142,9 @@ export default async function ReporteCentrosCostoPage(props: PageProps<"/factura
       <section className={`${cardClass} overflow-hidden`}>
         <div className="border-b border-border px-4 py-3">
           <h2 className="font-semibold">Totales por centro</h2>
-          <p className="text-xs text-muted-foreground">Ancho de barra según el valor absoluto asignado.</p>
+          <p className="text-xs text-muted-foreground">
+            Ancho según el total asignado, con el signo de las notas de crédito. El monto va escrito en cada fila.
+          </p>
         </div>
         {filas.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-muted-foreground">
@@ -150,7 +153,8 @@ export default async function ReporteCentrosCostoPage(props: PageProps<"/factura
         ) : (
           <ul className="divide-y divide-border">
             {filas.map((f) => {
-              const ancho = Math.round((Math.abs(f.compras) + Math.abs(f.ventas) + Math.abs(f.gastos)) / max * 100);
+              const total = f.compras + f.ventas + f.gastos;
+              const ancho = anchoRelativo(total, max);
               return (
                 <li key={f.id} className="px-4 py-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
@@ -159,8 +163,15 @@ export default async function ReporteCentrosCostoPage(props: PageProps<"/factura
                       C {formatCLP(f.compras)} · V {formatCLP(f.ventas)} · G {formatCLP(f.gastos)} · {f.documentos.length} líneas
                     </span>
                   </div>
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
-                    <div className="h-full bg-primary" style={{ width: `${ancho}%` }} />
+                  <div
+                    className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated"
+                    role="img"
+                    aria-label={`${f.nombre}: ${formatCLP(total)} asignados`}
+                  >
+                    <div
+                      className={`h-full rounded-full ${total < 0 ? "bg-danger" : "bg-primary"}`}
+                      style={{ width: `${ancho}%` }}
+                    />
                   </div>
                 </li>
               );
@@ -182,12 +193,13 @@ export default async function ReporteCentrosCostoPage(props: PageProps<"/factura
                     {f.codigo} · {f.nombre} <span className="text-xs font-normal text-muted-foreground">({f.documentos.length})</span>
                   </summary>
                   <table className="mt-3 w-full text-sm">
+                    <caption className="sr-only">Documentos imputados a {f.nombre}</caption>
                     <thead className="text-xs text-muted-foreground">
                       <tr>
-                        <th className="py-2 text-left">Documento</th>
-                        <th className="py-2 text-left">Tercero</th>
-                        <th className="py-2 text-left">Fecha</th>
-                        <th className="py-2 text-right">Monto imputado</th>
+                        <th scope="col" className="py-2 text-left">Documento</th>
+                        <th scope="col" className="py-2 text-left">Tercero</th>
+                        <th scope="col" className="py-2 text-left">Fecha</th>
+                        <th scope="col" className="py-2 text-right">Monto imputado</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">

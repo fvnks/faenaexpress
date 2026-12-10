@@ -1,67 +1,167 @@
+import { anchoRelativo, escalaDiverge, picosPorSerie, posicionBarra } from "@/lib/charts-math";
 import { formatCLP } from "@/lib/money";
 import type { MonthlyBucket } from "@/lib/reports";
 
-/**
- * Gráfico de barras agrupadas (SVG, sin JS): evolución mensual de
- * ventas, compras y gastos. Los montos van en <title> (tooltip nativo).
- */
-export function MonthlyBarsChart({ data }: { data: MonthlyBucket[] }) {
-  const max = Math.max(1, ...data.flatMap((d) => [d.ventas, d.compras, d.gastos]));
-  const width = 720;
-  const height = 190;
-  const padTop = 8;
-  const padBottom = 24;
-  const plotH = height - padTop - padBottom;
-  const groupW = width / Math.max(1, data.length);
-  const barW = Math.min(12, (groupW - 10) / 3);
+type SerieKey = "ventas" | "compras" | "gastos";
 
-  const series = [
-    { key: "ventas" as const, label: "Ventas", fill: "var(--color-primary)" },
-    { key: "compras" as const, label: "Compras", fill: "var(--color-accent)" },
-    { key: "gastos" as const, label: "Gastos", fill: "var(--color-muted-foreground)" },
-  ];
+const KEYS: readonly SerieKey[] = ["ventas", "compras", "gastos"];
+
+const SERIES: {
+  key: SerieKey;
+  label: string;
+  fill: string;
+  patron: string;
+  swatch: string;
+}[] = [
+  {
+    key: "ventas",
+    label: "Ventas",
+    fill: "var(--color-primary)",
+    patron: "",
+    swatch: "var(--color-primary)",
+  },
+  {
+    key: "compras",
+    label: "Compras",
+    fill: "var(--color-accent)",
+    patron: "rayas",
+    swatch:
+      "repeating-linear-gradient(45deg, var(--color-accent) 0 2px, var(--color-background) 2px 4px)",
+  },
+  {
+    key: "gastos",
+    label: "Gastos",
+    fill: "var(--color-foreground-muted)",
+    patron: "puntos",
+    swatch: "radial-gradient(circle, var(--color-foreground-muted) 1px, var(--color-background) 1.5px)",
+  },
+];
+
+const ETIQUETAS: Record<SerieKey, string> = {
+  ventas: "Ventas",
+  compras: "Compras",
+  gastos: "Gastos",
+};
+
+/**
+ * Evolución mensual de ventas, compras y gastos.
+ *
+ * El cero siempre está en la escala: una nota de crédito se dibuja hacia abajo
+ * en vez de desaparecer. Cada serie lleva además un patrón, para que no se
+ * distinga solo por color. Los montos exactos están en la tabla desplegable.
+ */
+export function MonthlyBarsChart({
+  data,
+  idPrefix = "series-mensuales",
+}: {
+  data: MonthlyBucket[];
+  /** Prefijo de los patrones SVG cuando hay más de un gráfico en la página. */
+  idPrefix?: string;
+}) {
+  const valores = data.flatMap((bucket) => KEYS.map((key) => bucket[key]));
+
+  if (data.length === 0 || valores.every((valor) => valor === 0)) {
+    return (
+      <div className="rounded-card border border-border p-6 text-center">
+        <p className="text-sm font-medium">Sin movimientos en estos meses.</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Registra ventas, compras o gastos para ver la evolución.
+        </p>
+      </div>
+    );
+  }
+
+  const escala = escalaDiverge(valores);
+  const width = 720;
+  const height = 210;
+  const padLeft = 26;
+  const padRight = 8;
+  const padTop = 14;
+  const padBottom = 26;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+  const groupW = plotW / data.length;
+  const barW = Math.min(12, (groupW - 10) / SERIES.length);
+  const yCero = posicionBarra(0, escala, padTop, plotH).y;
+
+  const picos = picosPorSerie(
+    data.map((bucket) => ({
+      label: bucket.label,
+      values: { ventas: bucket.ventas, compras: bucket.compras, gastos: bucket.gastos },
+    })),
+    KEYS,
+    ETIQUETAS,
+  );
 
   return (
     <figure className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-        {series.map((s) => (
-          <span key={s.key} className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.fill }} aria-hidden="true" />
-            {s.label}
-          </span>
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+        {SERIES.map((serie) => (
+          <li key={serie.key} className="flex items-center gap-1.5">
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-sm"
+              style={{ background: serie.swatch, backgroundSize: "4px 4px" }}
+              aria-hidden="true"
+            />
+            {serie.label}
+          </li>
         ))}
-      </div>
+      </ul>
+
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="h-auto w-full"
         role="img"
-        aria-label="Evolución mensual de ventas, compras y gastos"
+        aria-label="Evolución mensual de ventas, compras y gastos, con notas de crédito en negativo"
       >
-        <line x1="0" y1={padTop + plotH} x2={width} y2={padTop + plotH} className="stroke-border" strokeWidth="1" />
+        <defs>
+          <pattern id={`${idPrefix}-rayas`} width="6" height="6" patternUnits="userSpaceOnUse">
+            <rect width="6" height="6" fill="var(--color-accent)" />
+            <path d="M0 6 L6 0" stroke="var(--color-background)" strokeWidth="1.5" />
+          </pattern>
+          <pattern id={`${idPrefix}-puntos`} width="6" height="6" patternUnits="userSpaceOnUse">
+            <rect width="6" height="6" fill="var(--color-foreground-muted)" />
+            <circle cx="3" cy="3" r="1" fill="var(--color-background)" />
+          </pattern>
+        </defs>
+
+        <line
+          x1={padLeft}
+          y1={yCero}
+          x2={width - padRight}
+          y2={yCero}
+          className="stroke-border-strong"
+          strokeWidth="1"
+        />
+        <text x={padLeft - 6} y={yCero + 4} textAnchor="end" className="fill-muted-foreground" fontSize="10">
+          0
+        </text>
+
         {data.map((bucket, i) => {
-          const groupX = i * groupW + (groupW - barW * 3 - 8) / 2;
+          const centro = padLeft + i * groupW + groupW / 2;
           return (
             <g key={bucket.key}>
-              {series.map((s, j) => {
-                const value = Math.max(0, bucket[s.key]);
-                const barH = Math.round((value / max) * plotH);
+              {SERIES.map((serie, j) => {
+                const valor = bucket[serie.key];
+                const { y, alto } = posicionBarra(valor, escala, padTop, plotH);
+                const x = centro - (barW * SERIES.length + 8) / 2 + j * (barW + 4);
+                const relleno = serie.patron ? `url(#${idPrefix}-${serie.patron})` : serie.fill;
                 return (
                   <rect
-                    key={s.key}
-                    x={groupX + j * (barW + 4)}
-                    y={padTop + plotH - barH}
+                    key={serie.key}
+                    x={x}
+                    y={y}
                     width={barW}
-                    height={barH}
+                    height={Math.max(valor === 0 ? 0 : 1, alto)}
                     rx="2"
-                    fill={s.fill}
-                  >
-                    <title>{`${s.label} ${bucket.label}: ${formatCLP(bucket[s.key])}`}</title>
-                  </rect>
+                    fill={relleno}
+                    aria-label={`${serie.label} ${bucket.label}: ${formatCLP(valor)}`}
+                  />
                 );
               })}
               <text
-                x={i * groupW + groupW / 2}
-                y={height - 6}
+                x={centro}
+                y={height - 8}
                 textAnchor="middle"
                 className="fill-muted-foreground"
                 fontSize="11"
@@ -72,15 +172,53 @@ export function MonthlyBarsChart({ data }: { data: MonthlyBucket[] }) {
           );
         })}
       </svg>
+
       <figcaption className="text-xs text-muted-foreground">
-        Máximo del período: {formatCLP(max)}. Pasa el cursor sobre una barra para ver el monto.
+        {picos
+          .map((pico) => `${pico.etiqueta}: ${pico.mes === "—" ? "sin datos" : `${pico.mes} (${formatCLP(pico.valor)})`}`)
+          .join(" · ")}
       </figcaption>
+
+      <details className="rounded-control border border-border">
+        <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+          Ver los números mes a mes
+        </summary>
+        <div className="overflow-x-auto">
+          <table className="w-full border-t border-border text-sm">
+            <caption className="sr-only">Montos mensuales de ventas, compras y gastos</caption>
+            <thead>
+              <tr className="text-left text-xs text-muted-foreground">
+                <th scope="col" className="px-3 py-2 font-medium">Mes</th>
+                {SERIES.map((serie) => (
+                  <th key={serie.key} scope="col" className="px-3 py-2 text-right font-medium">
+                    {serie.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {data.map((bucket) => (
+                <tr key={bucket.key}>
+                  <th scope="row" className="px-3 py-2 text-left font-medium">{bucket.key}</th>
+                  {SERIES.map((serie) => (
+                    <td key={serie.key} className="tabular px-3 py-2 text-right">
+                      {formatCLP(bucket[serie.key])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </figure>
   );
 }
 
 /**
- * Ranking horizontal (HTML puro): top clientes, categorías, etc.
+ * Ranking horizontal: el nombre y el monto van escritos, la barra solo
+ * acelera la comparación. Un saldo negativo se marca con color, signo y
+ * magnitud de barra; la dirección la da el signo escrito.
  */
 export function RankBars({
   items,
@@ -90,26 +228,38 @@ export function RankBars({
   emptyLabel?: string;
 }) {
   if (items.length === 0) {
-    return <p className="text-sm text-muted-foreground">{emptyLabel}</p>;
+    return (
+      <div className="rounded-card border border-border p-6 text-center">
+        <p className="text-sm text-muted-foreground">{emptyLabel}</p>
+        <p className="mt-1 text-xs text-muted-foreground">Cambia el período o registra movimientos.</p>
+      </div>
+    );
   }
-  const max = Math.max(1, ...items.map((item) => item.total));
+
+  const maxAbs = Math.max(...items.map((item) => Math.abs(item.total)));
 
   return (
     <ul className="flex flex-col gap-2.5">
-      {items.map((item) => (
-        <li key={item.label} className="flex flex-col gap-1">
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 flex-1 truncate font-medium">{item.label}</span>
-            <span className="tabular shrink-0 text-muted-foreground">{formatCLP(item.total)}</span>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-background">
-            <div
-              className="h-full rounded-full bg-primary"
-              style={{ width: `${Math.max(3, Math.round((item.total / max) * 100))}%` }}
-            />
-          </div>
-        </li>
-      ))}
+      {items.map((item) => {
+        const negativo = item.total < 0;
+        const ancho = anchoRelativo(item.total, maxAbs);
+        return (
+          <li key={item.label} className="flex flex-col gap-1">
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0 flex-1 truncate font-medium">{item.label}</span>
+              <span className={`tabular shrink-0 ${negativo ? "text-danger" : "text-muted-foreground"}`}>
+                {formatCLP(item.total)}
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-background">
+              <div
+                className={`h-full rounded-full ${negativo ? "bg-danger" : "bg-primary"}`}
+                style={{ width: `${ancho}%` }}
+              />
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

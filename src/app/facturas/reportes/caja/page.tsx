@@ -1,3 +1,4 @@
+import { anchoRelativo } from "@/lib/charts-math";
 import { cashFlowProjection } from "@/lib/reports";
 import { requireContext } from "@/lib/auth";
 import { formatCLP } from "@/lib/money";
@@ -17,6 +18,8 @@ function Kpi({ label, value, tone }: { label: string; value: string; tone?: "suc
 export default async function CashFlowPage() {
   const ctx = await requireContext("reportes");
   const flow = await cashFlowProjection(ctx.company.id);
+  const netos = flow.buckets.map((bucket) => bucket.entradas - bucket.salidas);
+  const maxNeto = Math.max(1, ...netos.map((neto) => Math.abs(neto)));
 
   return (
     <div className="flex flex-col gap-6">
@@ -70,12 +73,15 @@ export default async function CashFlowPage() {
         </p>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[36rem] border-collapse text-sm">
+            <caption className="sr-only">
+              Entradas, salidas y neto proyectado por período. El neto es positivo cuando entra más dinero del que sale.
+            </caption>
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="px-3 py-2 font-medium">Período</th>
-                <th className="px-3 py-2 text-right font-medium">Entra (por cobrar)</th>
-                <th className="px-3 py-2 text-right font-medium">Sale (por pagar)</th>
-                <th className="px-3 py-2 text-right font-medium">Neto</th>
+                <th scope="col" className="px-3 py-2 font-medium">Período</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Entra (por cobrar)</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Sale (por pagar)</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Neto</th>
               </tr>
             </thead>
             <tbody>
@@ -90,14 +96,14 @@ export default async function CashFlowPage() {
                       (bucket.key === "vencido" && !vacio ? "bg-danger-soft/40" : "")
                     }
                   >
-                    <td className="px-3 py-2.5 align-top font-medium">
+                    <th scope="row" className="px-3 py-2.5 text-left align-top font-medium">
                       {bucket.label}
                       {bucket.key === "vencido" && !vacio ? (
                         <span className="ml-2 inline-flex whitespace-nowrap rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">
                           requiere atención
                         </span>
                       ) : null}
-                    </td>
+                    </th>
                     <td className="tabular whitespace-nowrap px-3 py-2.5 text-right align-top">
                       {bucket.entradas === 0 ? <span className="text-muted-foreground">—</span> : formatCLP(bucket.entradas)}
                     </td>
@@ -106,6 +112,15 @@ export default async function CashFlowPage() {
                     </td>
                     <td className={"tabular whitespace-nowrap px-3 py-2.5 text-right align-top font-semibold " + (neto >= 0 ? "" : "text-danger")}>
                       {formatCLP(neto)}
+                      <span
+                        className="mt-1 ml-auto block h-1.5 w-20 overflow-hidden rounded-full bg-background"
+                        aria-hidden="true"
+                      >
+                        <span
+                          className={`block h-full rounded-full ${neto >= 0 ? "bg-success" : "bg-danger"}`}
+                          style={{ width: `${anchoRelativo(neto, maxNeto)}%` }}
+                        />
+                      </span>
                     </td>
                   </tr>
                 );

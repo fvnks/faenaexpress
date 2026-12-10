@@ -100,6 +100,12 @@ export default async function AdminAuditoriaPage(props: PageProps<"/admin/audito
         <Link href={`/admin/auditoria/export?${query.toString()}`} className={secondaryButtonClass}>Exportar CSV</Link>
       </form>
 
+      {(q || accion || nivel || entidad || organizacion || desdeRaw || hastaRaw) ? (
+        <Link href="/admin/auditoria" className="text-sm text-primary underline-offset-2 hover:underline">
+          Limpiar filtros
+        </Link>
+      ) : null}
+
       <div className="grid gap-3 sm:grid-cols-3">
         {[
           { label: "Acciones encontradas", value: String(total) },
@@ -115,17 +121,22 @@ export default async function AdminAuditoriaPage(props: PageProps<"/admin/audito
 
       <section className={`${cardClass} overflow-x-auto`}>
         {rows.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-muted-foreground">No hay acciones con esos filtros.</p>
+          <div className="px-4 py-8 text-center">
+            <p className="text-sm font-medium">No hay acciones con esos filtros.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Amplía el rango de fechas o quita algún filtro para ver más registros.
+            </p>
+          </div>
         ) : (
           <table className="w-full text-sm">
             <thead className="sticky-table-head text-xs text-muted-foreground">
               <tr>
-                <th className="px-3 py-2 text-left">Fecha</th>
-                <th className="px-3 py-2 text-left">Equipo</th>
-                <th className="px-3 py-2 text-left">Acción</th>
-                <th className="px-3 py-2 text-left">Entidad</th>
-                <th className="px-3 py-2 text-left">Detalle</th>
-                <th className="px-3 py-2 text-left">Cuenta</th>
+                <th scope="col" className="px-3 py-2 text-left">Fecha</th>
+                <th scope="col" className="px-3 py-2 text-left">Equipo</th>
+                <th scope="col" className="px-3 py-2 text-left">Acción</th>
+                <th scope="col" className="px-3 py-2 text-left">Entidad</th>
+                <th scope="col" className="px-3 py-2 text-left">Detalle</th>
+                <th scope="col" className="px-3 py-2 text-left">Cuenta</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -168,11 +179,11 @@ export default async function AdminAuditoriaPage(props: PageProps<"/admin/audito
       {paginas > 1 ? (
         <div className="flex items-center gap-3">
           {pagina > 1 ? (
-            <Link href={`/admin/auditoria?${query}&pagina=${pagina - 1}`} className={secondaryButtonClass}>← Anterior</Link>
+            <Link href={`/admin/auditoria?${query}&pagina=${pagina - 1}`} aria-label="Página anterior" className={secondaryButtonClass}>← Anterior</Link>
           ) : null}
-          <span className="text-sm text-muted-foreground">{pagina} / {paginas}</span>
+          <span className="tabular text-sm text-muted-foreground" aria-live="polite">{pagina} / {paginas}</span>
           {pagina < paginas ? (
-            <Link href={`/admin/auditoria?${query}&pagina=${pagina + 1}`} className={secondaryButtonClass}>Siguiente →</Link>
+            <Link href={`/admin/auditoria?${query}&pagina=${pagina + 1}`} aria-label="Página siguiente" className={secondaryButtonClass}>Siguiente →</Link>
           ) : null}
         </div>
       ) : null}

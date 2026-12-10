@@ -321,6 +321,8 @@
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
   --color-foreground: var(--foreground);
+  /* Alias usado por fill-* y stroke-* en los gráficos SVG. */
+  --color-muted-foreground: var(--foreground-muted);
   --color-foreground-muted: var(--foreground-muted);
   --color-foreground-subtle: var(--foreground-subtle);
   --color-border: var(--border);

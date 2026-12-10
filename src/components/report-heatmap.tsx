@@ -19,13 +19,20 @@ function HeatmapCell({
   value,
   isEmpty,
   maximo,
+  etiqueta,
 }: {
   value: number;
   isEmpty?: boolean;
   maximo: number;
+  /** Fila y mes, para que el lector de pantalla no dependa de la posición. */
+  etiqueta: string;
 }) {
   if (isEmpty || value === 0) {
-    return <span className="text-muted-foreground">—</span>;
+    return (
+      <span className="text-muted-foreground" title={`${etiqueta}: sin movimiento`}>
+        <span className="sr-only">{etiqueta}: sin movimiento</span>—
+      </span>
+    );
   }
 
   const intensity = maximo > 0 ? Math.min(value / maximo, 1) : 0;
@@ -41,7 +48,8 @@ function HeatmapCell({
       style={{
         backgroundColor: `color-mix(in oklab, var(--color-primary) ${mezcla}%, transparent)`,
       }}
-      title={formatCLP(value)}
+      title={`${etiqueta}: ${formatCLP(value)}`}
+      aria-label={`${etiqueta}: ${formatCLP(value)}`}
     >
       {formatCLP(value)}
     </span>
@@ -69,8 +77,9 @@ export function ReportHeatmap({
   if (data.rows.length === 0) {
     return (
       <div className="rounded-card border border-border p-6 text-center">
-        <p className="text-sm text-muted-foreground">
-          Sin datos en los últimos {data.months.length} meses.
+        <p className="text-sm font-medium">Sin datos en los últimos {data.months.length} meses.</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Registra movimientos o cambia el período para ver la matriz.
         </p>
       </div>
     );
@@ -92,6 +101,9 @@ export function ReportHeatmap({
   return (
     <div className="rounded-card border border-border overflow-hidden">
       <table className="w-full text-sm">
+        <caption className="sr-only">
+          Matriz de {etiquetaFila.toLowerCase()} por mes. Total del período: {formatCLP(data.grandTotal)}.
+        </caption>
         <thead>
           <tr className="border-b border-border text-left text-xs text-muted-foreground sticky top-0 bg-surface/95 backdrop-blur z-10">
             <th scope="col" className="px-3 py-2.5 font-medium w-40">
@@ -145,6 +157,7 @@ export function ReportHeatmap({
                       value={row.byMonth[month] ?? 0}
                       isEmpty={!(month in row.byMonth)}
                       maximo={maximoCelda}
+                      etiqueta={`${row.name}, ${month}`}
                     />
                   </td>
                 ))}
@@ -222,7 +235,8 @@ export function AnnualRankingBars({
   if (data.rows.length === 0) {
     return (
       <div className="rounded-card border border-border p-6 text-center">
-        <p className="text-sm text-muted-foreground">Sin datos registrados.</p>
+        <p className="text-sm font-medium">Sin datos registrados.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Cambia el período o registra movimientos.</p>
       </div>
     );
   }
@@ -230,6 +244,9 @@ export function AnnualRankingBars({
   return (
     <div className="rounded-card border border-border overflow-hidden">
       <table className="w-full text-sm">
+        <caption className="sr-only">
+          Ranking de {etiquetaFila.toLowerCase()} por total del período. Total: {formatCLP(data.grandTotal)}.
+        </caption>
         <thead>
           <tr className="border-b border-border text-left text-xs text-muted-foreground sticky top-0 bg-surface/90 backdrop-blur z-10">
             <th scope="col" className="px-3 py-2.5 font-medium w-40">

@@ -44,9 +44,13 @@ export function ObraCurvaS({ puntos }: { puntos: PuntoCurvaS[] }) {
 
         {puntos.map((p, i) => (
           <g key={p.mes}>
-            <circle cx={x(i)} cy={y(p.real)} r="3.5" fill="var(--success)">
-              <title>{`${p.mes}: plan ${fmt(p.planificado)} · real ${fmt(p.real)}`}</title>
-            </circle>
+            <circle
+              cx={x(i)}
+              cy={y(p.real)}
+              r="3.5"
+              fill="var(--success)"
+              aria-label={`${p.mes}: plan ${fmt(p.planificado)} · real ${fmt(p.real)}`}
+            />
             <text x={x(i)} y={height - 8} textAnchor="middle" className="fill-muted-foreground text-[9px]">
               {p.mes.slice(5)}/{p.mes.slice(2, 4)}
             </text>

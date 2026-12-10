@@ -188,9 +188,10 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
           </span>
         </div>
         {data.byArea.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-muted-foreground">
-            Sin gastos en este período con los filtros aplicados.
-          </p>
+          <div className="px-4 py-6 text-center">
+            <p className="text-sm font-medium">Sin gastos en este período con los filtros aplicados.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Quita algún filtro o registra un gasto.</p>
+          </div>
         ) : (
           <ShareRankingBars
             rows={data.byArea.map((row) => ({
@@ -216,9 +217,10 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
           </span>
         </div>
         {mensual.rows.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-muted-foreground">
-            Sin gastos registrados en los últimos 12 meses.
-          </p>
+          <div className="px-4 py-6 text-center">
+            <p className="text-sm font-medium">Sin gastos registrados en los últimos 12 meses.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Registra un gasto para ver el ranking y la matriz mensual.</p>
+          </div>
         ) : (
           <AnnualRankingBars data={mensual} etiquetaFila="Categoría" />
         )}
