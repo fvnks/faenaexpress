@@ -162,6 +162,13 @@ export async function cambiarEstadoOrdenCompra(
     const oc = await db.purchaseOrder.findFirst({ where: { id, companyId: ctx.company.id } });
     if (!oc) return { error: "Orden de compra no encontrada." };
 
+    // Una OC ya convertida en compra no se puede anular: la compra ya existe y
+    // tiene vida propia. Una OC ya anulada no se anula dos veces.
+    if (estado === "CANCELLED") {
+      if (oc.status === "RECEIVED") return { error: "No se puede anular una OC ya convertida en compra." };
+      if (oc.status === "CANCELLED") return { error: "Esta OC ya está anulada." };
+    }
+
     const datos: Record<string, unknown> = { status: estado };
     if (estado === "APPROVED") {
       datos.approvedById = ctx.user.id;

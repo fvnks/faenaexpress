@@ -8,7 +8,7 @@ import {
 } from "@/app/actions/purchase-orders";
 import { canWrite, requireContext } from "@/lib/auth";
 import { formatCLP, formatDate } from "@/lib/money";
-import { cardClass, primaryButtonClass } from "@/lib/ui";
+import { cardClass, primaryButtonClass, dangerButtonClass } from "@/lib/ui";
 
 export default async function DetalleOrdenCompraPage({
   params,
@@ -36,6 +36,9 @@ export default async function DetalleOrdenCompraPage({
   }
   async function convertir() {
     await convertirOrdenCompra(ocId);
+  }
+  async function anular() {
+    await cambiarEstadoOrdenCompra(ocId, "CANCELLED");
   }
 
   return (
@@ -128,6 +131,21 @@ export default async function DetalleOrdenCompraPage({
           {(oc.status === "APPROVED" || oc.status === "SENT") && (
             <form action={convertir}>
               <button type="submit" className={primaryButtonClass}>Convertir a compra</button>
+            </form>
+          )}
+          {(oc.status === "DRAFT" || oc.status === "APPROVED" || oc.status === "SENT") && (
+            <form action={anular}>
+              <button
+                type="submit"
+                onClick={(e) => {
+                  if (!window.confirm("¿Anular esta orden de compra? Esta acción no se puede deshacer.")) {
+                    e.preventDefault();
+                  }
+                }}
+                className={dangerButtonClass}
+              >
+                Anular
+              </button>
             </form>
           )}
         </div>
