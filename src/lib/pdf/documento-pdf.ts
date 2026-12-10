@@ -13,6 +13,12 @@ import type {
   InvoiceData,
   InvoiceItemData,
 } from "./vendor/easy-invoice-pdf/schema";
+
+declare module './vendor/easy-invoice-pdf/schema' {
+  export interface InvoiceData {
+    xmlData?: any;
+  }
+}
 import { pdf417SiiDataUrl, tipoDocumentoASii } from "./pdf417-sii";
 
 /** La empresa emisora (la del ERP) con los datos que se imprimen en el encabezado. */
