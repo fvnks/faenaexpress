@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { FilterBar, type FilterField } from "@/components/filter-bar";
 import { Pagination } from "@/components/pagination";
+import { SyncSiiMenu } from "@/components/sync-sii-menu";
 import { GuideSaleLink } from "@/app/facturas/ventas/guias/guide-sale-link";
 import { DefontanaGuidesButton } from "@/app/facturas/ventas/guias/defontana-guides-button";
 import { canWrite, requireContext } from "@/lib/auth";
@@ -41,8 +42,7 @@ export default async function GuiasPage(props: PageProps<"/facturas/ventas/guias
 
   const hasFilters = Boolean(raw.q || raw.cliente || raw.vendedor || raw.mes || raw.asignacion);
   const writable = canWrite(ctx, "ventas");
-  // Las guías no están en el RCV del SII sino en Defontana, donde la empresa
-  // emite sus DTE: el botón solo aparece si la cuenta está configurada.
+  // El botón de Defontana solo aparece si la cuenta tiene credenciales guardadas.
   const conDefontana = await hasStoredDefontanaCredentials(ctx.company.id);
 
   // Las facturas candidatas para relacionar cada guía: las del mismo cliente.
@@ -128,6 +128,7 @@ export default async function GuiasPage(props: PageProps<"/facturas/ventas/guias
           {writable ? (
             <>
               {conDefontana ? <DefontanaGuidesButton mes={raw.mes} /> : null}
+              <SyncSiiMenu side="VENTA" tipos="50" destino="/facturas/ventas/guias" buttonClass={secondaryButtonClass} />
               <Link href="/facturas/ventas/guias/nueva" className={primaryButtonClass}>
                 Nueva guía
               </Link>
@@ -175,7 +176,7 @@ export default async function GuiasPage(props: PageProps<"/facturas/ventas/guias
           <p className="mt-1 text-sm text-muted-foreground">
             {hasFilters
               ? "Prueba con otro cliente, vendedor, mes o búsqueda."
-              : "Las guías se traen de Defontana, donde la empresa emite sus DTE, o se registran a mano."}
+              : "Las guías se traen de Defontana o del RCV del SII (tipo 50), o se registran a mano."}
           </p>
           {!hasFilters && writable ? (
             <div className="mt-4 flex flex-wrap justify-center gap-2">
