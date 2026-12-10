@@ -304,6 +304,7 @@ async function baseDocumento({
   descripcion,
   lineas,
   extra,
+  xmlData,
   confirming = false,
   /** Plantilla de factura personalizada (opcional) */
   plantilla = null,
@@ -327,6 +328,7 @@ async function baseDocumento({
     tasaIVA?: number | null;
     impuestoEspecifico?: number;
   };
+  xmlData: any;
   /** El documento está en confirming: el dinero ya entró por otra vía. */
   confirming?: boolean;
   /** Plantilla de factura personalizada de la empresa (opcional). */
@@ -411,6 +413,7 @@ async function baseDocumento({
     logo: config && !config.mostrarLogo ? undefined : empresa.logo ?? undefined,
     items: lineas.lineas,
     total: documento.totalAmount,
+    xmlData,
     // El resumen de IVA solo se muestra cuando las líneas cierran con el neto del
     // documento; si no, el cuadro no quadraría con el total.
     vatTableSummaryIsVisible:
@@ -498,6 +501,7 @@ export async function documentoVentaPdf({
   cliente,
   venta,
   ventaExtra,
+  xmlData,
   plantillaFactura,
   config,
 }: {
@@ -505,6 +509,7 @@ export async function documentoVentaPdf({
   cliente: TerceroPdf;
   venta: DocumentoPdfBase;
   ventaExtra: VentaPdfExtra;
+  xmlData: any;
   plantillaFactura?: PlantillaFacturaPdf | null;
   config?: ConfigImpresionFactura | null;
 }): Promise<InvoiceData> {
@@ -536,6 +541,7 @@ export async function documentoCompraPdf({
   proveedor,
   compra,
   compraExtra,
+  xmlData,
   plantillaFactura,
   config,
 }: {
@@ -543,6 +549,7 @@ export async function documentoCompraPdf({
   proveedor: TerceroPdf;
   compra: DocumentoPdfBase;
   compraExtra: CompraPdfExtra;
+  xmlData: any;
   plantillaFactura?: PlantillaFacturaPdf | null;
   config?: ConfigImpresionFactura | null;
 }): Promise<InvoiceData> {
