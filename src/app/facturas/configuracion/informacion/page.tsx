@@ -1,8 +1,26 @@
-import { Suspense } from "react";
+import { requireContext, isAdmin } from "@/lib/auth";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CompanyForm, type CompanyForForm } from "../company-form";
 
 export default async function InformacionPage() {
+  const ctx = await requireContext();
+  const esAdmin = isAdmin(ctx);
+
+  const defaults: CompanyForForm = {
+    name: ctx.company.name,
+    rut: ctx.company.rut ?? "",
+    email: ctx.company.email ?? "",
+    phone: ctx.company.phone ?? "",
+    address: ctx.company.address ?? "",
+    city: ctx.company.city ?? "",
+    ivaRate: Number(ctx.company.ivaRate ?? 0),
+    retentionRate: Number(ctx.company.retentionRate ?? 0),
+    afpRate: Number(ctx.company.afpRate ?? 0),
+    healthRate: Number(ctx.company.healthRate ?? 0),
+    unemploymentRate: Number(ctx.company.unemploymentRate ?? 0),
+    anualBonusRate: Number(ctx.company.anualBonusRate ?? 0),
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -12,28 +30,7 @@ export default async function InformacionPage() {
         </p>
       </div>
 
-      <Suspense fallback={<div>Cargando...</div>}>
-        <Card>
-          <CardHeader>
-            <CardTitle>Datos de la empresa</CardTitle>
-            <CardDescription>
-              RUT, dirección, contacto, tasas de IVA y retención.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              <strong>RUT:</strong> 77.115.357-7 (ejemplo)<br />
-              <strong>Nombre:</strong> Ejemplo S.A.<br />
-              <strong>Dirección:</strong> Avenida Principal 123<br />
-              <strong>Ciudad:</strong> Santiago<br />
-              <strong>Tasa IVA:</strong> 19%<br />
-              <strong>Tasa de retención:</strong> 0%<br />
-              <br />
-              *Nota: Los datos completos se gestionan desde la organización o perfil de administrador.
-            </p>
-          </CardContent>
-        </Card>
-      </Suspense>
+      <CompanyForm defaults={defaults} readOnly={!esAdmin} />
     </div>
   );
 }

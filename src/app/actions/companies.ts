@@ -348,34 +348,39 @@ export async function createMember(
 }
 
 // Actualiza los umbrales de las alertas automáticas de la empresa activa.
-export async function updateAlertSettings(formData: FormData): Promise<void> {
+export async function updateAlertSettings(formData: FormData): Promise<{ error?: string; ok?: boolean }> {
   const ctx = await requireContext("configuracion");
-  if (!isAdmin(ctx)) redirect("/facturas/configuracion");
+  if (!isAdmin(ctx)) return { error: "Solo un administrador puede editar los umbrales de alertas." };
 
   const dueSoonDays = Number(formData.get("alertDueSoonDays") ?? "5");
   const porCobrarRaw = String(formData.get("alertPorCobrarLimit") ?? "").trim();
   const porPagarRaw = String(formData.get("alertPorPagarLimit") ?? "").trim();
   const reembRaw = String(formData.get("alertReembolsosLimit") ?? "").trim();
 
-  await db.company.update({
-    where: { id: ctx.company.id },
-    data: {
-      alertDueSoonDays: Number.isFinite(dueSoonDays) ? Math.max(1, Math.round(dueSoonDays)) : 5,
-      alertPorCobrarLimit: porCobrarRaw === "" ? null : Number(porCobrarRaw),
-      alertPorPagarLimit: porPagarRaw === "" ? null : Number(porPagarRaw),
-      alertReembolsosLimit: reembRaw === "" ? null : Number(reembRaw),
-    },
-  });
+  try {
+    await db.company.update({
+      where: { id: ctx.company.id },
+      data: {
+        alertDueSoonDays: Number.isFinite(dueSoonDays) ? Math.max(1, Math.round(dueSoonDays)) : 5,
+        alertPorCobrarLimit: porCobrarRaw === "" ? null : Number(porCobrarRaw),
+        alertPorPagarLimit: porPagarRaw === "" ? null : Number(porPagarRaw),
+        alertReembolsosLimit: reembRaw === "" ? null : Number(reembRaw),
+      },
+    });
 
-  await recordAudit(ctx, {
-    action: "UPDATE",
-    entityType: "Company",
-    entityId: ctx.company.id,
-    summary: "Actualizó los umbrales de alertas automáticas.",
-  });
+    await recordAudit(ctx, {
+      action: "UPDATE",
+      entityType: "Company",
+      entityId: ctx.company.id,
+      summary: "Actualizó los umbrales de alertas automáticas.",
+    });
 
-  revalidatePath("/facturas/configuracion");
-  redirect("/facturas/configuracion");
+    revalidatePath("/facturas/configuracion");
+    return { ok: true };
+  } catch (error) {
+    console.error("[updateAlertSettings] ERROR REAL:", error);
+    return { error: `No se pudieron actualizar los umbrales: ${error instanceof Error ? error.message : String(error)}` };
+  }
 }
 export async function updateMemberRole(
   _prev: MemberFormState,
