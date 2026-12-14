@@ -328,3 +328,42 @@ export function WeeklyCostBars({
     </figure>
   );
 }
+
+/** Comparación de dos meses: dos barras redondas, valor escrito y signo. */
+export function ComparisonBars({
+  a,
+  b,
+  etiquetaA,
+  etiquetaB,
+}: {
+  a: number;
+  b: number;
+  etiquetaA: string;
+  etiquetaB: string;
+}) {
+  const max = Math.max(1, Math.abs(a), Math.abs(b));
+  const filas = [
+    { etiqueta: etiquetaA, valor: a, indice: 0 },
+    { etiqueta: etiquetaB, valor: b, indice: 1 },
+  ];
+  return (
+    <ul className="flex flex-col gap-2.5">
+      {filas.map((fila) => (
+        <li key={fila.etiqueta} className="flex flex-col gap-1">
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="min-w-0 flex-1 truncate font-medium">{fila.etiqueta}</span>
+            <span className={`tabular shrink-0 ${fila.valor < 0 ? "text-danger" : "text-muted-foreground"}`}>
+              {formatCLP(fila.valor)}
+            </span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-background">
+            <div
+              className={`${CHART_MOTION.grow} h-full rounded-full ${fila.valor < 0 ? "bg-danger" : "bg-primary"}`}
+              style={{ width: `${Math.max(1, (Math.abs(fila.valor) / max) * 100)}%`, ...motionStyle(fila.indice, "grow") }}
+            />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

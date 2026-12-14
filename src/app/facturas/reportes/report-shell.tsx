@@ -11,6 +11,7 @@ const reports = [
   { href: "/facturas/reportes/pagos", label: "Pagos y deudas" },
   { href: "/facturas/reportes/gastos", label: "Gastos por área" },
   { href: "/facturas/reportes/estructura-costos", label: "Estructura de costos" },
+  { href: "/facturas/reportes/comparador-mensual", label: "Comparador mensual" },
   { href: "/facturas/reportes/ventas-por-area", label: "Ventas por área" },
   { href: "/facturas/reportes/ventas-por-vendedor", label: "Ventas por vendedor" },
   { href: "/facturas/reportes/ventas-por-cliente", label: "Ventas por cliente" },
