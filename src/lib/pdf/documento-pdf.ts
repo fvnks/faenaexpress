@@ -9,16 +9,9 @@ import type { DocumentType } from "@/generated/prisma/client";
 import { documentTypeLabel } from "@/lib/labels";
 import { calcularTotales } from "@/lib/ledger";
 
-import type {
-  InvoiceData,
-  InvoiceItemData,
-} from "./vendor/easy-invoice-pdf/schema";
+import type { InvoiceData, InvoiceItemData } from "./vendor/easy-invoice-pdf/schema";
 
-declare module './vendor/easy-invoice-pdf/schema' {
-  export interface InvoiceData {
-    xmlData?: any;
-  }
-}
+// Remove duplicate InvoiceData declaration - use the one from vendor schema
 import { pdf417SiiDataUrl, tipoDocumentoASii } from "./pdf417-sii";
 
 /** La empresa emisora (la del ERP) con los datos que se imprimen en el encabezado. */

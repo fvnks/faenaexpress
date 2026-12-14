@@ -1,5 +1,5 @@
 import { View, Text, Image } from "@react-pdf/renderer";
-import { InvoiceData } from "./vendor/easy-invoice-pdf/schema";
+import type { InvoiceData } from "./vendor/easy-invoice-pdf/schema";
 import { excelToPdfPosition, type ExcelCoord } from "./excel-layout";
 
 interface LayoutRendererProps {
