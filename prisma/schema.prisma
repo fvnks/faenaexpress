@@ -593,6 +593,7 @@ model Obra {
 
   @@index([organizationId])
   @@index([mandanteId])
+  fixedCosts            FixedCost[]
 }
 
 /** Versión congelada del itemizado: permite comparar y volver a un presupuesto anterior. */
@@ -1824,6 +1825,7 @@ model Company {
   facturaPlantillas     FacturaPlantilla[]
 
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  fixedCosts             FixedCost[]
 }
 
 // ---------------------------------------------------------------------------
@@ -1904,6 +1906,7 @@ model Category {
   @@unique([companyId, name])
   @@index([companyId])
   @@index([companyId, centroCostoId])
+  fixedCosts            FixedCost[]
 }
 
 // Área de la empresa.
@@ -1950,6 +1953,7 @@ model CentroCosto {
 
   @@unique([companyId, codigo])
   @@index([companyId, active])
+  fixedCosts           FixedCost[]
 }
 
 // Reparto de una factura (compra o venta) entre centros de costo. `monto` va
@@ -4245,4 +4249,25 @@ model FacturaPlantilla {
 enum FacturaPlantillaTipo {
   VENTA
   COMPRA
+}
+
+model FixedCost {
+  id            String      @id @default(cuid())
+  companyId     String
+  descripcion   String
+  monto         Int
+  frecuencia    String      @default("MENSUAL") // MENSUAL | ANUAL
+  activo        Boolean     @default(true)
+  categoryId    String?
+  centroCostoId String?
+  obraId        String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category     Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  centroCosto  CentroCosto? @relation(fields: [centroCostoId], references: [id], onDelete: SetNull)
+  obra         Obra?        @relation(fields: [obraId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, activo])
 }

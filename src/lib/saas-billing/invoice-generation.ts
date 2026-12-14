@@ -2,6 +2,7 @@
 // Estas funciones NO son Server Actions: se llaman desde un cron job o script.
 
 import { db } from "@/lib/db";
+import { enviarCorreo } from "@/lib/email";
 
 /** Genera facturas mensuales para todas las organizaciones con suscripción ACTIVE o TRIAL. */
 export async function generateMonthlyInvoices(): Promise<{ created: number; errors: string[] }> {
@@ -89,7 +90,7 @@ export async function runOverdueJob(): Promise<{ updated: number; notifications:
   for (const { organizationId } of orgsConVencidas) {
     const sub = await db.subscription.findUnique({
       where: { organizationId },
-      include: { plan: true },
+      include: { plan: true, organization: { select: { name: true } } },
     });
     if (sub && sub.status === "ACTIVE") {
       await db.subscription.update({
@@ -97,7 +98,23 @@ export async function runOverdueJob(): Promise<{ updated: number; notifications:
         data: { status: "PAST_DUE" },
       });
       notificaciones++;
-      // TODO: enviar email/notificación al OWNER de la organización
+      // Solo en la transición: al día siguiente la suscripción ya no está ACTIVE.
+      const owners = await db.orgMember.findMany({
+        where: { organizationId, orgRole: "OWNER", active: true },
+        select: { user: { select: { email: true } } },
+      });
+      for (const owner of owners) {
+        if (!owner.user.email) continue;
+        try {
+          await enviarCorreo({
+            para: owner.user.email,
+            asunto: `Suscripción vencida: ${sub.organization?.name ?? "organización"}`,
+            texto: `La suscripción de ${sub.organization?.name ?? "tu organización"} quedó en mora por una factura vencida. Regularízala en /facturas/facturacion para recuperar el acceso.`,
+          });
+        } catch {
+          // El correo es opcional: no debe detener el job de morosidad.
+        }
+      }
     }
   }
 

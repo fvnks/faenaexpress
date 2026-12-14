@@ -1,4 +1,3 @@
-import { DteImportForm } from "@/app/facturas/importar/dte-import";
 import { ImportForm } from "@/app/facturas/importar/import-form";
 import { PurchaseXmlImport } from "@/app/facturas/importar/purchase-xml-import";
 import { RcvImportForm } from "@/app/facturas/importar/rcv-import";
@@ -27,7 +26,7 @@ export default async function ImportPage(props: PageProps<"/facturas/importar">)
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Importar</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Carga tus datos en {ctx.company.name}: facturas desde el RCV del SII o desde el XML del facturador, o
+          Carga tus datos en {ctx.company.name}: facturas desde el RCV del SII, compras desde el XML del proveedor, o
           compras, ventas y gastos desde una planilla.
         </p>
       </div>
@@ -41,17 +40,6 @@ export default async function ImportPage(props: PageProps<"/facturas/importar">)
         </p>
         <div className="mt-4">
           <RcvImportForm session={session} currentPeriod={currentPeriod()} companyRut={ctx.company.rut} defaultSide={defaultSide} hasStoredCredentials={hasStoredCredentials} />
-        </div>
-      </section>
-
-      <section id="xml" className={cardClass + " p-5"}>
-        <h2 className="font-semibold">Factura de venta (XML del facturador)</h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          Sube el EnvioDTE de tus facturas emitidas: uno, varios o el ZIP completo del respaldo del SII. Si la
-          venta ya entró por el RCV, este XML la completa con sus ítems y todos los datos del archivo.
-        </p>
-        <div className="mt-4">
-          <DteImportForm />
         </div>
       </section>
 

@@ -32,7 +32,7 @@ export type DtePdfResult =
   | { ok: true; pdf: Buffer; nombreArchivo: string }
   | { ok: false; error: string };
 
-/** Resultado de vista previa de importación (stub para compatibilidad). */
+/** Resultado de vista previa de importación. */
 export type DtePreviewResult = {
   ok: boolean;
   imported: number;
@@ -738,49 +738,6 @@ export async function emitirDteCompraAction(
   };
 }
 
-/**
- * Stub: vista previa de importación de XML DTE (funcionalidad movida a typeDte).
- */
-export async function previewDteImport(
-  _prev: DtePreviewResult | undefined,
-  _formData: FormData,
-): Promise<DtePreviewResult> {
-  return {
-    ok: false,
-    imported: 0,
-    updated: 0,
-    errores: ["La importación de XML DTE se ha movido al módulo POS SII. Usa /pos/sii para configurar y emitir DTE."],
-    rows: [],
-    resumen: {},
-    xmlFiles: 0,
-  };
-}
-
-/**
- * Stub: confirmación de importación de XML DTE.
- */
-export async function confirmDteImport(
-  _prev: DtePreviewResult | undefined,
-  _formData: FormData,
-): Promise<DtePreviewResult> {
-  return previewDteImport(_prev, _formData);
-}
-
-export type DtePreviewRow = {
-  folio: string;
-  tipo: string;
-  tipoDTE: number;
-  fecha?: string;
-  cliente?: string;
-  descripcion?: string;
-  neto: number;
-  iva: number;
-  total: number;
-  estado: string;
-  existingSaleId?: string;
-  mensaje?: string;
-};
-
 function resultadoVacioCompra(error?: string): DtePreviewResult {
   return {
     ok: !error,
@@ -894,29 +851,4 @@ export async function confirmPurchaseXml(
     resumen: {},
     xmlFiles: 0,
   };
-}
-
-/**
- * Stub: backfill de ítems de venta desde XML.
- */
-export async function backfillSaleItemsFromXml(
-  _prev: { ok?: boolean; error?: string } | undefined,
-  _formData: FormData,
-): Promise<{ ok?: boolean; error?: string }> {
-  return {
-    ok: false,
-    error: "La backfill de ítems desde XML se ha movido al módulo POS SII.",
-  };
-}
-
-/**
- * Server Action wrapper para usar como form action directo (recibe FormData,
- * devuelve void). Extrae saleId del formData y llama a backfillSaleItemsFromXml.
- */
-export async function backfillSaleItemsFromXmlFormAction(
-  formData: FormData,
-): Promise<void> {
-  const saleId = String(formData.get("saleId") ?? "");
-  await backfillSaleItemsFromXml(undefined, formData);
-  // No redirigir ni hacer nada visible; el stub solo reporta error.
 }

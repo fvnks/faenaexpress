@@ -365,7 +365,7 @@ function elegirDocumento(
 /**
  * Busca en el Libro de Ventas de Defontana el documento que corresponde a la
  * venta, baja su XML y lo guarda completando la ficha, igual que el
- * `confirmDteImport`: solo se pide ese documento.
+ * `fetchSaleXmlAction`: solo se baja ese documento.
  */
 export async function fetchSaleXmlAction(
   _prev: FetchSaleXmlState,

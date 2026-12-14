@@ -165,9 +165,6 @@ export default async function SalesPage(props: PageProps<"/facturas/ventas">) {
               {canWrite(ctx, "importar") ? (
                 <>
                   <SyncSiiMenu side="VENTA" buttonClass={secondaryButtonClass} />
-                  <Link href="/facturas/importar#xml" className={secondaryButtonClass}>
-                    Cargar XML
-                  </Link>
                 </>
               ) : null}
               <Link href="/facturas/ventas/nueva" className={primaryButtonClass}>
