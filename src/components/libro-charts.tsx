@@ -1,4 +1,5 @@
 "use client";
+import { CHART_MOTION, motionStyle } from "@/lib/chart-motion";
 
 import React from "react";
 
@@ -175,10 +176,11 @@ export function MonthlyDocBars({
                 y={y}
                 width={barW}
                 height={barH}
-                rx="3"
+                rx="6"
                 fill="var(--color-primary)"
                 opacity={esDestacado ? 1 : 0.55}
-                className="transition-opacity group-hover:opacity-100"
+                className={`${CHART_MOTION.rise} transition-opacity group-hover:opacity-100`}
+                style={motionStyle(i, "rise")}
               />
               {/* El monto aparece al pasar el cursor; la tabla de abajo lo da siempre */}
               {barH > 0 ? (
@@ -295,7 +297,7 @@ export function ShareRankingBars({
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
-          {rows.map((row) => {
+          {rows.map((row, i) => {
             const share = total > 0 ? (row.total / total) * 100 : 0;
             // La barra mide lo mismo que el porcentaje: la participación de la
             // fila sobre el total. Si midiera otra cosa, el número y la barra
@@ -312,8 +314,8 @@ export function ShareRankingBars({
                   <div className="flex items-center justify-end gap-2">
                     <span className="h-2 w-20 overflow-hidden rounded-full bg-surface sm:w-28">
                       <span
-                        className="block h-full rounded-full bg-primary"
-                        style={{ width: `${ancho}%` }}
+                        className={`${CHART_MOTION.grow} block h-full rounded-full bg-primary`}
+                        style={{ width: `${ancho}%`, ...motionStyle(i, "grow") }}
                       />
                     </span>
                     <span className="w-14 text-right tabular text-xs text-muted-foreground">
@@ -396,7 +398,8 @@ export function DocSparkline({
           fill="none"
           stroke="var(--color-primary)"
           strokeWidth="1.5"
-          className="drop-shadow-[0_1px_1px_rgba(0,0,0,0.1)]"
+          pathLength={1}
+          className={`${CHART_MOTION.draw} drop-shadow-[0_1px_1px_rgba(0,0,0,0.1)]`}
         />
       </svg>
       <span className="text-[10px] text-muted-foreground tabular">

@@ -1,4 +1,5 @@
 import { anchoRelativo, escalaDiverge, picosPorSerie, posicionBarra } from "@/lib/charts-math";
+import { CHART_MOTION, motionStyle } from "@/lib/chart-motion";
 import { formatCLP } from "@/lib/money";
 import type { MonthlyBucket } from "@/lib/reports";
 
@@ -99,7 +100,7 @@ export function MonthlyBarsChart({
         {SERIES.map((serie) => (
           <li key={serie.key} className="flex items-center gap-1.5">
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-sm"
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ background: serie.swatch, backgroundSize: "4px 4px" }}
               aria-hidden="true"
             />
@@ -153,8 +154,10 @@ export function MonthlyBarsChart({
                     y={y}
                     width={barW}
                     height={Math.max(valor === 0 ? 0 : 1, alto)}
-                    rx="2"
+                    rx="6"
                     fill={relleno}
+                    className={CHART_MOTION.rise}
+                    style={motionStyle(i * 3 + j, "rise")}
                     aria-label={`${serie.label} ${bucket.label}: ${formatCLP(valor)}`}
                   />
                 );
@@ -240,7 +243,7 @@ export function RankBars({
 
   return (
     <ul className="flex flex-col gap-2.5">
-      {items.map((item) => {
+      {items.map((item, i) => {
         const negativo = item.total < 0;
         const ancho = anchoRelativo(item.total, maxAbs);
         return (
@@ -253,13 +256,75 @@ export function RankBars({
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-background">
               <div
-                className={`h-full rounded-full ${negativo ? "bg-danger" : "bg-primary"}`}
-                style={{ width: `${ancho}%` }}
+                className={`chart-anim-grow h-full rounded-full ${negativo ? "bg-danger" : "bg-primary"}`}
+                style={{ width: `${ancho}%`, ...motionStyle(i, "grow") }}
               />
             </div>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** Evolución semanal de costos: barras redondas con entrada escalonada. */
+export function WeeklyCostBars({
+  semanas,
+  totales,
+}: {
+  semanas: Array<{ clave: string; etiqueta: string }>;
+  totales: number[];
+}) {
+  if (semanas.length === 0 || totales.every((valor) => valor === 0)) {
+    return <p className="py-6 text-center text-sm text-muted-foreground">Sin costos en el período.</p>;
+  }
+  const width = 720;
+  const height = 170;
+  const padTop = 14;
+  const padBottom = 26;
+  const plotH = height - padTop - padBottom;
+  const max = Math.max(1, ...totales);
+  const groupW = width / semanas.length;
+  const barW = Math.min(56, groupW - 28);
+  return (
+    <figure className="flex flex-col gap-3">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label="Costos por semana del período">
+        <line x1="0" y1={height - padBottom} x2={width} y2={height - padBottom} className="stroke-border-strong" strokeWidth="1" />
+        {semanas.map((semana, i) => {
+          const valor = totales[i] ?? 0;
+          const alto = Math.max(valor === 0 ? 0 : 2, (valor / max) * plotH);
+          return (
+            <g key={semana.clave}>
+              <rect
+                x={i * groupW + (groupW - barW) / 2}
+                y={height - padBottom - alto}
+                width={barW}
+                height={alto}
+                rx="8"
+                fill="var(--color-primary)"
+                className={CHART_MOTION.rise}
+                style={motionStyle(i, "rise")}
+                aria-label={`${semana.clave} (${semana.etiqueta}): ${formatCLP(valor)}`}
+              />
+              <text x={i * groupW + groupW / 2} y={height - 8} textAnchor="middle" className="fill-muted-foreground" fontSize="11">
+                {semana.clave}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <figcaption className="text-xs text-muted-foreground">Cada barra es la suma de compras, gastos y costos fijos de esa semana.</figcaption>
+      <details className="rounded-control border border-border">
+        <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-muted-foreground">Ver los números por semana</summary>
+        <table className="w-full border-t border-border text-sm">
+          <thead><tr className="text-left text-xs text-muted-foreground"><th scope="col" className="px-3 py-2 font-medium">Semana</th><th scope="col" className="px-3 py-2 text-right font-medium">Total</th></tr></thead>
+          <tbody className="divide-y divide-border">
+            {semanas.map((semana, i) => (
+              <tr key={semana.clave}><th scope="row" className="px-3 py-2 text-left font-medium">{semana.etiqueta}</th><td className="tabular px-3 py-2 text-right">{formatCLP(totales[i] ?? 0)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </figure>
   );
 }

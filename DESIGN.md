@@ -31,6 +31,7 @@ Herramienta interna de una empresa chilena para registrar compras, ventas y gast
 - **ENERGY 3**: presencia marcada, paleta reducida a lo esencial, contraste alto, un color de marca con carácter industrial. No experimental, pero tampoco anónimo.
 - **RHYTHM 2**: estructura consistente (rail lateral, área de trabajo, barra de totales), pero cada vista varía su densidad según su trabajo (panel, listado, detalle, formulario).
 - **MOTION 1**: solo estados de interacción (hover, focus, transición de tema, pulso de selección 120ms). Sin bucles ni animaciones decorativas. Respeta `prefers-reduced-motion`.
+  - **Excepción (gráficos de datos)**: entrada única de 500–700ms (barras, líneas, heatmap), sin bucles. El resto de la app conserva MOTION 1. `prefers-reduced-motion` desactiva la animación.
 
 ---
 

@@ -1,3 +1,4 @@
+import { CHART_MOTION, motionStyle } from "@/lib/chart-motion";
 import type { PuntoCurvaS } from "@/lib/obra-budget";
 
 /** Gráfico de líneas de la curva S: obligado planificado vs. avance valorizado. */
@@ -40,7 +41,7 @@ export function ObraCurvaS({ puntos }: { puntos: PuntoCurvaS[] }) {
 
         {/* Plan (cobre punteado) y real (verde) */}
         <polyline points={line("planificado")} fill="none" stroke="var(--primary)" strokeWidth="2" strokeDasharray="6 4" />
-        <polyline points={line("real")} fill="none" stroke="var(--success)" strokeWidth="2.5" />
+        <polyline points={line("real")} fill="none" stroke="var(--success)" strokeWidth="2.5" pathLength={1} className={CHART_MOTION.draw} />
 
         {puntos.map((p, i) => (
           <g key={p.mes}>
@@ -48,6 +49,8 @@ export function ObraCurvaS({ puntos }: { puntos: PuntoCurvaS[] }) {
               cx={x(i)}
               cy={y(p.real)}
               r="3.5"
+              className={CHART_MOTION.fade}
+              style={motionStyle(i, "fade")}
               fill="var(--success)"
               aria-label={`${p.mes}: plan ${fmt(p.planificado)} · real ${fmt(p.real)}`}
             />

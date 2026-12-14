@@ -1,4 +1,5 @@
 import { FixedCostsPanel } from "@/components/fixed-costs-panel";
+import { WeeklyCostBars } from "@/components/charts";
 import { canWrite, requireContext } from "@/lib/auth";
 import { costoTotalConManoDeObra } from "@/lib/cost-structure-math";
 import { cargarEstructuraCostos } from "@/lib/cost-structure";
@@ -46,6 +47,17 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
           </div>
         ))}
       </div>
+
+      <section className={`${cardClass} p-5`}>
+        <h2 className="font-semibold">Evolución semanal</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">Costos por semana del mes seleccionado.</p>
+        <div className="mt-4">
+          <WeeklyCostBars
+            semanas={datos.semanas.map((s) => ({ clave: s.clave, etiqueta: s.etiqueta }))}
+            totales={datos.semanas.map((s) => datos.costos.rubros.reduce((acc, r) => acc + (r.porSemana[s.clave] ?? 0), 0))}
+          />
+        </div>
+      </section>
 
       <section className={`${cardClass} overflow-x-auto`}>
         <div className="border-b border-border px-4 py-3">

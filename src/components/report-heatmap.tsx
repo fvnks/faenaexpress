@@ -1,4 +1,5 @@
 "use client";
+import { CHART_MOTION, motionStyle } from "@/lib/chart-motion";
 
 import type { MonthlyMatrixResult } from "@/lib/reports";
 import { formatCLP } from "@/lib/money";
@@ -44,7 +45,7 @@ function HeatmapCell({
   // y rompía la hidratación en todos los reportes que usan el heatmap.
   return (
     <span
-      className="inline-block w-full rounded-sm px-1 py-0.5 text-right text-xs tabular"
+      className="inline-block w-full rounded-md px-1 py-0.5 text-right text-xs tabular"
       style={{
         backgroundColor: `color-mix(in oklab, var(--color-primary) ${mezcla}%, transparent)`,
       }}
@@ -131,14 +132,15 @@ export function ReportHeatmap({
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
-          {data.rows.map((row) => {
+          {data.rows.map((row, i) => {
             const share = data.grandTotal > 0 ? (row.periodTotal / data.grandTotal) * 100 : 0;
             const esPrincipal = row.periodTotal === data.rows[0]?.periodTotal;
 
             return (
               <tr
                 key={row.id ?? row.name}
-                className="group hover:bg-surface/30 transition-colors"
+                className={`${CHART_MOTION.fade} group hover:bg-surface/30 transition-colors`}
+                style={motionStyle(i, "fade")}
               >
                 <td className="px-3 py-2.5 font-medium">
                   <div className="flex items-center gap-2">
@@ -293,7 +295,7 @@ export function AnnualRankingBars({
                       {formatCLP(row.periodTotal)}
                     </span>
                     <div className="flex-1 h-2 bg-surface rounded-full overflow-hidden">
-                      <div className="h-full bg-primary" style={{ width: `${widthPct}%` }} />
+                      <div className={`${CHART_MOTION.grow} h-full bg-primary`} style={{ width: `${widthPct}%`, ...motionStyle(index, "grow") }} />
                     </div>
                   </div>
                 </td>
