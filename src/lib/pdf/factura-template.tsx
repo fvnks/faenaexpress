@@ -3,6 +3,7 @@
 // acento cobre, montos monoespaciados y estado con color + texto.
 
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import type { Style } from "@react-pdf/types";
 
 import { formatCLP } from "@/lib/money";
 import { PDF_FONT_FAMILY, PDF_FONT_FILES } from "@/lib/pdf/fonts";
@@ -164,7 +165,8 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
   ].filter(Boolean).join("\n");
 
   const meta: Array<[string, string]> = [];
-  if (visible("mostrarFechaVencimiento") && invoiceData.paymentDue) meta.push(["Vence", invoiceData.paymentDue]);
+  const fechaVencimiento = invoiceData.erpFooterDueDate ?? invoiceData.paymentDue ?? "";
+  if (visible("mostrarFechaVencimiento") && fechaVencimiento) meta.push(["Vence", fechaVencimiento]);
   if (invoiceData.paymentMethod && visible("mostrarFormaPago")) meta.push(["Pago", invoiceData.paymentMethod]);
   if (invoiceData.erpVendedor && visible("mostrarVendedor")) meta.push(["Vendedor", invoiceData.erpVendedor]);
   if (invoiceData.erpOrdenCompra && visible("mostrarReferencias")) meta.push(["OC", invoiceData.erpOrdenCompra]);
@@ -173,9 +175,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
 
   // La franja inferior habla de vencimiento (el pie del vendor hace lo mismo):
   // si se ocultó la fecha de vencimiento, cae a la de emisión.
-  const vencimiento = visible("mostrarFechaVencimiento")
-    ? invoiceData.erpFooterDueDate ?? invoiceData.paymentDue ?? ""
-    : "";
+  const vencimiento = visible("mostrarFechaVencimiento") ? fechaVencimiento : "";
   const montoLetras = showTotales && visible("mostrarImporteLetras")
     ? `Son: ${getAmountInWords({
         amount: Math.max(total - retention, 0),
@@ -376,9 +376,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
     x: number;
     y: number;
   }) => {
-    // react-pdf usa su propio tipo Style; usar any para evitar incompatibilidad
-    // con CSSProperties de React
-    const posicion: any = { position: "absolute", left: campo.x, top: campo.y };
+    const posicion: Style = { position: "absolute", left: campo.x, top: campo.y };
 
     if (campo.key === "mostrarItems") {
       return (
@@ -444,7 +442,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
 
     return (
       <View key={campo.key} style={posicion}>
-        <Text style={campo.style as any}>{campo.texto}</Text>
+        <Text style={campo.style as Style}>{campo.texto}</Text>
       </View>
     );
   };
@@ -486,8 +484,106 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
         </View>
 
         <View style={styles.body}>
-          {/* Campos renderizados según posiciones del layout */}
-          {campoRender.map((campo) => renderCampo(campo))}
+          {campoRender.length === 0 ? (
+            <>
+              <View style={styles.parties}>
+                {emisorNombre || emisorMeta ? (
+                  <View style={styles.party}>
+                    <Text style={[styles.label, { color: colorEtiqueta }]}>{invoiceData.erpLabels?.seller ?? "Emisor"}</Text>
+                    {emisorNombre ? <Text style={[styles.partyName, { color: colorValor }]}>{emisorNombre}</Text> : null}
+                    {emisorMeta ? <Text style={[styles.partyMeta, { color: colorEtiqueta }]}>{emisorMeta}</Text> : null}
+                  </View>
+                ) : <View style={styles.party} />}
+                <View style={styles.right}>
+                  {receptorNombre || receptorMeta ? (
+                    <View style={{ alignItems: "flex-end", width: "100%" }}>
+                      <Text style={[styles.label, { color: colorEtiqueta }]}>{invoiceData.erpLabels?.buyer ?? "Receptor"}</Text>
+                      {receptorNombre ? <Text style={[styles.partyName, { color: colorValor }]}>{receptorNombre}</Text> : null}
+                      {receptorMeta ? <Text style={[styles.partyMeta, { color: colorEtiqueta, textAlign: "right" }]}>{receptorMeta}</Text> : null}
+                    </View>
+                  ) : null}
+
+                  {meta.length > 0 ? (
+                    <View style={[styles.metaBox, { borderColor: colorBordeTabla }]}>
+                      {meta.map(([clave, valor]) => (
+                        <View key={clave} style={styles.metaRow}>
+                          <Text style={[styles.metaKey, { color: colorEtiqueta }]}>{clave}</Text>
+                          <Text style={[styles.metaVal, { color: colorValor }]}>{valor}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+
+              {items.length > 0 ? (
+                <View style={styles.table}>
+                  <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colorBordeTabla }}>
+                    <Text style={[styles.th, { width: "6%", color: colorEtiqueta }]}>#</Text>
+                    <Text style={[styles.th, { width: showUnit ? "42%" : "48%", color: colorEtiqueta }]}>Descripción</Text>
+                    {showUnit ? <Text style={[styles.th, { width: "10%", color: colorEtiqueta }]}>Unid.</Text> : null}
+                    <Text style={[styles.th, { width: "13%", color: colorEtiqueta }]}>Cant.</Text>
+                    <Text style={[styles.th, { width: "14%", color: colorEtiqueta }]}>P. unitario</Text>
+                    <Text style={[styles.th, { width: "15%", color: colorEtiqueta }]}>Importe</Text>
+                  </View>
+                  {items.map((item, index) => (
+                    <View
+                      key={`${index}-${item.name ?? ""}`}
+                      style={[
+                        { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colorBordeTabla },
+                        index % 2 === 1 ? { backgroundColor: colorZebra } : {},
+                      ]}
+                    >
+                      <Text style={[styles.td, { width: "6%", fontFamily: "Courier", fontSize: 7, color: colorEtiqueta }]}>
+                        {String(index + 1).padStart(2, "0")}
+                      </Text>
+                      <Text style={[styles.td, { width: showUnit ? "42%" : "48%" }]}>
+                        <Text style={[styles.desc, { color: colorValor }]}>{item.name ?? "Ítem"}</Text>
+                        {item.typeOfGTU && visible("mostrarCodigoItem") ? (
+                          <Text style={styles.sku}>SKU {item.typeOfGTU}</Text>
+                        ) : null}
+                      </Text>
+                      {showUnit ? <Text style={[styles.td, { width: "10%", fontFamily: "Courier", color: colorValor }]}>{item.unit ?? "UN"}</Text> : null}
+                      <Text style={[styles.td, styles.num, { width: "13%", color: colorValor }]}>{item.amount}</Text>
+                      <Text style={[styles.td, styles.num, { width: "14%", color: colorValor }]}>{formatCLP(item.netPrice)}</Text>
+                      <Text style={[styles.td, styles.num, { width: "15%", color: colorValor }]}>{formatCLP(item.netAmount)}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              {showTotales || qr ? (
+                <View style={styles.totalsRow}>
+                  {qr ? (
+                    <View style={styles.qrBlock}>
+                      {/* eslint-disable-next-line jsx-a11y/alt-text */}
+                      <Image src={qr} style={styles.stamp} />
+                      <Text style={styles.qrCaption}>PDF417 SII · código de referencia</Text>
+                    </View>
+                  ) : null}
+                  {showTotales ? (
+                    <View style={styles.totals}>
+                      <View style={styles.totalRow}><Text style={[styles.totalLabel, { color: colorEtiqueta }]}>Neto</Text><Text style={[styles.totalVal, { color: colorValor }]}>{formatCLP(neto)}</Text></View>
+                      {exento > 0 && visible("mostrarExento") ? <View style={styles.totalRow}><Text style={[styles.totalLabel, { color: colorEtiqueta }]}>Exento</Text><Text style={[styles.totalVal, { color: colorValor }]}>{formatCLP(exento)}</Text></View> : null}
+                      <View style={styles.totalRow}>
+                        <Text style={[styles.totalLabel, { color: colorEtiqueta }]}>IVA ({String(tasa).replace(".", ",")}%)</Text>
+                        <Text style={[styles.totalVal, { color: colorValor }]}>{formatCLP(iva)}</Text>
+                      </View>
+                      {recargo > 0 && visible("mostrarRecargo") ? <View style={styles.totalRow}><Text style={[styles.totalLabel, { color: colorEtiqueta }]}>Recargo</Text><Text style={[styles.totalVal, { color: colorValor }]}>{formatCLP(recargo)}</Text></View> : null}
+                      {fuel > 0 ? <View style={styles.totalRow}><Text style={[styles.totalLabel, { color: colorEtiqueta }]}>Imp. específico</Text><Text style={[styles.totalVal, { color: colorValor }]}>{formatCLP(fuel)}</Text></View> : null}
+                      {retention > 0 && visible("mostrarRetencion") ? <View style={styles.totalRow}><Text style={[styles.totalLabel, { color: colorEtiqueta }]}>Retención</Text><Text style={[styles.totalVal, { color: colorValor }]}>− {formatCLP(retention)}</Text></View> : null}
+                      <View style={styles.totalFinal}><Text style={[styles.totalFinalLabel, { color: colorValor }]}>Total</Text><Text style={[styles.totalFinalVal, { color: colorValor }]}>{formatCLP(total)}</Text></View>
+                      {montoLetras ? <Text style={styles.totalLetras}>{montoLetras}</Text> : null}
+                      {pagado > 0 && showBalance && visible("mostrarPagado") ? <View style={styles.totalRow}><Text style={[styles.totalLabel, { color: colorEtiqueta }]}>Pagado</Text><Text style={[styles.totalVal, { color: colorValor }]}>{formatCLP(pagado)}</Text></View> : null}
+                      {pagado > 0 && showBalance && visible("mostrarPendiente") ? <View style={styles.totalRow}><Text style={[styles.totalLabel, { color: colorEtiqueta }]}>Pendiente</Text><Text style={[styles.totalVal, { color: colorValor }]}>{formatCLP(pendiente)}</Text></View> : null}
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+            </>
+          ) : (
+            campoRender.map((campo) => renderCampo(campo))
+          )}
         </View>
 
         <View style={styles.footer} fixed>
