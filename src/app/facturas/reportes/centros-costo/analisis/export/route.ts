@@ -1,4 +1,5 @@
 import { requireContext } from "@/lib/auth";
+import { calificadorColumna } from "@/lib/amount-basis";
 import {
   cargarAnalisisCentros,
   detalleParaCsv,
@@ -17,6 +18,10 @@ export async function GET(request: Request) {
 
   const analisis = await cargarAnalisisCentros(ctx.company.id, periodo, 12);
   const filas = vista === "detalle" ? detalleParaCsv(analisis) : resumenParaCsv(analisis);
+  // Solo se rotulan las columnas de importes; el orden y los datos no cambian.
+  const conIva = new Set(["Compras", "Ventas", "Gastos", "Total", "Monto asignado"]);
+  const sufijo = calificadorColumna("total");
+  filas[0] = filas[0].map((columna) => (conIva.has(columna) ? `${columna}${sufijo}` : columna));
   const csv = toCsv(filas[0], filas.slice(1));
   return csvResponse(`centros-costo-${vista}-${periodo}.csv`, csv);
 }

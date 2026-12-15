@@ -14,6 +14,8 @@ import { cardClass } from "@/lib/ui";
 import { ReportNav } from "../report-shell";
 import { FilterBar, type FilterField } from "@/components/filter-bar";
 import { PeriodPicker } from "@/components/period-picker";
+import { AmountBasis } from "@/components/amount-basis";
+import { calificadorColumna } from "@/lib/amount-basis";
 
 /**
  * Gastos por área — con filtros y tres lecturas del mismo dato:
@@ -126,10 +128,14 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
 
       {/* ---------------- Totales del período ---------------- */}
       <section className={cardClass + " p-5"}>
+        <AmountBasis
+          base="total"
+          nota="Importes con IVA (total del gasto). No confundir con nómina, que es sin IVA."
+        />
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <div>
             <p className="text-[11px] font-medium tracking-tight text-muted-foreground uppercase">
-              Gasto del período
+              Gasto del período{calificadorColumna("total")}
             </p>
             <p className="mt-1 text-3xl font-bold tabular text-primary">
               {formatCLP(data.total)}
@@ -147,7 +153,7 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
           <dl className="flex flex-wrap gap-x-8 gap-y-3">
             <div>
               <dt className="text-[11px] font-medium tracking-tight text-muted-foreground uppercase">
-                Gasto del personal
+                Gasto del personal{calificadorColumna("total")}
               </dt>
               <dd className="mt-0.5 text-lg font-semibold tabular">
                 {formatCLP(data.totalPersonal)}
@@ -155,7 +161,7 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
             </div>
             <div>
               <dt className="text-[11px] font-medium tracking-tight text-muted-foreground uppercase">
-                Compras
+                Compras{calificadorColumna("total")}
               </dt>
               <dd className="mt-0.5 text-lg font-semibold tabular">
                 {formatCLP(compras.total)}
@@ -169,7 +175,7 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
             </div>
             <div>
               <dt className="text-[11px] font-medium tracking-tight text-muted-foreground uppercase">
-                Promedio 12 meses
+                Promedio 12 meses{calificadorColumna("total")}
               </dt>
               <dd className="mt-0.5 text-lg font-semibold tabular">
                 {formatCLP(mensual.grandMonthlyAverage)}
@@ -202,7 +208,7 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
             }))}
             total={data.total}
             etiqueta="Área"
-            columnaConteo="Gastos"
+            columnaConteo={`Gastos${calificadorColumna("total")}`}
           />
         )}
       </section>
@@ -244,7 +250,7 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
         <div className="border-b border-border px-4 py-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-semibold">Gasto por trabajador</h2>
           <span className="text-xs text-muted-foreground tabular">
-            Gasto del personal: {formatCLP(data.totalPersonal)}
+            Gasto del personal{calificadorColumna("total")}: {formatCLP(data.totalPersonal)}
           </span>
         </div>
         {data.byWorker.length === 0 ? (
@@ -262,7 +268,7 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
             }))}
             total={data.totalPersonal}
             etiqueta="Trabajador"
-            columnaConteo="Gastos"
+            columnaConteo={`Gastos${calificadorColumna("total")}`}
           />
         )}
       </section>

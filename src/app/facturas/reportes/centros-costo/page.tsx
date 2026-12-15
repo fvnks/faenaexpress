@@ -1,7 +1,9 @@
 import Link from "next/link";
 
+import { AmountBasis } from "@/components/amount-basis";
 import { anchoRelativo } from "@/lib/charts-math";
 import { requireContext } from "@/lib/auth";
+import { calificadorColumna } from "@/lib/amount-basis";
 import { db } from "@/lib/db";
 import { currentPeriod, formatCLP, formatDate, formatPeriod, monthRange } from "@/lib/money";
 import { cardClass } from "@/lib/ui";
@@ -118,6 +120,9 @@ export default async function ReporteCentrosCostoPage(props: PageProps<"/factura
         <p className="mt-1 text-sm text-muted-foreground">
           Desglose de compras, ventas y gastos por centro en {formatPeriod(period)}. Las notas de crédito restan; los gastos indirectos (gasolina, luz, arriendo) se imputan desde su categoría.
         </p>
+        <div className="mt-2">
+          <AmountBasis base="total" nota="Reparto por total con IVA del documento." />
+        </div>
       </div>
 
       <ReportNav active="/facturas/reportes/centros-costo" />
@@ -125,9 +130,9 @@ export default async function ReporteCentrosCostoPage(props: PageProps<"/factura
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[
-          { label: "Compras asignadas", value: formatCLP(totalCompras) },
-          { label: "Ventas asignadas", value: formatCLP(totalVentas) },
-          { label: "Gastos asignados", value: formatCLP(totalGastos) },
+          { label: `Compras asignadas${calificadorColumna("total")}`, value: formatCLP(totalCompras) },
+          { label: `Ventas asignadas${calificadorColumna("total")}`, value: formatCLP(totalVentas) },
+          { label: `Gastos asignados${calificadorColumna("total")}`, value: formatCLP(totalGastos) },
           { label: "Compras sin centro", value: String(sinCompra) },
           { label: "Ventas sin centro", value: String(sinVenta) },
           { label: "Gastos sin centro", value: String(sinGasto) },
@@ -143,7 +148,7 @@ export default async function ReporteCentrosCostoPage(props: PageProps<"/factura
         <div className="border-b border-border px-4 py-3">
           <h2 className="font-semibold">Totales por centro</h2>
           <p className="text-xs text-muted-foreground">
-            Ancho según el total asignado, con el signo de las notas de crédito. El monto va escrito en cada fila.
+            Ancho según el total asignado{calificadorColumna("total")}, con el signo de las notas de crédito. El monto va escrito en cada fila.
           </p>
         </div>
         {filas.length === 0 ? (
@@ -199,7 +204,7 @@ export default async function ReporteCentrosCostoPage(props: PageProps<"/factura
                         <th scope="col" className="py-2 text-left">Documento</th>
                         <th scope="col" className="py-2 text-left">Tercero</th>
                         <th scope="col" className="py-2 text-left">Fecha</th>
-                        <th scope="col" className="py-2 text-right">Monto imputado</th>
+                        <th scope="col" className="py-2 text-right">Monto imputado{calificadorColumna("total")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">

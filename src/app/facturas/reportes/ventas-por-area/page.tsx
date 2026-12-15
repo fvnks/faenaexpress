@@ -15,6 +15,8 @@ import { cardClass } from "@/lib/ui";
 import { ReportNav } from "../report-shell";
 import { FilterBar, type FilterField } from "@/components/filter-bar";
 import { PeriodPicker } from "@/components/period-picker";
+import { AmountBasis } from "@/components/amount-basis";
+import { calificadorColumna } from "@/lib/amount-basis";
 
 /**
  * Ventas por área — el mismo dinero visto por donde se generó.
@@ -114,10 +116,11 @@ export default async function VentasPorAreaPage(
 
       {/* ---------------- Totales del período ---------------- */}
       <section className={cardClass + " p-5"}>
+        <AmountBasis base="total" nota="Ventas: total con IVA. Las notas de crédito restan." />
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <div>
             <p className="text-[11px] font-medium tracking-tight text-muted-foreground uppercase">
-              Venta del período
+              Venta del período{calificadorColumna("total")}
             </p>
             <p className="mt-1 text-3xl font-bold tabular text-primary">
               {formatCLP(porArea.total)}
@@ -147,7 +150,7 @@ export default async function VentasPorAreaPage(
             </div>
             <div>
               <dt className="text-[11px] font-medium tracking-tight text-muted-foreground uppercase">
-                Ticket promedio
+                Ticket promedio{calificadorColumna("total")}
               </dt>
               <dd className="mt-0.5 text-lg font-semibold tabular">
                 {formatCLP(documentos > 0 ? porArea.total / documentos : 0)}
@@ -155,7 +158,7 @@ export default async function VentasPorAreaPage(
             </div>
             <div>
               <dt className="text-[11px] font-medium tracking-tight text-muted-foreground uppercase">
-                Promedio 12 meses
+                Promedio 12 meses{calificadorColumna("total")}
               </dt>
               <dd className="mt-0.5 text-lg font-semibold tabular">
                 {formatCLP(

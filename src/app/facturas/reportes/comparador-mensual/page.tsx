@@ -1,5 +1,7 @@
+import { AmountBasis } from "@/components/amount-basis";
 import { ComparisonBars } from "@/components/charts";
 import { requireContext } from "@/lib/auth";
+import { calificadorColumna } from "@/lib/amount-basis";
 import { cargarComparacionMensual } from "@/lib/month-comparison";
 import type { Comparacion, FilaCategoria } from "@/lib/month-comparison-math";
 import { currentPeriod, formatCLP, monthRange } from "@/lib/money";
@@ -26,9 +28,13 @@ function TablaCategorias({ filas, etiquetaA, etiquetaB }: { filas: FilaCategoria
         <thead>
           <tr className="border-b border-border text-left text-xs text-muted-foreground">
             <th scope="col" className="px-4 py-2 font-medium">Categoría</th>
-            <th scope="col" className="px-4 py-2 text-right font-medium">{etiquetaA}</th>
-            <th scope="col" className="px-4 py-2 text-right font-medium">{etiquetaB}</th>
-            <th scope="col" className="px-4 py-2 text-right font-medium">Delta</th>
+            <th scope="col" className="px-4 py-2 text-right font-medium">
+              Mes A{calificadorColumna("total")} <span className="font-normal">({etiquetaA})</span>
+            </th>
+            <th scope="col" className="px-4 py-2 text-right font-medium">
+              Mes B{calificadorColumna("total")} <span className="font-normal">({etiquetaB})</span>
+            </th>
+            <th scope="col" className="px-4 py-2 text-right font-medium">Delta{calificadorColumna("total")}</th>
             <th scope="col" className="px-4 py-2 text-right font-medium">Var.</th>
           </tr>
         </thead>
@@ -69,8 +75,8 @@ export default async function ComparadorMensualPage(props: PageProps<"/facturas/
   const etiquetaB = etiquetaMes(mesB);
 
   const tarjetas = [
-    { titulo: "Ventas", dato: datos.ventas },
-    { titulo: "Compras", dato: datos.compras },
+    { titulo: `Ventas${calificadorColumna("total")}`, dato: datos.ventas },
+    { titulo: `Compras${calificadorColumna("total")}`, dato: datos.compras },
   ];
 
   return (
@@ -81,6 +87,9 @@ export default async function ComparadorMensualPage(props: PageProps<"/facturas/
         <p className="mt-1 text-sm text-muted-foreground">
           Ventas y compras de {etiquetaA} frente a {etiquetaB} en {ctx.company.name}. Variación calculada hacia el mes B.
         </p>
+        <div className="mt-2">
+          <AmountBasis base="total" nota="Ventas y compras: total con IVA; notas de crédito restan." />
+        </div>
       </div>
 
       <ReportNav active="/facturas/reportes/comparador-mensual" />

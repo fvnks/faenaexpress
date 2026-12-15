@@ -4,6 +4,7 @@ import { currentPeriod, formatPeriod, monthRange } from "@/lib/money";
 import { salesByArea, salesMonthlyByArea } from "@/lib/reports";
 import { ESTADOS_VENTA, parseFiltrosLibro } from "@/lib/report-filters";
 import { createWorkbook, addStyledSheet, xlsxResponse } from "@/lib/xlsx";
+import { calificadorColumna } from "@/lib/amount-basis";
 
 export async function GET(request: Request) {
   const ctx = await requireContext("reportes");
@@ -41,10 +42,10 @@ export async function GET(request: Request) {
     columns: [
       { header: "Área", width: 34, style: "text" },
       { header: "Documentos", width: 12, style: "number" },
-      { header: "Neto", width: 16, style: "currency" },
+      { header: "Neto (sin IVA)", width: 16, style: "currency" },
       { header: "IVA", width: 16, style: "currency" },
       { header: "Retención", width: 16, style: "currency" },
-      { header: "Total", width: 16, style: "currency" },
+      { header: `Total${calificadorColumna("total")}`, width: 16, style: "currency" },
       { header: "Participación %", width: 16, style: "number" },
     ],
     rows: porArea.rows.map((row) => [

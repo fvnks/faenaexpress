@@ -1,8 +1,10 @@
 import Link from "next/link";
 
+import { AmountBasis } from "@/components/amount-basis";
 import { MonthlyBarsChart, RankBars } from "@/components/charts";
 import { ReportHeatmap } from "@/components/report-heatmap";
 import { requireContext } from "@/lib/auth";
+import { calificadorColumna } from "@/lib/amount-basis";
 import {
   cargarAnalisisCentros,
   etiquetaVariacion,
@@ -40,6 +42,9 @@ export default async function AnalisisCentrosCostoPage(
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
             Compras, ventas y gastos indirectos imputados a cada centro durante los últimos 12 meses, hasta {formatPeriod(periodo)}. Los importes son CLP, con el signo de las notas de crédito.
           </p>
+          <div className="mt-2">
+            <AmountBasis base="total" nota="Reparto por total con IVA del documento." />
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
@@ -71,7 +76,7 @@ export default async function AnalisisCentrosCostoPage(
       <section className={`${cardClass} p-5`}>
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {[
-            { label: "Total asignado", value: formatCLP(analisis.totales.total) },
+            { label: `Total asignado${calificadorColumna("total")}`, value: formatCLP(analisis.totales.total) },
             {
               label: "Variación mensual",
               value: etiquetaVariacion(analisis.variacion),
@@ -120,10 +125,10 @@ export default async function AnalisisCentrosCostoPage(
             <thead className="text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="py-2 text-left">Centro</th>
-                <th scope="col" className="py-2 text-right">Compras</th>
-                <th scope="col" className="py-2 text-right">Ventas</th>
-                <th scope="col" className="py-2 text-right">Gastos</th>
-                <th scope="col" className="py-2 text-right">Total</th>
+                <th scope="col" className="py-2 text-right">Compras{calificadorColumna("total")}</th>
+                <th scope="col" className="py-2 text-right">Ventas{calificadorColumna("total")}</th>
+                <th scope="col" className="py-2 text-right">Gastos{calificadorColumna("total")}</th>
+                <th scope="col" className="py-2 text-right">Total{calificadorColumna("total")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -172,7 +177,7 @@ export default async function AnalisisCentrosCostoPage(
                   <th scope="col" className="px-4 py-2 text-left">Centro</th>
                   <th scope="col" className="px-4 py-2 text-left">Documento</th>
                   <th scope="col" className="px-4 py-2 text-left">Tercero</th>
-                  <th scope="col" className="px-4 py-2 text-right">Monto imputado</th>
+                  <th scope="col" className="px-4 py-2 text-right">Monto imputado{calificadorColumna("total")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">

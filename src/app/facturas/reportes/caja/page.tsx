@@ -1,3 +1,4 @@
+import { AmountBasis } from "@/components/amount-basis";
 import { anchoRelativo } from "@/lib/charts-math";
 import { cashFlowProjection } from "@/lib/reports";
 import { requireContext } from "@/lib/auth";
@@ -47,21 +48,24 @@ export default async function CashFlowPage() {
           Totales pendientes
         </h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Kpi label="Por cobrar" value={formatCLP(flow.totalEntradas)} />
-          <Kpi label="Por pagar" value={formatCLP(flow.totalSalidas)} />
+          <Kpi label="Por cobrar (con IVA)" value={formatCLP(flow.totalEntradas)} />
+          <Kpi label="Por pagar (con IVA)" value={formatCLP(flow.totalSalidas)} />
           <Kpi
-            label="Vencido (neto)"
+            label="Vencido (con IVA)"
             value={formatCLP(flow.vencidoEntradas - flow.vencidoSalidas)}
             tone={flow.vencidoEntradas - flow.vencidoSalidas >= 0 ? "warning" : "danger"}
           />
           <Kpi
-            label="Neto proyectado"
+            label="Saldo proyectado (con IVA)"
             value={formatCLP(flow.netoProyectado)}
             tone={flow.netoProyectado >= 0 ? "success" : "danger"}
           />
         </div>
+        <div className="mt-2">
+          <AmountBasis base="total" nota="No descuenta retención." />
+        </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          El neto proyectado suma todo lo pendiente sin fecha límite: entradas menos salidas. Los
+          El saldo proyectado suma todo lo pendiente sin fecha límite: entradas menos salidas. Los
           reembolsos a pagadores se revisan en el reporte de pagos.
         </p>
       </section>
@@ -74,14 +78,14 @@ export default async function CashFlowPage() {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[36rem] border-collapse text-sm">
             <caption className="sr-only">
-              Entradas, salidas y neto proyectado por período. El neto es positivo cuando entra más dinero del que sale.
+              Entradas, salidas y saldo proyectado por período. El saldo es positivo cuando entra más dinero del que sale. Importes con IVA, sin descontar retención.
             </caption>
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
                 <th scope="col" className="px-3 py-2 font-medium">Período</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Entra (por cobrar)</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Sale (por pagar)</th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">Neto</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Entra (por cobrar, con IVA)</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Sale (por pagar, con IVA)</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Saldo (con IVA)</th>
               </tr>
             </thead>
             <tbody>

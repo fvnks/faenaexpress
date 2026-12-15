@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AmountBasis } from "@/components/amount-basis";
 
 import { deleteRemuneration } from "@/app/actions/rrhh";
 import { ConfirmSubmit } from "@/components/confirm-submit";
@@ -67,7 +68,7 @@ export default async function RrhhPage(props: PageProps<"/facturas/rrhh">) {
           </p>
         </div>
         <div className="text-right">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Pagado en el año</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">Pagado en el año (líquido, sin IVA)</p>
           <p className="tabular text-2xl font-bold">{formatCLP(yearTotal)}</p>
         </div>
       </div>
@@ -166,7 +167,8 @@ export default async function RrhhPage(props: PageProps<"/facturas/rrhh">) {
       <section className={cardClass + " p-5 overflow-x-auto"}>
         <h2 className="font-semibold">Costos laborales por mes ({monthly.year})</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Pagos registrados por trabajador. Total anual: {formatCLP(monthly.total)}.
+          Pagos registrados por trabajador, líquidos y sin IVA. Total anual: {formatCLP(monthly.total)}.
+          <AmountBasis base="remuneracion" />
         </p>
         <table className="mt-4 w-full min-w-[64rem] border-collapse text-sm">
           <thead>
@@ -223,7 +225,7 @@ export default async function RrhhPage(props: PageProps<"/facturas/rrhh">) {
       <section className={cardClass + " p-5"}>
         <h2 className="font-semibold">Trabajadores</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Nombres y RUT; el total muestra lo pagado este año.
+          Nombres y RUT; el total muestra lo pagado este año (líquido, sin IVA).
         </p>
 
         {workers.length === 0 ? (
@@ -239,7 +241,7 @@ export default async function RrhhPage(props: PageProps<"/facturas/rrhh">) {
                   <th className="px-3 py-2 font-medium">RUT</th>
                   <th className="px-3 py-2 font-medium">Estado laboral</th>
                   <th className="px-3 py-2 font-medium">Estado</th>
-                  <th className="tabular px-3 py-2 text-right font-medium">Pagado este año</th>
+                  <th className="tabular px-3 py-2 text-right font-medium">Pagado este año (sin IVA)</th>
                   <th className="px-3 py-2 font-medium">Último pago</th>
                 </tr>
               </thead>
@@ -335,7 +337,7 @@ export default async function RrhhPage(props: PageProps<"/facturas/rrhh">) {
                   <th className="px-4 py-2 font-medium">Trabajador</th>
                   <th className="px-4 py-2 font-medium">Tipo</th>
                   <th className="px-4 py-2 font-medium">Período</th>
-                  <th className="px-4 py-2 text-right font-medium">Monto</th>
+                  <th className="px-4 py-2 text-right font-medium">Monto (sin IVA)</th>
                   <th className="px-4 py-2 font-medium">Pagado por</th>
                   {writable ? <th className="px-4 py-2" /> : null}
                 </tr>

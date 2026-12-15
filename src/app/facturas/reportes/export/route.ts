@@ -1,3 +1,4 @@
+import { calificadorColumna } from "@/lib/amount-basis";
 import { requireContext } from "@/lib/auth";
 import { currentPeriod, formatPeriod, monthRange } from "@/lib/money";
 import { ivaSummary, pendingTotals, libroVentas, libroCompras, topClients, expensesBreakdown } from "@/lib/reports";
@@ -32,12 +33,12 @@ export async function GET(request: Request) {
       ["IVA crédito fiscal (compras + gastos)", iva.creditoFiscal],
       ["IVA resultado (a pagar / remanente)", iva.ivaResultado],
       ["Retención honorarios (ventas)", iva.sales.retention],
-      ["Ventas netas", libroV.totals.net],
-      ["Compras netas", libroC.totals.net],
-      ["Gastos totales", expenses.total],
-      ["Margen bruto", libroV.totals.net - libroC.totals.net - expenses.total],
-      ["Por cobrar", pending.porCobrar],
-      ["Por pagar", pending.porPagar],
+      ["Ventas netas (sin IVA)", libroV.totals.net],
+      ["Compras netas (sin IVA)", libroC.totals.net],
+      ["Gastos totales (con IVA)", expenses.total],
+      ["Margen bruto (bases mixtas)", libroV.totals.net - libroC.totals.net - expenses.total],
+      ["Por cobrar (con IVA, menos retención)", pending.porCobrar],
+      ["Por pagar (con IVA, menos retención)", pending.porPagar],
       ["Reembolsos pendientes", pending.reembolsosPendientes],
     ],
   });
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
     subtitle: `Período: ${formatPeriod(period)}`,
     columns: [
       { header: "Cliente", width: 42, style: "text" },
-      { header: "Monto", width: 18, style: "currency" },
+      { header: `Monto${calificadorColumna("total")}`, width: 18, style: "currency" },
       { header: "Participación", width: 16, style: "number" },
     ],
     rows: top5.map((client) => {
@@ -56,7 +57,7 @@ export async function GET(request: Request) {
       return [client.name, client.total, share];
     }),
     totalRow: [
-      "Total top 5",
+      "Total top 5 (con IVA)",
       top5.reduce((acc, item) => acc + item.total, 0),
       top5.reduce((acc, item) => {
         return acc + (libroV.totals.total !== 0 ? Math.round((item.total / libroV.totals.total) * 100) : 0);

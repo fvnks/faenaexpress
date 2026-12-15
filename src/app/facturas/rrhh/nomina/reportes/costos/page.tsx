@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AmountBasis } from "@/components/amount-basis";
 
 import { requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -50,6 +51,7 @@ export default async function PayrollCostReportPage(props: PageProps<"/facturas/
         <h1 className="mt-2 text-2xl font-bold tracking-tight">Costo laboral por nómina</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Total bruto por trabajador y mes para el año {year}. Se incluyen períodos cerrados y borradores.
+          <AmountBasis base="remuneracion" nota="Bruto, sin IVA." />
         </p>
       </div>
 
@@ -78,7 +80,7 @@ export default async function PayrollCostReportPage(props: PageProps<"/facturas/
               {MONTH_LABELS.map((month) => (
                 <th key={month} className="tabular px-2 py-2 text-right font-medium">{month}</th>
               ))}
-              <th className="tabular px-3 py-2 text-right font-medium">Total</th>
+              <th className="tabular px-3 py-2 text-right font-medium">Total (bruto, sin IVA)</th>
             </tr>
           </thead>
           <tbody>
@@ -99,7 +101,7 @@ export default async function PayrollCostReportPage(props: PageProps<"/facturas/
             ) : null}
             {rows.length > 0 ? (
               <tr className="border-t border-border font-semibold">
-                <td className="px-3 py-2.5" colSpan={2}>Total mensual</td>
+                <td className="px-3 py-2.5" colSpan={2}>Total mensual bruto</td>
                 {monthlyTotals.map((value, index) => (
                   <td key={index} className="tabular px-2 py-2.5 text-right">{value.toLocaleString("es-CL")}</td>
                 ))}

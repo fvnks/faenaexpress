@@ -1,3 +1,4 @@
+import { calificadorColumna } from "@/lib/amount-basis";
 import { requireContext } from "@/lib/auth";
 import { csvDate } from "@/lib/csv";
 import { currentPeriod, formatPeriod, monthRange } from "@/lib/money";
@@ -16,12 +17,12 @@ export async function GET(request: Request) {
 
   addStyledSheet(workbook, "Resumen", {
     title: `${ctx.company.name} - Resumen de pagos`,
-    subtitle: `Período: ${formatPeriod(period)} · CLP`,
+    subtitle: `Período: ${formatPeriod(period)} · CLP · Importes con IVA; el total de factura descuenta la retención`,
     columns: [
       { header: "Indicador", width: 30, style: "text" },
-      { header: "Total", width: 18, style: "currency" },
-      { header: "Pagado/Cobrado", width: 18, style: "currency" },
-      { header: "Pendiente", width: 18, style: "currency" },
+      { header: `Total${calificadorColumna("total")}`, width: 18, style: "currency" },
+      { header: `Pagado/Cobrado${calificadorColumna("total")}`, width: 18, style: "currency" },
+      { header: "Saldo (con IVA, menos retención)", width: 18, style: "currency" },
     ],
     rows: [
       ["Compras", data.purchases.total, data.purchases.paid, data.purchases.pending],
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
       { header: "Documento", width: 14, style: "text" },
       { header: "Fecha", width: 12, style: "text" },
       { header: "Vencimiento", width: 12, style: "text" },
-      { header: "Monto", width: 16, style: "currency" },
+      { header: `Monto${calificadorColumna("total")}`, width: 16, style: "currency" },
     ],
     rows: data.purchases.pendingList.map((item) => [
       item.partnerName,
@@ -58,7 +59,7 @@ export async function GET(request: Request) {
       { header: "Documento", width: 14, style: "text" },
       { header: "Fecha", width: 12, style: "text" },
       { header: "Pago", width: 12, style: "text" },
-      { header: "Monto", width: 16, style: "currency" },
+      { header: `Monto${calificadorColumna("total")}`, width: 16, style: "currency" },
     ],
     rows: data.purchases.paidList.map((item) => [
       item.partnerName,
@@ -78,7 +79,7 @@ export async function GET(request: Request) {
       { header: "Documento", width: 14, style: "text" },
       { header: "Fecha", width: 12, style: "text" },
       { header: "Vencimiento", width: 12, style: "text" },
-      { header: "Monto", width: 16, style: "currency" },
+      { header: `Monto${calificadorColumna("total")}`, width: 16, style: "currency" },
     ],
     rows: data.sales.pendingList.map((item) => [
       item.partnerName,
@@ -98,7 +99,7 @@ export async function GET(request: Request) {
       { header: "Documento", width: 14, style: "text" },
       { header: "Fecha", width: 12, style: "text" },
       { header: "Cobro", width: 12, style: "text" },
-      { header: "Monto", width: 16, style: "currency" },
+      { header: `Monto${calificadorColumna("total")}`, width: 16, style: "currency" },
     ],
     rows: data.sales.collectedList.map((item) => [
       item.partnerName,
@@ -117,7 +118,7 @@ export async function GET(request: Request) {
       { header: "Pagado por", width: 24, style: "text" },
       { header: "Descripción", width: 44, style: "text" },
       { header: "Fecha", width: 12, style: "text" },
-      { header: "Monto", width: 16, style: "currency" },
+      { header: `Monto${calificadorColumna("total")}`, width: 16, style: "currency" },
     ],
     rows: data.expenses.pendingList.map((item) => [
       item.paidByName,
@@ -133,9 +134,9 @@ export async function GET(request: Request) {
     subtitle: `Período: ${formatPeriod(period)}`,
     columns: [
       { header: "Pagador", width: 30, style: "text" },
-      { header: "Total", width: 18, style: "currency" },
-      { header: "Reembolsado", width: 18, style: "currency" },
-      { header: "Pendiente", width: 18, style: "currency" },
+      { header: `Total${calificadorColumna("total")}`, width: 18, style: "currency" },
+      { header: `Reembolsado${calificadorColumna("total")}`, width: 18, style: "currency" },
+      { header: `Pendiente${calificadorColumna("total")}`, width: 18, style: "currency" },
     ],
     rows: data.expenses.byPayer.map((item) => [item.name, item.total, item.reimbursed, item.pending]),
     totalRow: [

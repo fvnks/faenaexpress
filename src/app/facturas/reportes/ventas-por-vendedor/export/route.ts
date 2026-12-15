@@ -2,6 +2,7 @@ import { requireContext } from "@/lib/auth";
 import { currentPeriod, formatPeriod, monthRange } from "@/lib/money";
 import { salesBySalesperson } from "@/lib/reports";
 import { createWorkbook, addStyledSheet, xlsxResponse } from "@/lib/xlsx";
+import { calificadorColumna } from "@/lib/amount-basis";
 
 export async function GET(request: Request) {
   const ctx = await requireContext("reportes");
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
     columns: [
       { header: "Vendedor", width: 36, style: "text" },
       { header: "Documentos", width: 14, style: "number" },
-      { header: "Total firmado", width: 18, style: "currency" },
+      { header: `Total firmado${calificadorColumna("total")}`, width: 18, style: "currency" },
       { header: "Participación %", width: 16, style: "number" },
     ],
     rows: data.rows.map((row) => [

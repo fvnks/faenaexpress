@@ -27,7 +27,7 @@ export function FixedCostsPanel({ fijos, writable }: { fijos: Fijo[]; writable: 
           <thead>
             <tr className="border-b border-border text-left text-xs text-muted-foreground">
               <th scope="col" className="px-3 py-2 font-medium">Descripción</th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">Monto</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">Monto (sin IVA)</th>
               <th scope="col" className="px-3 py-2 font-medium">Frecuencia</th>
               <th scope="col" className="px-3 py-2 font-medium">Estado</th>
               {writable ? <th scope="col" className="px-3 py-2 text-right font-medium">Acciones</th> : null}

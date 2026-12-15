@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { AmountBasis } from "@/components/amount-basis";
 import { notFound } from "next/navigation";
 
-import { deleteAbsence, deleteRemuneration, deleteWorkerDocument, uploadWorkerDocument } from "@/app/actions/rrhh";
+import { deleteAbsence, deleteRemuneration, deleteWorkerDocument } from "@/app/actions/rrhh";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { canWrite, requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -80,7 +81,7 @@ export default async function TrabajadorDetailPage(props: PageProps<"/facturas/r
           <div><dt className="text-xs text-muted-foreground">Ingreso</dt><dd>{worker.hireDate ? formatDate(worker.hireDate) : "—"}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Término contrato</dt><dd>{worker.terminationDate ? formatDate(worker.terminationDate) : "—"}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Tipo de contrato</dt><dd>{worker.contractType ?? "—"}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">Sueldo base mensual</dt><dd>{worker.baseAmount != null ? formatCLP(worker.baseAmount) : "—"}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">Sueldo base mensual (bruto, sin IVA)</dt><dd>{worker.baseAmount != null ? formatCLP(worker.baseAmount) : "—"}</dd></div>
           <div><dt className="text-xs text-muted-foreground">AFP</dt><dd>{worker.afp ?? "—"}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Previsión/salud</dt><dd>{worker.healthPlan ?? "—"}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Banco</dt><dd>{worker.bankName ?? "—"} {worker.bankAccount ? `· ${worker.bankAccount}` : ""}</dd></div>
@@ -100,8 +101,9 @@ export default async function TrabajadorDetailPage(props: PageProps<"/facturas/r
       <section className={cardClass + " overflow-hidden"}>
         <h2 className="border-b border-border px-4 py-3 font-semibold">Pagos registrados</h2>
         <p className="px-4 py-3 text-sm text-muted-foreground">
-          Total pagado: <span className="font-semibold">{formatCLP(total)}</span> en {remunerations.length} registro(s).
+          Total pagado (líquido, sin IVA): <span className="font-semibold">{formatCLP(total)}</span> en {remunerations.length} registro(s).
         </p>
+        <div className="px-4"><AmountBasis base="remuneracion" /></div>
         {remunerations.length === 0 ? (
           <p className="px-4 py-6 text-sm text-muted-foreground">Sin pagos registrados.</p>
         ) : (
@@ -112,7 +114,7 @@ export default async function TrabajadorDetailPage(props: PageProps<"/facturas/r
                   <th className="px-4 py-2 font-medium">Fecha</th>
                   <th className="px-4 py-2 font-medium">Tipo</th>
                   <th className="px-4 py-2 font-medium">Período</th>
-                  <th className="px-4 py-2 text-right font-medium">Monto</th>
+                  <th className="px-4 py-2 text-right font-medium">Monto (sin IVA)</th>
                   <th className="px-4 py-2 font-medium">Pagado por</th>
                   {writable ? <th className="px-4 py-2" /> : null}
                 </tr>

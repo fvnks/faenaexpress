@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AmountBasis } from "@/components/amount-basis";
 
 import { closePayrollPeriodAction, generatePayrollEntriesAction, reopenPayrollPeriodAction, updatePayrollEntryAction } from "@/app/actions/payroll";
 import { canWrite, requireContext } from "@/lib/auth";
@@ -98,20 +99,21 @@ export default async function PayrollPeriodPage(props: PageProps<"/facturas/rrhh
         ) : null}
       </div>
 
+      <AmountBasis base="remuneracion" nota="Bruto y líquido según columna." />
       <section className={cardClass + " overflow-x-auto"}>
         <table className="w-full min-w-[64rem] border-collapse text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs text-muted-foreground">
               <th className="px-3 py-2 font-medium">Trabajador</th>
-              <th className="tabular px-2 py-2 text-right font-medium">Base</th>
+              <th className="tabular px-2 py-2 text-right font-medium">Base (sin IVA)</th>
               <th className="tabular px-2 py-2 text-right font-medium">Bonos</th>
               <th className="tabular px-2 py-2 text-right font-medium">Horas extra</th>
-              <th className="tabular px-2 py-2 text-right font-medium">Bruto</th>
+              <th className="tabular px-2 py-2 text-right font-medium">Bruto (sin IVA)</th>
               <th className="tabular px-2 py-2 text-right font-medium">AFP</th>
               <th className="tabular px-2 py-2 text-right font-medium">Salud</th>
               <th className="tabular px-2 py-2 text-right font-medium">Cesantia</th>
               <th className="tabular px-2 py-2 text-right font-medium">Otras desc.</th>
-              <th className="tabular px-2 py-2 text-right font-medium">Neto</th>
+              <th className="tabular px-2 py-2 text-right font-medium">Líquido (sin IVA)</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
@@ -160,9 +162,10 @@ export default async function PayrollPeriodPage(props: PageProps<"/facturas/rrhh
             ) : null}
             {entries.length > 0 ? (
               <tr className="border-t border-border font-semibold">
-                <td className="px-3 py-2.5">Total</td>
+                <td className="px-3 py-2.5">Total bruto</td>
+                <td colSpan={3} />
                 <td className="tabular px-2 py-2.5 text-right">{totals.gross.toLocaleString("es-CL")}</td>
-                <td colSpan={8} />
+                <td colSpan={6} />
               </tr>
             ) : null}
           </tbody>

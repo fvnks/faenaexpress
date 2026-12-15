@@ -3,6 +3,8 @@ import { formatCLP, formatPeriod, currentPeriod, monthRange } from "@/lib/money"
 import { salesBySalesperson } from "@/lib/reports";
 import { cardClass } from "@/lib/ui";
 import { PeriodFilter, ReportNav } from "../report-shell";
+import { AmountBasis } from "@/components/amount-basis";
+import { calificadorColumna } from "@/lib/amount-basis";
 
 export default async function VentasPorVendedorPage(props: PageProps<"/facturas/reportes/ventas-por-vendedor">) {
   const ctx = await requireContext("reportes");
@@ -34,13 +36,15 @@ export default async function VentasPorVendedorPage(props: PageProps<"/facturas/
         </a>
       </div>
 
+      <AmountBasis base="total" nota="Ventas: total con IVA. Las notas de crédito restan." />
+
       <section className={cardClass + " overflow-x-auto"}>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs text-muted-foreground">
               <th scope="col" className="px-4 py-3 font-medium">Vendedor</th>
               <th scope="col" className="px-4 py-3 text-right font-medium">Doc.</th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">Total</th>
+              <th scope="col" className="px-4 py-3 text-right font-medium">Total{calificadorColumna("total")}</th>
               <th scope="col" className="px-4 py-3 text-right font-medium">Part.</th>
             </tr>
           </thead>

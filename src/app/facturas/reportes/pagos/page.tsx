@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 
+import { AmountBasis } from "@/components/amount-basis";
 import { requireContext } from "@/lib/auth";
 import { formatCLP, formatDate, formatPeriod, currentPeriod, monthRange } from "@/lib/money";
 import { paymentsSummary } from "@/lib/reports";
@@ -43,52 +44,59 @@ export default async function PaymentsPage(props: PageProps<"/facturas/reportes/
 
       <section className={cardClass + " p-5"}>
         <h2 className="font-semibold">Resumen</h2>
+        <div className="mt-1">
+          <AmountBasis base="total" nota="Importes con IVA; el total de factura descuenta la retención." />
+        </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
-            <div className="text-sm text-muted-foreground">Compras: pagado</div>
+            <div className="text-sm text-muted-foreground">Compras: pagado (con IVA)</div>
             <div className="mt-1 text-lg font-semibold">
               <Money>{formatCLP(data.purchases.paid)}</Money>
             </div>
             <div className="text-xs text-muted-foreground">
-              de <Money>{formatCLP(data.purchases.total)}</Money> ({data.purchases.countPaid}/
+              de <Money>{formatCLP(data.purchases.total)}</Money> · Total (con IVA) ({data.purchases.countPaid}/
               {data.purchases.count})
             </div>
           </div>
           <div>
-            <div className="text-sm text-muted-foreground">Ventas: cobrado</div>
+            <div className="text-sm text-muted-foreground">Ventas: cobrado (con IVA)</div>
             <div className="mt-1 text-lg font-semibold">
               <Money>{formatCLP(data.sales.collected)}</Money>
             </div>
             <div className="text-xs text-muted-foreground">
-              de <Money>{formatCLP(data.sales.total)}</Money>
+              de <Money>{formatCLP(data.sales.total)}</Money> · Total (con IVA)
             </div>
           </div>
           <div>
-            <div className="text-sm text-muted-foreground">Gastos: reembolsado</div>
+            <div className="text-sm text-muted-foreground">Gastos: reembolsado (con IVA)</div>
             <div className="mt-1 text-lg font-semibold">
               <Money>{formatCLP(data.expenses.reimbursed)}</Money>
             </div>
             <div className="text-xs text-muted-foreground">
-              de <Money>{formatCLP(data.expenses.total)}</Money>
+              de <Money>{formatCLP(data.expenses.total)}</Money> · Total (con IVA)
             </div>
           </div>
         </div>
 
         <div className="mt-5 grid gap-4 border-t border-border pt-5 sm:grid-cols-3">
           <div>
-            <div className="text-sm text-muted-foreground">Por pagar (compras)</div>
+            <div className="text-sm text-muted-foreground">
+              Por pagar (compras) — Saldo (con IVA, menos retención)
+            </div>
             <div className="mt-1 text-lg font-semibold text-danger">
               <Money>{formatCLP(data.purchases.pending)}</Money>
             </div>
           </div>
           <div>
-            <div className="text-sm text-muted-foreground">Por cobrar (ventas)</div>
+            <div className="text-sm text-muted-foreground">
+              Por cobrar (ventas) — Saldo (con IVA, menos retención)
+            </div>
             <div className="mt-1 text-lg font-semibold text-success">
               <Money>{formatCLP(data.sales.pending)}</Money>
             </div>
           </div>
           <div>
-            <div className="text-sm text-muted-foreground">Reembolsos pendientes</div>
+            <div className="text-sm text-muted-foreground">Reembolsos pendientes (con IVA)</div>
             <div className="mt-1 text-lg font-semibold">
               <Money>{formatCLP(data.expenses.pending)}</Money>
             </div>
@@ -204,11 +212,12 @@ export default async function PaymentsPage(props: PageProps<"/facturas/reportes/
                   <div>
                     <div className="font-medium">{payer.name}</div>
                     <div className="text-xs text-muted-foreground">
-                      Reembolsado <Money>{formatCLP(payer.reimbursed)}</Money> · pendiente{" "}
-                      <Money>{formatCLP(payer.pending)}</Money>
+                      Reembolsado <Money>{formatCLP(payer.reimbursed)}</Money> (con IVA) · pendiente{" "}
+                      <Money>{formatCLP(payer.pending)}</Money> (con IVA)
                     </div>
                   </div>
                   <div className="font-medium">
+                    <span className="sr-only">Total (con IVA): </span>
                     <Money>{formatCLP(payer.total)}</Money>
                   </div>
                 </div>
@@ -268,6 +277,7 @@ function Row({
         <div className="text-xs text-muted-foreground">{secondary}</div>
       </div>
       <div className="font-medium">
+        <span className="sr-only">Importe con IVA: </span>
         <Money>{formatCLP(amount)}</Money>
       </div>
     </Link>

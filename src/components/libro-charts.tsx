@@ -266,6 +266,7 @@ export function ShareRankingBars({
   total,
   etiqueta,
   columnaConteo = "Documentos",
+  columnaTotal = "Total (con IVA)",
 }: {
   rows: ShareRow[];
   /** Total del período: la barra muestra la participación de cada fila. */
@@ -274,6 +275,8 @@ export function ShareRankingBars({
   etiqueta: string;
   /** Encabezado de la columna de conteo. */
   columnaConteo?: string;
+  /** Base de la columna de total. */
+  columnaTotal?: string;
 }) {
   if (rows.length === 0) {
     return (
@@ -292,7 +295,7 @@ export function ShareRankingBars({
           <tr className="border-b border-border text-left text-xs text-muted-foreground">
             <th scope="col" className="px-4 py-2.5 font-medium">{etiqueta}</th>
             <th scope="col" className="px-4 py-2.5 text-right font-medium">{columnaConteo}</th>
-            <th scope="col" className="px-4 py-2.5 text-right font-medium">Total</th>
+            <th scope="col" className="px-4 py-2.5 text-right font-medium">{columnaTotal}</th>
             <th scope="col" className="px-4 py-2.5 text-right font-medium">Participación</th>
           </tr>
         </thead>

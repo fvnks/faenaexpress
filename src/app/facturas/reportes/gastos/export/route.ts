@@ -8,6 +8,7 @@ import {
   listWorkersForFilter,
 } from "@/lib/catalogs";
 import { createWorkbook, addStyledSheet, xlsxResponse } from "@/lib/xlsx";
+import { calificadorColumna } from "@/lib/amount-basis";
 
 function breakdownRows(rows: { name: string; total: number; count: number }[], total: number) {
   return rows.map((row) => [row.name, row.count, row.total, total > 0 ? Math.round((row.total / total) * 100) : 0]);
@@ -61,9 +62,9 @@ export async function GET(request: Request) {
       { header: "Valor", width: 18, style: "currency" },
     ],
     rows: [
-      ["Total gastos", data.total],
+      [`Total gastos${calificadorColumna("total")}`, data.total],
       ["Personal", data.totalPersonal],
-      ["Total compras (centro de costo)", compras.total],
+      [`Total compras (centro de costo)${calificadorColumna("total")}`, compras.total],
       ["Documentos compras", compras.count],
     ],
   });
@@ -74,7 +75,7 @@ export async function GET(request: Request) {
     columns: [
       { header: "Categoría", width: 34, style: "text" },
       { header: "N°", width: 10, style: "number" },
-      { header: "Total", width: 18, style: "currency" },
+      { header: `Total${calificadorColumna("total")}`, width: 18, style: "currency" },
       { header: "Participación %", width: 16, style: "number" },
     ],
     rows: breakdownRows(data.byCategory, data.total),
@@ -87,7 +88,7 @@ export async function GET(request: Request) {
     columns: [
       { header: "Área", width: 34, style: "text" },
       { header: "N°", width: 10, style: "number" },
-      { header: "Total", width: 18, style: "currency" },
+      { header: `Total${calificadorColumna("total")}`, width: 18, style: "currency" },
       { header: "Participación %", width: 16, style: "number" },
     ],
     rows: breakdownRows(data.byArea, data.total),
@@ -100,7 +101,7 @@ export async function GET(request: Request) {
     columns: [
       { header: "Trabajador", width: 34, style: "text" },
       { header: "N°", width: 10, style: "number" },
-      { header: "Total", width: 18, style: "currency" },
+      { header: `Total${calificadorColumna("total")}`, width: 18, style: "currency" },
       { header: "Participación %", width: 16, style: "number" },
     ],
     rows: breakdownRows(data.byWorker, data.totalPersonal),
@@ -113,7 +114,7 @@ export async function GET(request: Request) {
     columns: [
       { header: "Categoría", width: 34, style: "text" },
       { header: "N°", width: 10, style: "number" },
-      { header: "Total", width: 18, style: "currency" },
+      { header: `Total${calificadorColumna("total")}`, width: 18, style: "currency" },
       { header: "Participación %", width: 16, style: "number" },
     ],
     rows: breakdownRows(compras.byCategory, compras.total),
@@ -126,7 +127,7 @@ export async function GET(request: Request) {
     columns: [
       { header: "Área", width: 34, style: "text" },
       { header: "N°", width: 10, style: "number" },
-      { header: "Total", width: 18, style: "currency" },
+      { header: `Total${calificadorColumna("total")}`, width: 18, style: "currency" },
       { header: "Participación %", width: 16, style: "number" },
     ],
     rows: breakdownRows(compras.byArea, compras.total),

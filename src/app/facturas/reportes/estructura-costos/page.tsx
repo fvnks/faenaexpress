@@ -1,6 +1,8 @@
+import { AmountBasis } from "@/components/amount-basis";
 import { FixedCostsPanel } from "@/components/fixed-costs-panel";
 import { WeeklyCostBars } from "@/components/charts";
 import { canWrite, requireContext } from "@/lib/auth";
+import { calificadorColumna } from "@/lib/amount-basis";
 import { costoTotalConManoDeObra } from "@/lib/cost-structure-math";
 import { cargarEstructuraCostos } from "@/lib/cost-structure";
 import { currentPeriod, formatCLP, formatPeriod, monthRange } from "@/lib/money";
@@ -18,10 +20,14 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
   const writable = canWrite(ctx, "reportes");
 
   const kpis = [
-    { label: "Facturado en el mes", value: formatCLP(datos.ventas.totalMes) },
-    { label: "Vendido al día de consulta", value: formatCLP(datos.ventas.acumuladoHoy) },
-    { label: "Costo total del mes (incluye mano de obra)", value: formatCLP(costoTotalConManoDeObra(datos.costos.total, datos.manoDeObra.total)) },
-    { label: "Mano de obra", value: formatCLP(datos.manoDeObra.total) },
+    { label: `Facturado en el mes${calificadorColumna("total")}`, nota: "", value: formatCLP(datos.ventas.totalMes) },
+    { label: `Vendido al día de consulta${calificadorColumna("total")}`, nota: "", value: formatCLP(datos.ventas.acumuladoHoy) },
+    {
+      label: `Costo total del mes${calificadorColumna("mixta")}`,
+      nota: "(compras y gastos con IVA; fijos y nómina sin IVA)",
+      value: formatCLP(costoTotalConManoDeObra(datos.costos.total, datos.manoDeObra.total)),
+    },
+    { label: `Mano de obra${calificadorColumna("remuneracion")}`, nota: "", value: formatCLP(datos.manoDeObra.total) },
   ];
 
   return (
@@ -34,6 +40,12 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
         <p className="mt-1 text-xs text-muted-foreground">
           Cierre de mes: total facturado al último día del período.
         </p>
+        <div className="mt-2">
+          <AmountBasis
+            base="mixta"
+            nota="Compras y gastos: total con IVA. Costos fijos y mano de obra: sin IVA. Obras: importes del dominio Obras."
+          />
+        </div>
       </div>
 
       <ReportNav active="/facturas/reportes/estructura-costos" />
@@ -43,6 +55,7 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
         {kpis.map((kpi) => (
           <div key={kpi.label} className={`${cardClass} p-4`}>
             <p className="text-xs text-muted-foreground">{kpi.label}</p>
+            {kpi.nota ? <p className="mt-0.5 text-[10px] text-muted-foreground">{kpi.nota}</p> : null}
             <p className="tabular mt-1 text-xl font-bold">{kpi.value}</p>
           </div>
         ))}
@@ -75,7 +88,7 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
                   {s.clave} <span className="font-normal">({s.etiqueta})</span>
                 </th>
               ))}
-              <th scope="col" className="px-4 py-2 text-right font-medium">Total</th>
+              <th scope="col" className="px-4 py-2 text-right font-medium">Total{calificadorColumna("mixta")}</th>
               <th scope="col" className="px-4 py-2 text-right font-medium">Docs.</th>
             </tr>
           </thead>
@@ -113,7 +126,7 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
           <thead>
             <tr className="border-b border-border text-xs text-muted-foreground">
               <th scope="col" className="px-4 py-2 text-left font-medium">Trabajador</th>
-              <th scope="col" className="px-4 py-2 text-right font-medium">Total</th>
+              <th scope="col" className="px-4 py-2 text-right font-medium">Total{calificadorColumna("remuneracion")}</th>
             </tr>
           </thead>
           <tbody>
@@ -136,6 +149,7 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
           <h2 className="font-semibold">Costo y utilidad por obra</h2>
           <p className="text-xs text-muted-foreground">
             Facturado = estados de pago aprobados, facturados o pagados. Costo acumulado = CostoObra real.
+            Importes (Obra): Costo del mes, Costo acumulado, Facturado y Utilidad provienen del dominio Obras.
           </p>
         </div>
         <table className="w-full text-sm">
@@ -144,7 +158,7 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
               <th scope="col" className="px-4 py-2 text-left font-medium">Obra</th>
               <th scope="col" className="px-4 py-2 text-right font-medium">Costo del mes</th>
               <th scope="col" className="px-4 py-2 text-right font-medium">Costo acumulado</th>
-              <th scope="col" className="px-4 py-2 text-right font-medium">Facturado</th>
+              <th scope="col" className="px-4 py-2 text-right font-medium">Facturado (estados de pago)</th>
               <th scope="col" className="px-4 py-2 text-right font-medium">Utilidad</th>
             </tr>
           </thead>
@@ -201,7 +215,10 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
         </section>
       </div>
 
-      <FixedCostsPanel fijos={datos.fijos} writable={writable} />
+      <div className="flex flex-col gap-2">
+        <AmountBasis base="neto" nota="Monto (sin IVA): los costos fijos se registran sin IVA." />
+        <FixedCostsPanel fijos={datos.fijos} writable={writable} />
+      </div>
     </div>
   );
 }

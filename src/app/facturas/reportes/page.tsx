@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AmountBasis } from "@/components/amount-basis";
 import { MonthlyBarsChart, RankBars } from "@/components/charts";
 import { requireContext } from "@/lib/auth";
 import { formatCLP, formatPeriod, currentPeriod, monthRange } from "@/lib/money";
@@ -89,21 +90,24 @@ export default async function ReportsPage(props: PageProps<"/facturas/reportes">
 
       <section className={cardClass + " p-5"}>
         <h2 className="font-semibold">KPIs de gestión</h2>
+        <div className="mt-1">
+          <AmountBasis base="mixta" nota="Cada indicador declara si su importe es neto o incluye IVA." />
+        </div>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-sm text-muted-foreground">Ventas netas (firmadas)</dt>
+            <dt className="text-sm text-muted-foreground">Ventas netas (sin IVA)</dt>
             <dd className="text-lg font-semibold tabular">{formatCLP(ventasNetas)}</dd>
           </div>
           <div>
-            <dt className="text-sm text-muted-foreground">Compras netas</dt>
+            <dt className="text-sm text-muted-foreground">Compras netas (sin IVA)</dt>
             <dd className="text-lg font-semibold tabular">{formatCLP(comprasNetas)}</dd>
           </div>
           <div>
-            <dt className="text-sm text-muted-foreground">Gastos totales</dt>
+            <dt className="text-sm text-muted-foreground">Gastos totales (con IVA)</dt>
             <dd className="text-lg font-semibold tabular">{formatCLP(gastosNetos)}</dd>
           </div>
           <div>
-            <dt className="text-sm text-muted-foreground">Margen bruto</dt>
+            <dt className="text-sm text-muted-foreground">Margen bruto (bases mixtas)</dt>
             <dd className={"text-lg font-semibold tabular " + (margenBruto >= 0 ? "text-success" : "text-danger")}>
               {formatCLP(margenBruto)}
             </dd>
@@ -125,13 +129,17 @@ export default async function ReportsPage(props: PageProps<"/facturas/reportes">
             <dd className="text-lg font-semibold tabular">{libroC.rows.length}</dd>
           </div>
         </dl>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Margen bruto = ventas netas (sin IVA) − compras netas (sin IVA) − gastos totales (con IVA).
+          Bases mixtas: no es un resultado tributario.
+        </p>
       </section>
 
       <section className={`${cardClass} p-5`}>
         <div className="border-b border-border pb-3">
           <h2 className="font-semibold">Ventas, compras y gastos por mes</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Últimos 12 meses. Las notas de crédito se muestran en negativo.
+            Últimos 12 meses. Totales con IVA. Las notas de crédito se muestran en negativo.
           </p>
         </div>
         <div className="mt-5">
@@ -143,11 +151,11 @@ export default async function ReportsPage(props: PageProps<"/facturas/reportes">
         <h2 className="font-semibold">Estado de pagos</h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
-            <dt className="text-sm text-muted-foreground">Por cobrar</dt>
+            <dt className="text-sm text-muted-foreground">Por cobrar (con IVA, menos retención)</dt>
             <dd className="text-lg font-semibold tabular">{formatCLP(pending.porCobrar)}</dd>
           </div>
           <div>
-            <dt className="text-sm text-muted-foreground">Por pagar</dt>
+            <dt className="text-sm text-muted-foreground">Por pagar (con IVA, menos retención)</dt>
             <dd className="text-lg font-semibold tabular">{formatCLP(pending.porPagar)}</dd>
           </div>
           <div>
@@ -166,7 +174,7 @@ export default async function ReportsPage(props: PageProps<"/facturas/reportes">
       </section>
 
       <section className={`${cardClass} p-5`}>
-        <h2 className="font-semibold">Top 5 clientes del período (por facturación)</h2>
+        <h2 className="font-semibold">Top 5 clientes del período (por facturación, total con IVA)</h2>
         <p className="mb-4 mt-0.5 text-xs text-muted-foreground">
           El monto y el nombre van escritos; la barra solo ordena la comparación.
         </p>
