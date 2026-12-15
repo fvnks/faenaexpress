@@ -315,6 +315,7 @@ const groups: SidebarGroup[] = [
           { href: "/facturas/reportes/ventas-por-area", label: "Ventas por área" },
           { href: "/facturas/reportes/centros-costo", label: "Centros de costo" },
           { href: "/facturas/reportes/comparador-mensual", label: "Comparador mensual" },
+          { href: "/facturas/reportes/estructura-costos", label: "Estructura de costos" },
         ],
       },
       { href: "/facturas/auditoria", label: "Auditoría", section: "auditoria", icon: "auditoria" },
