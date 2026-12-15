@@ -14,3 +14,7 @@ test("la plantilla propia imprime el cuerpo estándar cuando no hay layout de Ex
 test("el recuadro de vencimiento usa la fecha de vencimiento, no la de pago", () => {
   assert.ok(!plantilla.includes('meta.push(["Vence", invoiceData.paymentDue])'));
 });
+
+test("la plantilla no importa tipos de paquetes transitivos", () => {
+  assert.ok(!plantilla.includes('@react-pdf/types'));
+});

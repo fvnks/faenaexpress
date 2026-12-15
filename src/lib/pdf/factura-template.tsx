@@ -3,7 +3,6 @@
 // acento cobre, montos monoespaciados y estado con color + texto.
 
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import type { Style } from "@react-pdf/types";
 
 import { formatCLP } from "@/lib/money";
 import { PDF_FONT_FAMILY, PDF_FONT_FILES } from "@/lib/pdf/fonts";
@@ -376,7 +375,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
     x: number;
     y: number;
   }) => {
-    const posicion: Style = { position: "absolute", left: campo.x, top: campo.y };
+    const posicion = { position: "absolute" as const, left: campo.x, top: campo.y };
 
     if (campo.key === "mostrarItems") {
       return (
@@ -442,7 +441,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
 
     return (
       <View key={campo.key} style={posicion}>
-        <Text style={campo.style as Style}>{campo.texto}</Text>
+        <Text style={campo.style as never}>{campo.texto}</Text>
       </View>
     );
   };
