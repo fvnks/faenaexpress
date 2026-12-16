@@ -1,13 +1,11 @@
 import Link from "next/link";
 
-import { countPlatformAudit, queryPlatformAudit } from "@/lib/platform-audit";
+import { AUDIT_ACTIONS, countPlatformAudit, PLATFORM_LEVELS, queryPlatformAudit } from "@/lib/platform-audit";
 import { requirePlatformStaff } from "@/lib/platform";
 import { cardClass, controlClass, secondaryButtonClass } from "@/lib/ui";
 import type { AuditAction, PlatformLevel } from "@/generated/prisma/client";
 
 const POR_PAGINA = 50;
-const ACCIONES: AuditAction[] = ["CREATE", "UPDATE", "DELETE", "IMPORT"];
-const NIVELES: PlatformLevel[] = ["SUPPORT", "OPERATOR", "OWNER"];
 const ENTIDADES = ["User", "Organization", "Company", "School", "Obra", "Plan", "Subscription", "Module", "Impersonation"];
 
 const una = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
@@ -25,8 +23,8 @@ export default async function AdminAuditoriaPage(props: PageProps<"/admin/audito
   const hastaRaw = una(sp.hasta);
   const pagina = Math.max(1, Number(una(sp.pagina)) || 1);
 
-  const accion = ACCIONES.includes(accionRaw as AuditAction) ? (accionRaw as AuditAction) : undefined;
-  const nivel = NIVELES.includes(nivelRaw as PlatformLevel) ? (nivelRaw as PlatformLevel) : undefined;
+  const accion = AUDIT_ACTIONS.includes(accionRaw as AuditAction) ? (accionRaw as AuditAction) : undefined;
+  const nivel = PLATFORM_LEVELS.includes(nivelRaw as PlatformLevel) ? (nivelRaw as PlatformLevel) : undefined;
   const desde = dia(desdeRaw);
   const hasta = dia(hastaRaw, true);
   const filtros = {
@@ -71,14 +69,14 @@ export default async function AdminAuditoriaPage(props: PageProps<"/admin/audito
           Acción
           <select name="accion" defaultValue={accion ?? ""} className={controlClass + " w-32"}>
             <option value="">Todas</option>
-            {ACCIONES.map((a) => <option key={a} value={a}>{a}</option>)}
+            {AUDIT_ACTIONS.map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           Nivel
           <select name="nivel" defaultValue={nivel ?? ""} className={controlClass + " w-32"}>
             <option value="">Todos</option>
-            {NIVELES.map((n) => <option key={n} value={n}>{n}</option>)}
+            {PLATFORM_LEVELS.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">

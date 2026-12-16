@@ -42,6 +42,9 @@ export async function recordPlatformAudit(
   }
 }
 
+export const AUDIT_ACTIONS = ["CREATE", "UPDATE", "DELETE", "IMPORT"] as const satisfies readonly AuditAction[];
+export const PLATFORM_LEVELS = ["SUPPORT", "OPERATOR", "OWNER"] as const satisfies readonly PlatformLevel[];
+
 export type PlatformAuditFilters = {
   q?: string;
   action?: AuditAction;
@@ -55,7 +58,7 @@ export type PlatformAuditFilters = {
 };
 
 /** Filtros compartidos por la vista global y la exportación CSV. */
-export function platformAuditWhere(f: PlatformAuditFilters): Prisma.PlatformAuditWhereInput {
+function platformAuditWhere(f: PlatformAuditFilters): Prisma.PlatformAuditWhereInput {
   const where: Prisma.PlatformAuditWhereInput = {};
   if (f.organizationId) where.organizationId = f.organizationId;
   if (f.action) where.action = f.action;

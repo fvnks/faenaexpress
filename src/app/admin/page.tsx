@@ -4,7 +4,8 @@ import { DateRangeFilter } from "@/components/date-range-filter";
 import { db } from "@/lib/db";
 import { formatCLP, formatDate } from "@/lib/money";
 import { requirePlatformStaff } from "@/lib/platform";
-import { activeImpersonations, listPlatformAuditRecent, listOrganizations, moduleSummary, platformOverview } from "@/lib/platform-queries";
+import { activeImpersonations, listOrganizations, moduleSummary, platformOverview } from "@/lib/platform-queries";
+import { queryPlatformAudit } from "@/lib/platform-audit";
 import { listPlans } from "@/lib/plans";
 import { cardClass } from "@/lib/ui";
 
@@ -30,7 +31,7 @@ export default async function AdminDashboardPage(props: PageProps<"/admin">) {
   const [overview, orgs, audit, openSessions, modulos, planes, porCobrar, vencidas, cobrado, suscripciones, altas] = await Promise.all([
     platformOverview(),
     listOrganizations(),
-    listPlatformAuditRecent(8),
+    queryPlatformAudit({ limit: 8 }),
     activeImpersonations(),
     moduleSummary(),
     listPlans(),

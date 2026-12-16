@@ -1,34 +1,13 @@
 import Link from "next/link";
-import type { AuditAction } from "@/generated/prisma/client";
 import { SelectDropdown } from "@/components/select-dropdown";
 import { requireContext } from "@/lib/auth";
 import { listAuditLogs } from "@/lib/audit";
+import { AUDIT_ACTIONS } from "@/lib/platform-audit";
 import { auditActionLabels, entityTypeLabels } from "@/lib/labels";
 import { cardClass, controlClass, labelClass } from "@/lib/ui";
 
-const entityTypes = [
-  "Purchase",
-  "Sale",
-  "Expense",
-  "DispatchGuide",
-  "Partner",
-  "Category",
-  "Area",
-  "Salesperson",
-  "Payer",
-  "Product",
-  "StockMovement",
-  "StockCount",
-  "Worker",
-  "Remuneration",
-  "Company",
-  "Membership",
-  "User",
-  "ProductStock",
-  "Warehouse",
-  "CommissionAssignment",
-];
-const actions: AuditAction[] = ["CREATE", "UPDATE", "DELETE", "IMPORT"];
+const entityTypes = Object.keys(entityTypeLabels).sort((a, b) => entityTypeLabels[a].localeCompare(entityTypeLabels[b], "es"));
+const actions = AUDIT_ACTIONS;
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 

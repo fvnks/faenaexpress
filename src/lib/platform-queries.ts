@@ -343,9 +343,3 @@ export async function activeImpersonations() {
   }));
 }
 
-export async function listPlatformAuditRecent(limit = 30) {
-  return db.platformAudit.findMany({
-    orderBy: { createdAt: "desc" },
-    take: limit,
-  });
-}

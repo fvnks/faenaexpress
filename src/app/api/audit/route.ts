@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 
-import { requireUser } from "@/lib/auth";
+import { getActiveMembership, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getActiveMembership } from "@/lib/auth";
 
 /** Historial de auditoría de un documento, limitado a la empresa activa. */
 export async function GET(request: Request) {
-  const user = await requireUser();
+  await requireUser();
   const active = await getActiveMembership();
   if (!active) return NextResponse.json({ events: [] });
 

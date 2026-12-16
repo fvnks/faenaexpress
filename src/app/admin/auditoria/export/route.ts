@@ -2,16 +2,14 @@ import type { AuditAction, PlatformLevel } from "@/generated/prisma/client";
 
 import { csvDate, csvResponse, toCsv } from "@/lib/csv";
 import { requirePlatformStaff } from "@/lib/platform";
-import { queryPlatformAudit } from "@/lib/platform-audit";
+import { AUDIT_ACTIONS, PLATFORM_LEVELS, queryPlatformAudit } from "@/lib/platform-audit";
 
-const ACCIONES: AuditAction[] = ["CREATE", "UPDATE", "DELETE", "IMPORT"];
-const NIVELES: PlatformLevel[] = ["SUPPORT", "OPERATOR", "OWNER"];
 
 export async function GET(request: Request) {
   await requirePlatformStaff("SUPPORT");
   const sp = new URL(request.url).searchParams;
-  const accion = ACCIONES.includes(sp.get("accion") as AuditAction) ? (sp.get("accion") as AuditAction) : undefined;
-  const nivel = NIVELES.includes(sp.get("nivel") as PlatformLevel) ? (sp.get("nivel") as PlatformLevel) : undefined;
+  const accion = AUDIT_ACTIONS.includes(sp.get("accion") as AuditAction) ? (sp.get("accion") as AuditAction) : undefined;
+  const nivel = PLATFORM_LEVELS.includes(sp.get("nivel") as PlatformLevel) ? (sp.get("nivel") as PlatformLevel) : undefined;
   const desdeRaw = sp.get("desde") ?? "";
   const hastaRaw = sp.get("hasta") ?? "";
 

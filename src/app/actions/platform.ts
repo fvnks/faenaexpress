@@ -11,7 +11,7 @@ import {
   deleteImpersonationSession,
   getImpersonationContext,
 } from "@/lib/impersonation";
-import { recordPlatformAudit } from "@/lib/platform-audit";
+import { PLATFORM_LEVELS, recordPlatformAudit } from "@/lib/platform-audit";
 import { clearPendingInvite, setPendingInvite } from "@/lib/platform-invite";
 import { setOrganizationModule, syncPlanModules } from "@/lib/org-module-state";
 import { slugUnicoParaColegio } from "@/lib/school-slug-store";
@@ -947,7 +947,6 @@ export async function createInvitationFromAdmin(
   return { ok: true, url };
 }
 
-const PLATFORM_LEVELS = ["SUPPORT", "OPERATOR", "OWNER"] as const;
 type PlatformLevelValue = (typeof PLATFORM_LEVELS)[number];
 
 /**
