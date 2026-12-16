@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     paddingBottom: 76,
   },
-  top: { backgroundColor: "#0D0D0D", paddingHorizontal: 36, paddingTop: 30, paddingBottom: 0 },
+  top: { backgroundColor: "#FFFFFF", paddingHorizontal: 36, paddingTop: 30, paddingBottom: 0 },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   brand: { flexDirection: "row", gap: 8, alignItems: "center", maxWidth: "55%" },
   mark: {

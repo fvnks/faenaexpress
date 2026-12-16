@@ -1,21 +1,22 @@
 /**
  * Colores predeterminados de la plantilla de factura comercial.
- * Se almacenan en configuracion de la plantilla y se usan al renderizar el PDF.
- * Permiten cambiar los elementos decorativos (franja negra, línea divisoria, acento, etc.)
+ * Se almacenan en configuración de la plantilla y se usan al renderizar el PDF.
+ * Permiten cambiar los elementos decorativos (franja superior, línea divisoria, acento, etc.)
  */
+
 export const COLORES_PREDETERMINADOS: Record<string, string> = {
-  // Franja superior negro mate
-  colorFranjaSuperior: "#0D0D0D",
+  // Franja superior en blanco, con texto oscuro para contraste.
+  colorFranjaSuperior: "#FFFFFF",
   // Línea divisoria bajo la franja (acento cobre)
   colorLineaDivisoria: "#C45A2A",
   // Texto de la marca en la franja
-  colorTextoMarca: "#F0F0F0",
+  colorTextoMarca: "#161616",
   // Meta de la marca en la franja
-  colorMetaMarca: "#9A9A9A",
+  colorMetaMarca: "#6B6B6B",
   // Título del documento en la franja
-  colorTituloDocumento: "#F0F0F0",
+  colorTituloDocumento: "#161616",
   // Meta del documento en la franja
-  colorMetaDocumento: "#E8E8E8",
+  colorMetaDocumento: "#4A4A4A",
   // Fondo del cuerpo
   colorFondoCuerpo: "#FFFFFF",
   // Color de los bordes de campos
@@ -35,12 +36,25 @@ export const COLORES_PREDETERMINADOS: Record<string, string> = {
 };
 
 /**
- * Devuelve un color de plantilla, con fallback al predeterminado.
+ * La franja superior siempre se imprime en blanco con texto oscuro. Las
+ * plantillas guardadas antes de este cambio tenían la franja negra guardada
+ * en su JSON; estos cinco colores se fijan aquí para que compras y ventas
+ * salgan igual sin migrar datos.
  */
+const COLORES_FIJOS: Record<string, string> = {
+  colorFranjaSuperior: COLORES_PREDETERMINADOS.colorFranjaSuperior,
+  colorTextoMarca: COLORES_PREDETERMINADOS.colorTextoMarca,
+  colorMetaMarca: COLORES_PREDETERMINADOS.colorMetaMarca,
+  colorTituloDocumento: COLORES_PREDETERMINADOS.colorTituloDocumento,
+  colorMetaDocumento: COLORES_PREDETERMINADOS.colorMetaDocumento,
+};
+
+/** Devuelve un color de plantilla, con fallback al predeterminado. */
 export function obtenerColorPlantilla(
   configuracion: Record<string, unknown>,
   clave: string,
 ): string {
+  if (clave in COLORES_FIJOS) return COLORES_FIJOS[clave];
   const valor = configuracion[clave];
   return typeof valor === "string" && valor.length > 0
     ? valor
