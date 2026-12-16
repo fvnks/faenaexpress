@@ -41,9 +41,8 @@ const styles = StyleSheet.create({
   },
   brandName: { color: "#F0F0F0", fontSize: 11, fontWeight: 700 },
   brandMeta: { color: "#9A9A9A", fontSize: 7.5, fontFamily: "Courier", marginTop: 2 },
-  docTitle: { color: "#F0F0F0", fontSize: 11, fontWeight: 700, textAlign: "right", maxWidth: "45%" },
-  docFolio: { color: "#F0F0F0", fontSize: 20, fontWeight: 700, fontFamily: "Courier", textAlign: "right" },
-  docFecha: { color: "#E8E8E8", fontSize: 20, fontFamily: "Courier", textAlign: "right", marginTop: 2 },
+  docTitle: { color: "#161616", fontSize: 12, letterSpacing: 2, fontWeight: 700, textAlign: "right", maxWidth: "45%" },
+  docFolio: { color: "#C45A2A", fontSize: 24, fontWeight: 700, fontFamily: "Courier", textAlign: "right" },
   rule: { height: 3, backgroundColor: "#C45A2A", marginTop: 26 },
   body: { paddingHorizontal: 36, paddingTop: 32 },
   parties: { flexDirection: "row", justifyContent: "space-between", gap: 32 },
@@ -56,10 +55,10 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: "#DCDCDC", borderRadius: 3,
     padding: 14, marginTop: 14, width: "100%",
   },
-  metaRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3 },
+  metaCelda: { width: "30%", paddingVertical: 1 },
   metaBoxAncho: {
     borderWidth: 1, borderColor: "#DCDCDC", borderRadius: 3,
-    padding: 10, marginTop: 12, width: "100%",
+    padding: 6, marginTop: 8, width: "100%",
     flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between",
   },
   metaKey: { fontSize: 7, color: "#6B6B6B", textTransform: "uppercase", letterSpacing: 0.6 },
@@ -155,10 +154,6 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
     visible("mostrarTelefono") ? emisor.phone : null,
     visible("mostrarCorreo") ? emisor.email : null,
   ].filter(Boolean).join("\n");
-  const brandMeta = [
-    visible("mostrarRUT") && emisor.vatNo ? emisor.vatNo : null,
-    visible("mostrarDireccion") ? emisor.notes : null,
-  ].filter(Boolean).join(" · ");
   const receptorNombre = visible("mostrarReceptor") ? receptor.name : "";
   const receptorMeta = [
     visible("mostrarRUTReceptor") && receptor.vatNo ? `RUT ${receptor.vatNo}` : null,
@@ -170,6 +165,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
 
   const meta: Array<[string, string]> = [];
   const fechaVencimiento = invoiceData.erpFooterDueDate ?? invoiceData.paymentDue ?? "";
+  if (emisor.vatNo && visible("mostrarRUT")) meta.push(["RUT emisor", `RUT ${emisor.vatNo}`]);
   if (visible("mostrarFechaVencimiento") && fechaVencimiento) meta.push(["Vence", fechaVencimiento]);
   if (invoiceData.paymentMethod && visible("mostrarFormaPago")) meta.push(["Pago", invoiceData.paymentMethod]);
   if (invoiceData.erpVendedor && visible("mostrarVendedor")) meta.push(["Vendedor", invoiceData.erpVendedor]);
@@ -362,9 +358,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
   const colorFranja = obtenerColorPlantilla(config, "colorFranjaSuperior");
   const colorLinea = obtenerColorPlantilla(config, "colorLineaDivisoria");
   const colorTextoMarca = obtenerColorPlantilla(config, "colorTextoMarca");
-  const colorMetaMarca = obtenerColorPlantilla(config, "colorMetaMarca");
   const colorTituloDoc = obtenerColorPlantilla(config, "colorTituloDocumento");
-  const colorMetaDoc = obtenerColorPlantilla(config, "colorMetaDocumento");
   const colorPie = obtenerColorPlantilla(config, "colorPie");
   const colorFondoCuerpo = obtenerColorPlantilla(config, "colorFondoCuerpo");
   const colorTextoPie = obtenerColorPlantilla(config, "colorTextoPie");
@@ -472,18 +466,16 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
               ) : (
                 <Text style={{ ...styles.mark, backgroundColor: colorLinea }}>{esCompra ? "P" : "Y"}</Text>
               )}
-              {emisorNombre || brandMeta ? (
+                {emisorNombre ? (
                 <View>
                   {emisorNombre ? <Text style={{ ...styles.brandName, color: colorTextoMarca }}>{emisorNombre}</Text> : null}
-                  {brandMeta ? <Text style={{ ...styles.brandMeta, color: colorMetaMarca }}>{brandMeta}</Text> : null}
                 </View>
               ) : null}
             </View>
-            {titulo || folio || fecha ? (
+            {titulo || folio ? (
               <View>
                 {titulo ? <Text style={{ ...styles.docTitle, color: colorTituloDoc }}>{titulo.toUpperCase()}</Text> : null}
                 {folio ? <Text style={{ ...styles.docFolio, color: colorTituloDoc }}>{folio}</Text> : null}
-                {fecha ? <Text style={{ ...styles.docFecha, color: colorMetaDoc }}>{fecha}</Text> : null}
               </View>
             ) : null}
           </View>
@@ -516,7 +508,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
         {meta.length > 0 ? (
           <View style={[styles.metaBoxAncho, { borderColor: colorBordeTabla }]}>
             {meta.map(([clave, valor]) => (
-              <View key={clave} style={{ width: "30%", paddingVertical: 2 }}>
+<View key={clave} style={styles.metaCelda}>
                 <Text style={[styles.metaKey, { color: colorEtiqueta }]}>{clave}</Text>
                 <Text style={[styles.metaVal, { color: colorValor, textAlign: "left" }]}>{valor}</Text>
               </View>
