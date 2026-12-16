@@ -41,8 +41,9 @@ const styles = StyleSheet.create({
   },
   brandName: { color: "#F0F0F0", fontSize: 11, fontWeight: 700 },
   brandMeta: { color: "#9A9A9A", fontSize: 7.5, fontFamily: "Courier", marginTop: 2 },
-  docTitle: { color: "#F0F0F0", fontSize: 15, fontWeight: 700, textAlign: "right", maxWidth: "45%" },
-  docMeta: { color: "#E8E8E8", fontSize: 10, fontFamily: "Courier", textAlign: "right", marginTop: 4 },
+  docTitle: { color: "#F0F0F0", fontSize: 11, fontWeight: 700, textAlign: "right", maxWidth: "45%" },
+  docFolio: { color: "#F0F0F0", fontSize: 20, fontWeight: 700, fontFamily: "Courier", textAlign: "right" },
+  docFecha: { color: "#E8E8E8", fontSize: 20, fontFamily: "Courier", textAlign: "right", marginTop: 2 },
   rule: { height: 3, backgroundColor: "#C45A2A", marginTop: 26 },
   body: { paddingHorizontal: 36, paddingTop: 32 },
   parties: { flexDirection: "row", justifyContent: "space-between", gap: 32 },
@@ -56,6 +57,11 @@ const styles = StyleSheet.create({
     padding: 14, marginTop: 14, width: "100%",
   },
   metaRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3 },
+  metaBoxAncho: {
+    borderWidth: 1, borderColor: "#DCDCDC", borderRadius: 3,
+    padding: 10, marginTop: 12, width: "100%",
+    flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between",
+  },
   metaKey: { fontSize: 7, color: "#6B6B6B", textTransform: "uppercase", letterSpacing: 0.6 },
   metaVal: { fontSize: 8, fontFamily: "Courier", textAlign: "right" },
   table: { marginTop: 34 },
@@ -119,7 +125,6 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
   const titulo = visible("mostrarTipoDocumento") ? tituloOriginal : "";
   const folio = visible("mostrarFolio") ? invoiceData.invoiceNumberObject?.value ?? "" : "";
   const fecha = visible("mostrarFechaEmision") ? invoiceData.dateOfIssue : "";
-  const docMeta = [folio, fecha].filter(Boolean).join(" · ");
 
   const retention = invoiceData.erpRetentionAmount ?? 0;
   const exento = invoiceData.erpExemptAmount ?? 0;
@@ -170,7 +175,8 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
   if (invoiceData.erpVendedor && visible("mostrarVendedor")) meta.push(["Vendedor", invoiceData.erpVendedor]);
   if (invoiceData.erpOrdenCompra && visible("mostrarReferencias")) meta.push(["OC", invoiceData.erpOrdenCompra]);
   if (invoiceData.erpHesNumber && visible("mostrarHES")) meta.push(["HES", invoiceData.erpHesNumber]);
-  if (folio) meta.push(["Folio", folio]);
+  const guia = invoiceData.erpGuiaDespachoFolio ?? invoiceData.erpGuiaDespacho ?? "";
+  if (guia && visible("mostrarGuiaDespachoFolio")) meta.push(["Guía", guia]);
 
   // La franja inferior habla de vencimiento (el pie del vendor hace lo mismo):
   // si se ocultó la fecha de vencimiento, cae a la de emisión.
@@ -414,6 +420,7 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
             ))}
           </View>
         </View>
+
       );
     }
 
@@ -472,10 +479,11 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
                 </View>
               ) : null}
             </View>
-            {titulo || docMeta ? (
+            {titulo || folio || fecha ? (
               <View>
                 {titulo ? <Text style={{ ...styles.docTitle, color: colorTituloDoc }}>{titulo.toUpperCase()}</Text> : null}
-                {docMeta ? <Text style={{ ...styles.docMeta, color: colorMetaDoc }}>{docMeta}</Text> : null}
+                {folio ? <Text style={{ ...styles.docFolio, color: colorTituloDoc }}>{folio}</Text> : null}
+                {fecha ? <Text style={{ ...styles.docFecha, color: colorMetaDoc }}>{fecha}</Text> : null}
               </View>
             ) : null}
           </View>
@@ -502,18 +510,19 @@ export function FacturaPdfTemplate({ invoiceData }: { invoiceData: InvoiceData }
                     </View>
                   ) : null}
 
-                  {meta.length > 0 ? (
-                    <View style={[styles.metaBox, { borderColor: colorBordeTabla }]}>
-                      {meta.map(([clave, valor]) => (
-                        <View key={clave} style={styles.metaRow}>
-                          <Text style={[styles.metaKey, { color: colorEtiqueta }]}>{clave}</Text>
-                          <Text style={[styles.metaVal, { color: colorValor }]}>{valor}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  ) : null}
                 </View>
               </View>
+
+        {meta.length > 0 ? (
+          <View style={[styles.metaBoxAncho, { borderColor: colorBordeTabla }]}>
+            {meta.map(([clave, valor]) => (
+              <View key={clave} style={{ width: "30%", paddingVertical: 2 }}>
+                <Text style={[styles.metaKey, { color: colorEtiqueta }]}>{clave}</Text>
+                <Text style={[styles.metaVal, { color: colorValor, textAlign: "left" }]}>{valor}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
 
               {items.length > 0 ? (
                 <View style={styles.table}>
