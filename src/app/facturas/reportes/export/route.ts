@@ -19,26 +19,40 @@ export async function GET(request: Request) {
     topClients(ctx.company.id, range, 5),
   ]);
 
+  // Mismo orden y mismas bases que la pantalla de resumen: primero el
+  // resultado en neto, luego el IVA y al final los saldos pendientes.
+  const ticketVenta = libroV.rows.length > 0 ? libroV.totals.net / libroV.rows.length : 0;
+  const ticketCompra = libroC.rows.length > 0 ? libroC.totals.net / libroC.rows.length : 0;
+  const resultadoBruto = libroV.totals.net - libroC.totals.net - iva.expenses.net;
+
   const workbook = createWorkbook("Resumen ejecutivo");
 
   addStyledSheet(workbook, "Resumen ejecutivo", {
     title: `${ctx.company.name} - Resumen ejecutivo`,
-    subtitle: `Período: ${formatPeriod(period)} · Moneda CLP`,
+    subtitle: `Período: ${formatPeriod(period)} · Moneda CLP · Cada cifra declara su base`,
     columns: [
       { header: "Concepto", width: 44, style: "text" },
       { header: "Valor", width: 18, style: "currency" },
     ],
     rows: [
-      ["IVA débito fiscal (ventas)", iva.debitoFiscal],
-      ["IVA crédito fiscal (compras + gastos)", iva.creditoFiscal],
-      ["IVA resultado (a pagar / remanente)", iva.ivaResultado],
-      ["Retención honorarios (ventas)", iva.sales.retention],
-      ["Ventas netas (sin IVA)", libroV.totals.net],
-      ["Compras netas (sin IVA)", libroC.totals.net],
-      ["Gastos totales (con IVA)", expenses.total],
-      ["Margen bruto (bases mixtas)", libroV.totals.net - libroC.totals.net - expenses.total],
-      ["Por cobrar (con IVA, menos retención)", pending.porCobrar],
-      ["Por pagar (con IVA, menos retención)", pending.porPagar],
+      ["01 / RESULTADO — neto, sin IVA", null],
+      [`Ventas${calificadorColumna("neto")}`, libroV.totals.net],
+      [`Compras${calificadorColumna("neto")}`, libroC.totals.net],
+      [`Gastos${calificadorColumna("neto")}`, iva.expenses.net],
+      [`Resultado bruto${calificadorColumna("neto")}`, resultadoBruto],
+      [`Gastos totales${calificadorColumna("total")}`, expenses.total],
+      ["Ticket promedio de venta", ticketVenta],
+      ["Ticket promedio de compra", ticketCompra],
+      ["Documentos de venta", libroV.rows.length],
+      ["Documentos de compra", libroC.rows.length],
+      ["02 / IVA — preparación del F29", null],
+      ["Débito fiscal (ventas)", iva.debitoFiscal],
+      ["Crédito fiscal (compras y gastos)", iva.creditoFiscal],
+      ["IVA a pagar / remanente", iva.ivaResultado],
+      ["Retención de honorarios (ventas)", iva.sales.retention],
+      ["03 / PENDIENTE — saldos a la fecha", null],
+      [`Por cobrar${calificadorColumna("saldo")}`, pending.porCobrar],
+      [`Por pagar${calificadorColumna("saldo")}`, pending.porPagar],
       ["Reembolsos pendientes", pending.reembolsosPendientes],
     ],
   });
