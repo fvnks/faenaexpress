@@ -17,6 +17,7 @@ import { saleSchema, type SaleInput } from "@/lib/validation";
 import {
   bulkFetchSaleXmlAction,
   bulkCheckSaleStatusAction,
+  fetchSaleXmlAction,
 } from "@/app/actions/defontana";
 
 export type SaleFormState = { error?: string } | undefined;
@@ -310,6 +311,16 @@ export async function markSalePaid(formData: FormData): Promise<void> {
   }
 
   const sale = await db.sale.findFirst({ where: { id, companyId: ctx.company.id } });
+  const rawArea = String(formData.get("areaId") ?? "");
+  const rawCategoria = String(formData.get("categoryId") ?? "");
+  if (rawArea && !(await db.area.findFirst({ where: { id: rawArea, companyId: ctx.company.id } }))) {
+    await setFlash("error", "El área no pertenece a esta empresa.");
+    redirect(`/facturas/ventas/${id}`);
+  }
+  if (rawCategoria && !(await db.category.findFirst({ where: { id: rawCategoria, companyId: ctx.company.id } }))) {
+    await setFlash("error", "La categoría no pertenece a esta empresa.");
+    redirect(`/facturas/ventas/${id}`);
+  }
   if (!sale) redirect("/facturas/ventas");
 
   if ((await db.payment.count({ where: { companyId: ctx.company.id, saleId: id } })) > 0) {
@@ -324,10 +335,23 @@ export async function markSalePaid(formData: FormData): Promise<void> {
       paymentDate,
       // El medio de pago es el nombre del catálogo de la empresa.
       paymentMethod: String(formData.get("paymentMethod") ?? "").trim() || "Otro",
+      ...(rawArea ? { areaId: rawArea } : {}),
+      ...(rawCategoria ? { categoryId: rawCategoria } : {}),
       ...(rawSalespersonId !== null ? { salespersonId: salespersonId || null } : {}),
     },
   });
 
+  let avisoXml = "";
+  if (!sale.xmlContent) {
+    try {
+      const xmlForm = new FormData();
+      xmlForm.set("saleId", id);
+      const xml = await fetchSaleXmlAction(undefined, xmlForm);
+      if (xml?.error) avisoXml = xml.error;
+    } catch (error) {
+      avisoXml = error instanceof Error ? error.message : "No se pudo traer el XML.";
+    }
+  }
   await recordAudit(ctx, {
     action: "UPDATE",
     entityType: "Sale",
@@ -336,7 +360,7 @@ export async function markSalePaid(formData: FormData): Promise<void> {
     changes: { status: { before: sale.status, after: "PAID" } },
   });
 
-  await setFlash("success", "Venta marcada como cobrada");
+  await setFlash(avisoXml ? "error" : "success", avisoXml ? `Venta marcada como cobrada. No se pudo traer el XML: ${avisoXml}` : "Venta marcada como cobrada");
   revalidatePath("/facturas/ventas", "page");
   revalidatePath(`/facturas/ventas/${id}`);
 }

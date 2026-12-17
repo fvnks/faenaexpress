@@ -12,6 +12,7 @@ import { NoSalespeopleHint } from "@/components/no-salespeople-hint";
 import { SaleStatusBadge } from "@/components/sale-status-badge";
 import { SortableHeader } from "@/components/sortable-header";
 import { XmlBadge } from "@/components/xml-badge";
+import { MarkPaidDialog } from "@/components/mark-paid-dialog";
 import { notaArbol, NotesToggle, NotesTreeRow, type NotaArbol } from "@/components/notes-tree";
 import { ListPreferencesMenu, rowPadding, useListPreferences } from "@/components/list-preferences";
 import { BulkEditMenu } from "@/components/bulk-edit-menu";
@@ -68,6 +69,7 @@ type Props = {
   sortDir: SortDir;
   categories?: { id: string; name: string }[];
   areas?: { id: string; name: string }[];
+  paymentMethods?: string[];
   hasDefontanaCredentials?: boolean;
   /** Las notas que anulan cada factura anulada (por folio), de `listSales`. */
   notasDeAnulaciones?: Record<string, NotaArbol[]>;
@@ -112,10 +114,11 @@ function BulkSubmitButton({ name, value, dataBulk, children, className }: { name
   );
 }
 
-export function SalesTable({ items, writable, salespeople, canManageSalespeople, params, sortKey, sortDir, hasDefontanaCredentials, notasDeAnulaciones, categories = [], areas = [] }: Props) {
+export function SalesTable({ items, writable, salespeople, canManageSalespeople, params, sortKey, sortDir, hasDefontanaCredentials, notasDeAnulaciones, categories = [], areas = [], paymentMethods = [] }: Props) {
   const [cancelModalSaleId, setCancelModalSaleId] = useState<string | null>(null);
   const [assignModalSaleId, setAssignModalSaleId] = useState<string | null>(null);
   const [assignSalespersonId, setAssignSalespersonId] = useState<string>("");
+  const [pagoModalId, setPagoModalId] = useState<string | null>(null);
   const [actionModal, setActionModal] = useState<{ saleId: string; kind: "PAID" | "CONFIRMING"; date: string } | null>(null);
   const [actionSalespersonId, setActionSalespersonId] = useState<string>("");
   const [bulkVendedorId, setBulkVendedorId] = useState<string>("");
@@ -491,7 +494,7 @@ export function SalesTable({ items, writable, salespeople, canManageSalespeople,
                         entityType="Sale"
                         onMarkPaid={() => {
                           setActionError(null);
-                          setActionModal({ saleId: sale.id, kind: "PAID", date: "" });
+setPagoModalId(sale.id);
                           setActionSalespersonId(sale.salespersonId ?? "");
                         }}
                         confirming={Boolean(sale.confirmingAt)}
@@ -598,6 +601,18 @@ export function SalesTable({ items, writable, salespeople, canManageSalespeople,
             </form>
           </div>
         </div>
+      ) : null}
+
+      {pagoModalId ? (
+        <MarkPaidDialog
+          kind="sale"
+          documentId={pagoModalId}
+          etiqueta={items.find((sale) => sale.id === pagoModalId)?.partner.name ?? ""}
+          areas={areas.map((area) => ({ id: area.id, nombre: area.name }))}
+          categories={categories.map((categoria) => ({ id: categoria.id, nombre: categoria.name }))}
+          methods={paymentMethods}
+          onClose={() => setPagoModalId(null)}
+        />
       ) : null}
 
       {actionModal && actionModalSale ? (

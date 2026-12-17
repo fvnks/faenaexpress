@@ -13,7 +13,9 @@ import { PurchaseRowGroup } from "@/app/facturas/compras/purchase-row-group";
 import { SortableHeader } from "@/components/sortable-header";
 import { SyncSiiMenu } from "@/components/sync-sii-menu";
 import { canWrite, requireContext } from "@/lib/auth";
-import { listCategories } from "@/lib/catalogs";
+import { listAreas, listCategories } from "@/lib/catalogs";
+import { obrasImputables } from "@/lib/obra-imputacion";
+import { paymentMethodOptions } from "@/lib/payment-methods";
 import { documentTypeLabel } from "@/lib/labels";
 import { formatCLP, todayDate } from "@/lib/money";
 import { listSuppliers } from "@/lib/partners";
@@ -49,10 +51,13 @@ export default async function PurchasesPage(props: PageProps<"/facturas/compras"
   const fechaSort = sortHref("/facturas/compras", searchParams, "fecha", sortKey, sortDir);
   const estadoSort = sortHref("/facturas/compras", searchParams, "estado", sortKey, sortDir);
   const totalSort = sortHref("/facturas/compras", searchParams, "total", sortKey, sortDir);
-  const [suppliers, categories, savedViews] = await Promise.all([
+  const [suppliers, categories, savedViews, areas, obras, methods] = await Promise.all([
     listSuppliers(ctx.company.id),
     listCategories(ctx.company.id),
     listSavedViews("compras"),
+    listAreas(ctx.company.id),
+    obrasImputables(),
+    paymentMethodOptions(ctx.company.id),
   ]);
   const { items, totals, page, pageCount } = await listPurchases(ctx.company.id, filters);
   // Las notas que ajustan cada compra de ESTA página: se cruzan por folio
@@ -286,6 +291,10 @@ export default async function PurchasesPage(props: PageProps<"/facturas/compras"
                     writable={writable}
                     hasDefontanaCredentials={hasDefontanaCredentials}
                     today={today}
+                    areas={areas}
+                    categories={categories}
+                    obras={obras}
+                    methods={methods}
                   />
                 ))}
               </tbody>

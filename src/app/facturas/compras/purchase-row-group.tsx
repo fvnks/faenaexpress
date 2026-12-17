@@ -1,4 +1,5 @@
 "use client";
+import { MarkPaidDialog } from "@/components/mark-paid-dialog";
 
 // Fila de la lista de compras + el árbol desplegable de sus notas asignadas.
 //
@@ -39,6 +40,10 @@ type Props = {
   writable: boolean;
   hasDefontanaCredentials: boolean;
   today: Date;
+  areas?: { id: string; name: string }[];
+  categories?: { id: string; name: string }[];
+  obras?: { id: string; name: string }[];
+  methods?: string[];
 };
 
 // Fecha de vencimiento: en rojo si ya pasó y sigue pendiente, en acento si
@@ -51,8 +56,9 @@ function dueTone(dueDate: Date, status: string, today: Date): string {
   return "text-muted-foreground";
 }
 
-export function PurchaseRowGroup({ purchase, notas, writable, hasDefontanaCredentials, today }: Props) {
+export function PurchaseRowGroup({ purchase, notas, writable, hasDefontanaCredentials, today, areas = [], categories = [], obras = [], methods = [] }: Props) {
   const [abierto, setAbierto] = useState(false);
+  const [pagoModal, setPagoModal] = useState(false);
 
   return (
     <Fragment>
@@ -133,10 +139,23 @@ export function PurchaseRowGroup({ purchase, notas, writable, hasDefontanaCreden
               }}
               hasDefontanaCredentials={hasDefontanaCredentials}
               entityType="Purchase"
+              onMarkPaid={purchase.status === "PAID" ? undefined : () => setPagoModal(true)}
             />
           </td>
         ) : null}
       </tr>
+      {pagoModal ? (
+        <MarkPaidDialog
+          kind="purchase"
+          documentId={purchase.id}
+          etiqueta={purchase.partner.name}
+          areas={areas.map((area) => ({ id: area.id, nombre: area.name }))}
+          categories={categories.map((categoria) => ({ id: categoria.id, nombre: categoria.name }))}
+          obras={obras.map((obra) => ({ id: obra.id, nombre: obra.name }))}
+          methods={methods}
+          onClose={() => setPagoModal(false)}
+        />
+      ) : null}
       {abierto && notas.length > 0 ? (
         <NotesTreeRow notas={notas} scope="compra" colSpan={writable ? 8 : 6} />
       ) : null}

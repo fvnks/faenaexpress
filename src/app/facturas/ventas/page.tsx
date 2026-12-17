@@ -261,6 +261,7 @@ export default async function SalesPage(props: PageProps<"/facturas/ventas">) {
           sortDir={sortDir}
           categories={categories}
           areas={areas}
+          paymentMethods={paymentMethods}
           hasDefontanaCredentials={hasDefontanaCredentials}
           notasDeAnulaciones={notasDeAnulaciones}
         />

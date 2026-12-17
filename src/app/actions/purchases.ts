@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { fetchPurchaseXmlAction } from "@/app/actions/defontana";
 import { diffChanges, recordAudit } from "@/lib/audit";
 import { canWrite, requireContext } from "@/lib/auth";
 import { esCategoriaCombustible } from "@/lib/fuel-categories";
@@ -386,6 +387,21 @@ export async function markPurchasePaid(formData: FormData): Promise<void> {
   const paymentMethod = rawMethod || "Otro";
 
   const purchase = await db.purchase.findFirst({ where: { id, companyId: ctx.company.id } });
+  const rawArea = String(formData.get("areaId") ?? "");
+  const rawCategoria = String(formData.get("categoryId") ?? "");
+  const rawObra = String(formData.get("obraId") ?? "");
+  if (rawArea && !(await db.area.findFirst({ where: { id: rawArea, companyId: ctx.company.id } }))) {
+    await setFlash("error", "El área no pertenece a esta empresa.");
+    redirect(`/facturas/compras/${id}`);
+  }
+  if (rawCategoria && !(await db.category.findFirst({ where: { id: rawCategoria, companyId: ctx.company.id } }))) {
+    await setFlash("error", "La categoría no pertenece a esta empresa.");
+    redirect(`/facturas/compras/${id}`);
+  }
+  if (rawObra && !(await obraEsImputable(rawObra))) {
+    await setFlash("error", "No tienes acceso a esa obra.");
+    redirect(`/facturas/compras/${id}`);
+  }
   if (!purchase) redirect("/facturas/compras");
 
   // Con tarjeta se usa la fecha de emisión; no se exige fecha de pago.
@@ -409,9 +425,27 @@ export async function markPurchasePaid(formData: FormData): Promise<void> {
 
   await db.purchase.update({
     where: { id, companyId: ctx.company.id },
-    data: { status: "PAID", paymentMethod, paymentDate },
+    data: {
+      status: "PAID",
+      paymentMethod,
+      paymentDate,
+      ...(rawArea ? { areaId: rawArea } : {}),
+      ...(rawCategoria ? { categoryId: rawCategoria } : {}),
+      ...(rawObra ? { obraId: rawObra } : {}),
+    },
   });
 
+  let avisoXml = "";
+  if (!purchase.xmlContent) {
+    try {
+      const xmlForm = new FormData();
+      xmlForm.set("purchaseId", id);
+      const xml = await fetchPurchaseXmlAction(undefined, xmlForm);
+      if (xml?.error) avisoXml = xml.error;
+    } catch (error) {
+      avisoXml = error instanceof Error ? error.message : "No se pudo traer el XML.";
+    }
+  }
   await recordAudit(ctx, {
     action: "UPDATE",
     entityType: "Purchase",
@@ -420,7 +454,7 @@ export async function markPurchasePaid(formData: FormData): Promise<void> {
     changes: { status: { before: purchase.status, after: "PAID" } },
   });
 
-  await setFlash("success", "Compra marcada como pagada");
+  await setFlash(avisoXml ? "error" : "success", avisoXml ? `Compra marcada como pagada. No se pudo traer el XML: ${avisoXml}` : "Compra marcada como pagada");
   revalidatePath("/facturas/compras");
   revalidatePath(`/facturas/compras/${id}`);
   redirect(`/facturas/compras/${id}`);
