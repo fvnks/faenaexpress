@@ -129,12 +129,14 @@ export function RcvImportForm({
   companyRut,
   defaultSide = "COMPRA",
   hasStoredCredentials = false,
+  autoLoginFallo = null,
 }: {
   session: { authenticated: boolean; rut: string | null };
   currentPeriod: string;
   companyRut: string | null;
   defaultSide?: string;
   hasStoredCredentials?: boolean;
+  autoLoginFallo?: string | null;
 }) {
   const [preview, previewAction] = useActionState(previewRcvSync, undefined);
   const [confirm, confirmAction] = useActionState(confirmRcvSync, undefined);
@@ -167,6 +169,11 @@ export function RcvImportForm({
 
   return (
     <div className="flex flex-col gap-4">
+      {autoLoginFallo ? (
+        <p role="alert" className="rounded-control border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
+          El login automático del SII falló al arrancar: {autoLoginFallo}. Inicia sesión abajo con el RUT y la Clave Tributaria, o usa el botón de credenciales guardadas.
+        </p>
+      ) : null}
       {/* Estado de la sesión SII */}
       <div
         className={

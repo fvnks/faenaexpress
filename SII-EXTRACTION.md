@@ -137,3 +137,10 @@ Verifica:
 Esto es normal: el SII no permite descarga masiva de XML. Necesitas:
 - Descargar individualmente desde el portal
 - O usar servicios de terceros con acceso a MIPYME
+## Login automático al arrancar
+
+El entrypoint del contenedor ejecuta `pnpm sii:auto-login` después de `db:deploy` y del seed.
+Para cada empresa con credenciales guardadas cifradas en Configuración, abre sesión con el mismo
+login headless de la web y escribe `/app/.sii/auto-login.json` con el resultado por empresa.
+Si falla (cambio del formulario del SII, clave vencida o falta `SII_SECRET_KEY`), el deploy sigue
+y `/facturas/importar` muestra el aviso con el error para iniciar sesión a mano.

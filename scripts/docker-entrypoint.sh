@@ -48,5 +48,10 @@ node scripts/prisma-run.mjs migrate deploy
 echo "🌱 Ejecutando seed (empresa + admin)..."
 pnpm exec tsx prisma/seed.ts
 
+# Iniciar sesion del SII con las credenciales guardadas (si las hay).
+# Si el SII cambia su formulario o no hay SII_SECRET_KEY, solo avisa: el deploy sigue.
+echo "Login automatico del SII..."
+pnpm sii:auto-login || true
+
 echo "🚀 Iniciando servidor..."
 pnpm start -H 0.0.0.0

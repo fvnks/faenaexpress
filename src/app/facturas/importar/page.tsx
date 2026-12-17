@@ -5,6 +5,7 @@ import { requireContext } from "@/lib/auth";
 import { currentPeriod } from "@/lib/money";
 import { hasStoredSiiCredentials } from "@/lib/sii-credentials";
 import { readSessionStatus } from "@/lib/sii/rcv";
+import { leerEstadoAutoLogin, resultadoParaEmpresa } from "@/lib/sii/auto-login-status";
 import { cardClass } from "@/lib/ui";
 
 const templates = [
@@ -20,6 +21,11 @@ export default async function ImportPage(props: PageProps<"/facturas/importar">)
   const defaultSide = rawRcv === "VENTA" ? "VENTA" : rawRcv === "COMPRA" ? "COMPRA" : "COMPRA";
   const session = await readSessionStatus(ctx.company.id);
   const hasStoredCredentials = await hasStoredSiiCredentials(ctx.company.id);
+  const estadoAutoLogin = await leerEstadoAutoLogin();
+  const falloAutoLogin = resultadoParaEmpresa(estadoAutoLogin, ctx.company.id);
+  const autoLoginFallo = falloAutoLogin && !falloAutoLogin.ok
+    ? falloAutoLogin.error ?? "No se pudo iniciar sesi?n con las credenciales guardadas."
+    : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -39,7 +45,7 @@ export default async function ImportPage(props: PageProps<"/facturas/importar">)
           existen.
         </p>
         <div className="mt-4">
-          <RcvImportForm session={session} currentPeriod={currentPeriod()} companyRut={ctx.company.rut} defaultSide={defaultSide} hasStoredCredentials={hasStoredCredentials} />
+          <RcvImportForm session={session} currentPeriod={currentPeriod()} companyRut={ctx.company.rut} defaultSide={defaultSide} hasStoredCredentials={hasStoredCredentials} autoLoginFallo={autoLoginFallo} />
         </div>
       </section>
 
