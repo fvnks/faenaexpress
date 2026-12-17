@@ -3,9 +3,10 @@
 // Importar `db` aquí rompería el bundle del cliente.
 
 /**
- * Tarjeta de crédito o débito. En esos casos la fecha de pago del documento es
- * la misma de emisión: la tarjeta se carga el día de la compra, aunque se pague
- * después al emisor. Acepta variantes de acentos y mayúsculas del catálogo.
+ * Medios cuya fecha de pago es la fecha de emisión del documento: tarjeta de
+ * crédito o débito, CMR y Webpay. La tarjeta se carga el día de la compra,
+ * aunque se pague después al emisor. Acepta variantes de acentos y mayúsculas
+ * del catálogo.
  */
 export function esPagoConTarjeta(metodo: string | null | undefined): boolean {
   if (!metodo) return false;
@@ -14,5 +15,5 @@ export function esPagoConTarjeta(metodo: string | null | undefined): boolean {
     .replace(/[\u0300-\u036f]/g, "")
     .trim()
     .toLowerCase();
-  return /^tarjeta de (credito|debito)\b/.test(normalizado);
+  return /^tarjeta de (credito|debito)\b|^tarjeta (cmr|web\s?pay)\b|^(cmr|web\s?pay)\b/.test(normalizado);
 }

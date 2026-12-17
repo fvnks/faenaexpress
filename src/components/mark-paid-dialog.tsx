@@ -7,7 +7,7 @@ import { markPurchasePaid } from "@/app/actions/purchases";
 import { markSalePaid } from "@/app/actions/sales";
 import { useFocusTrap } from "@/components/use-focus-trap";
 import { controlClass } from "@/lib/ui";
-
+import { esPagoConTarjeta } from "@/lib/payment-card";
 type Opcion = { id: string; nombre: string };
 
 /**
@@ -22,6 +22,7 @@ export function MarkPaidDialog({
   categories,
   obras = [],
   methods,
+  fechaEmision = "",
   onClose,
 }: {
   kind: "sale" | "purchase";
@@ -31,6 +32,7 @@ export function MarkPaidDialog({
   categories: Opcion[];
   obras?: Opcion[];
   methods: string[];
+  fechaEmision?: string;
   onClose: () => void;
 }) {
   const tituloId = useId();
@@ -53,6 +55,15 @@ export function MarkPaidDialog({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  const pagoConTarjeta = esPagoConTarjeta(metodo);
+  function cambiarMetodo(valor: string) {
+    setMetodo(valor);
+    if (esPagoConTarjeta(valor) && fechaEmision) {
+      const [anio, mes, dia] = fechaEmision.slice(0, 10).split("-");
+      if (anio) setFecha(`${dia}-${mes}-${anio}`);
+    }
+  }
 
   function confirmar() {
     if (!fecha.trim()) {
@@ -102,12 +113,13 @@ export function MarkPaidDialog({
               value={fecha}
               onChange={(event) => setFecha(event.target.value)}
               placeholder="DD-MM-AAAA"
+              disabled={pagoConTarjeta}
               className={controlClass}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">¿Con qué fue pagada?</span>
-            <select value={metodo} onChange={(event) => setMetodo(event.target.value)} className={controlClass}>
+            <select value={metodo} onChange={(event) => cambiarMetodo(event.target.value)} className={controlClass}>
               {(methods.length > 0 ? methods : ["Otro"]).map((nombre) => (
                 <option key={nombre} value={nombre}>{nombre}</option>
               ))}
@@ -136,6 +148,7 @@ export function MarkPaidDialog({
               </select>
             </label>
           ) : null}
+          {pagoConTarjeta ? <p className="text-xs text-muted-foreground">Para este medio, la fecha de pago es la de emisión del XML.</p> : null}
           {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} className="rounded-control border border-border px-3 py-1.5 text-sm">

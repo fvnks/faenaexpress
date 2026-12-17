@@ -611,6 +611,7 @@ setPagoModalId(sale.id);
           areas={areas.map((area) => ({ id: area.id, nombre: area.name }))}
           categories={categories.map((categoria) => ({ id: categoria.id, nombre: categoria.name }))}
           methods={paymentMethods}
+          fechaEmision={items.find((sale) => sale.id === pagoModalId)?.date.toISOString().slice(0, 10) ?? ""}
           onClose={() => setPagoModalId(null)}
         />
       ) : null}

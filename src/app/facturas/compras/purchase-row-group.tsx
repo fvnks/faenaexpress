@@ -153,6 +153,7 @@ export function PurchaseRowGroup({ purchase, notas, writable, hasDefontanaCreden
           categories={categories.map((categoria) => ({ id: categoria.id, nombre: categoria.name }))}
           obras={obras.map((obra) => ({ id: obra.id, nombre: obra.name }))}
           methods={methods}
+          fechaEmision={purchase.date.toISOString().slice(0, 10)}
           onClose={() => setPagoModal(false)}
         />
       ) : null}

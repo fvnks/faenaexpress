@@ -9,6 +9,7 @@ import { applyBulkEdit, parseBulkChange, type BulkField } from "@/lib/bulk-edit"
 import { db } from "@/lib/db";
 import { setFlash } from "@/lib/flash";
 import { computeTotal, documentSign, formatCLP, todayDate } from "@/lib/money";
+import { esPagoConTarjeta } from "@/lib/payment-card";
 import { checkPlanLimit, incrementUsage } from "@/lib/plans";
 import { reverseStockForDocument } from "@/lib/inventory-sync";
 import { recomputeStatus, saleSettleTotal } from "@/lib/payments";
@@ -323,6 +324,9 @@ export async function markSalePaid(formData: FormData): Promise<void> {
   }
   if (!sale) redirect("/facturas/ventas");
 
+  const metodoPago = String(formData.get("paymentMethod") ?? "").trim() || "Otro";
+  const fechaPago = esPagoConTarjeta(metodoPago) ? sale.date : paymentDate;
+
   if ((await db.payment.count({ where: { companyId: ctx.company.id, saleId: id } })) > 0) {
     await setFlash("error", "Esta venta tiene abonos: administra el cobro desde su panel de abonos.");
     redirect(`/facturas/ventas/${id}`);
@@ -332,9 +336,9 @@ export async function markSalePaid(formData: FormData): Promise<void> {
     where: { id, companyId: ctx.company.id },
     data: {
       status: "PAID",
-      paymentDate,
+      paymentDate: fechaPago,
       // El medio de pago es el nombre del catálogo de la empresa.
-      paymentMethod: String(formData.get("paymentMethod") ?? "").trim() || "Otro",
+      paymentMethod: metodoPago,
       ...(rawArea ? { areaId: rawArea } : {}),
       ...(rawCategoria ? { categoryId: rawCategoria } : {}),
       ...(rawSalespersonId !== null ? { salespersonId: salespersonId || null } : {}),
