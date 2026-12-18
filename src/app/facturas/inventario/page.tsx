@@ -7,8 +7,8 @@ import { getInventoryKpis, listProducts, listWarehouses, parseProductFilters } f
 import { formatCLP } from "@/lib/money";
 import { cardClass, controlClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 import { ProductsList } from "@/app/facturas/inventario/products-list";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 const fieldRow = "flex min-w-[9rem] flex-1 flex-col gap-1.5";
 
 function Kpi({ label, value, tone }: { label: string; value: string; tone?: "warning" | "danger" }) {

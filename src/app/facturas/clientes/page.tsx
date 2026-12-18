@@ -7,8 +7,8 @@ import { canWrite, requireContext } from "@/lib/auth";
 import { PAGE_SIZE } from "@/lib/pagination";
 import { listPartners } from "@/lib/partners";
 import { cardClass, primaryButtonClass } from "@/lib/ui";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 type PageProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -34,14 +34,7 @@ export default async function CustomersPage(props: PageProps) {
 
   const hasFilters = Boolean(q || activeRaw);
 
-  // Volver a la misma lista (con filtros) tras navegar de página.
-  const currentQuery = (() => {
-    const query = new URLSearchParams();
-    if (q) query.set("q", q);
-    if (activeRaw) query.set("estado", activeRaw);
-    return query;
-  })();
-  const returnTo = currentQuery.toString() ? `/facturas/clientes?${currentQuery}` : "/facturas/clientes";
+
 
   const filterFields: FilterField[] = [
     {

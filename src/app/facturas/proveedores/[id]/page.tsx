@@ -10,8 +10,8 @@ import { formatCLP, formatDate } from "@/lib/money";
 import { parsePage } from "@/lib/pagination";
 import { getPartnerOverview } from "@/lib/partners";
 import { cardClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 // Ficha del proveedor: sus datos y el historial de compras. Es la pantalla donde
 // se responde "qué compramos, con qué factura y cuándo" sin tener que filtrar el

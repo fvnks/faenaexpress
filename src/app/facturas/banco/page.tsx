@@ -30,6 +30,7 @@ import { formatCLP, formatDate } from "@/lib/money";
 import { cardClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 
 import { SyncForm } from "./sync-form";
+import { firstParam as one } from "@/lib/search-params";
 
 // Movimientos de tarjeta: lo facturado es deuda del titular, no un cobro de
 // la empresa; se etiquetan para que no se confundan con la cuenta corriente.
@@ -41,7 +42,6 @@ const SOURCE_LABELS: Record<string, string> = {
 
 const ESTADOS: BoardState[] = ["pendientes", "sugeridos", "sin_sugerencia", "ignorados", "conciliados"];
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /** Filtros ocultos: la acción de lote se recalcula con la misma vista. */
 function FilterInputs({ filters }: { filters: BoardFilters }) {

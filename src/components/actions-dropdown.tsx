@@ -100,7 +100,6 @@ export function ActionsDropdown({
   onMarkPaid,
   confirming,
   onToggleConfirming,
-  assignSalesperson,
   onAssignSalesperson,
   onCancel,
   fetchDefontana,
@@ -116,7 +115,6 @@ export function ActionsDropdown({
   onMarkPaid?: () => void;
   confirming?: boolean;
   onToggleConfirming?: () => void;
-  assignSalesperson?: boolean;
   onAssignSalesperson?: () => void;
   onCancel?: () => void;
   fetchDefontana?: {

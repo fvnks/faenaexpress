@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 
 import { requireContext, isAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -63,15 +62,3 @@ export async function saveFacturaConfiguracion(
   }
 }
 
-/**
- * Obtiene la configuración de factura de la empresa activa.
- */
-export async function getFacturaConfiguracion() {
-  const ctx = await requireContext();
-
-  const config = await db.facturaConfiguracion.findUnique({
-    where: { companyId: ctx.company.id },
-  });
-
-  return config ?? null;
-}

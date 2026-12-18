@@ -8,8 +8,8 @@ import { stockMovementTypeLabel } from "@/lib/labels";
 import { stockMovementTypeValues } from "@/lib/validation";
 import { cardClass, controlClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 import { MovementsList } from "@/app/facturas/inventario/movimientos/movements-list";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 const fieldRow = "flex min-w-[9rem] flex-1 flex-col gap-1.5";
 
 export default async function MovimientosPage(props: PageProps<"/facturas/inventario/movimientos">) {

@@ -1,4 +1,5 @@
 import type { DocumentType } from "@/generated/prisma/client";
+import { tipoDteSii } from "@/lib/sii/document-types";
 
 /**
  * Datos para construir el PDF417 del timbre electrónico del SII.
@@ -19,18 +20,7 @@ export type Pdf417SiiParams = {
 
 /** Mapea el `DocumentType` del ERP al código de tipo DTE del SII. */
 export function tipoDocumentoASii(t: DocumentType): string {
-  switch (t) {
-    case "INVOICE":
-      return "33"; // Factura electrónica
-    case "RECEIPT":
-      return "39"; // Boleta electrónica
-    case "CREDIT_NOTE":
-      return "61"; // Nota de crédito
-    case "DEBIT_NOTE":
-      return "56"; // Nota de débito
-    default:
-      return "33";
-  }
+  return tipoDteSii(t);
 }
 
 /** Fecha AAAA-MM-DD (el formato que usa el TED/PDF417 del SII). */

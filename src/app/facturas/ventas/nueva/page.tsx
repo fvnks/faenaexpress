@@ -10,8 +10,8 @@ import { todayISO } from "@/lib/money";
 import { paymentMethodOptions } from "@/lib/payment-methods";
 import { listCustomers } from "@/lib/partners";
 import { cardClass, primaryButtonClass } from "@/lib/ui";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function NewSalePage(props: PageProps<"/facturas/ventas/nueva">) {
   const ctx = await requireContext("ventas");

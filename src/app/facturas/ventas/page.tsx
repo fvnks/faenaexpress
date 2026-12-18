@@ -18,8 +18,8 @@ import { parseSortDir } from "@/lib/sort";
 import { cardClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 import { documentTypeValues } from "@/lib/validation";
 import { SalesTable } from "./sales-table";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 export default async function SalesPage(props: PageProps<"/facturas/ventas">) {
   const ctx = await requireContext("ventas");

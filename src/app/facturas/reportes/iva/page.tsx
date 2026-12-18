@@ -3,8 +3,8 @@ import { formatCLP, formatPeriod, currentPeriod, monthRange } from "@/lib/money"
 import { ivaSummary, libroVentas, libroCompras, expensesBreakdown } from "@/lib/reports";
 import { cardClass } from "@/lib/ui";
 import { PeriodFilter, ReportNav } from "../report-shell";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 export default async function IvaReportPage(props: PageProps<"/facturas/reportes/iva">) {
   const ctx = await requireContext("reportes");

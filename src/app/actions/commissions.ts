@@ -10,7 +10,6 @@ import {
   closeCommissionMonth,
   computeCommission,
   formatRateBps,
-  listCommissionCloses,
   parseRateInput,
 } from "@/lib/commissions";
 import { db } from "@/lib/db";
@@ -261,11 +260,6 @@ export async function saveSalespersonCommission(
   return { ok: true };
 }
 
-/** Historial de meses cerrados, para la vista y para bloquear botones. */
-export async function getCommissionHistory(companyId: string) {
-  return listCommissionCloses(companyId);
-}
-
 // ---------------------------------------------------------------------------
 // Guías de despacho sin facturar
 // ---------------------------------------------------------------------------
@@ -482,47 +476,6 @@ export async function assignDispatchGuide(
   return { ok: true, assigned: 1, message: `Guía N° ${guide.guideNumber} asignada a ${formatPeriod(period)}.` };
 }
 
-export type UnassignGuideState = CommissionActionState;
 
-/** Quita la asignación de una guía. Vuelve a estar disponible para reasignar. */
-export async function unassignDispatchGuide(
-  _prev: UnassignGuideState,
-  formData: FormData,
-): Promise<UnassignGuideState> {
-  const ctx = await requireContext("comisiones");
-  if (!canWrite(ctx, "comisiones")) {
-    return { error: "No tienes permiso." };
-  }
 
-  const guideId = String(formData.get("guideId") ?? "").trim();
-  if (!guideId) return { error: "Guía no indicada." };
-
-  const assignment = await db.commissionAssignment.findFirst({
-    where: { dispatchGuideId: guideId, companyId: ctx.company.id },
-    include: { dispatchGuide: { select: { guideNumber: true } } },
-  });
-  if (!assignment) return { error: "Esa guía no tiene asignación activa." };
-
-  if (assignment.period) {
-    const closed = await db.commissionClose.findUnique({
-      where: { companyId_period: { companyId: ctx.company.id, period: assignment.period } },
-    });
-    if (closed) {
-      return { error: `No se puede quitar: ${formatPeriod(assignment.period)} ya está cerrado.` };
-    }
-  }
-
-  await db.commissionAssignment.delete({ where: { id: assignment.id } });
-
-  await recordAudit(ctx, {
-    action: "DELETE",
-    entityType: "CommissionAssignment",
-    entityId: assignment.id,
-    summary: `Quitó la asignación de la guía N° ${assignment.dispatchGuide?.guideNumber}.`,
-  });
-
-  revalidatePath("/facturas/comisiones");
-  revalidatePath("/facturas/comisiones/asignaciones");
-  return { ok: true, message: "Asignación eliminada." };
-}
 

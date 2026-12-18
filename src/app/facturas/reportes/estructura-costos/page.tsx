@@ -8,8 +8,8 @@ import { cargarEstructuraCostos } from "@/lib/cost-structure";
 import { currentPeriod, formatCLP, formatPeriod, monthRange } from "@/lib/money";
 import { cardClass } from "@/lib/ui";
 import { PeriodFilter, ReportNav } from "../report-shell";
+import { firstParam as uno } from "@/lib/search-params";
 
-const uno = (valor: string | string[] | undefined) => (Array.isArray(valor) ? valor[0] : valor);
 
 export default async function EstructuraCostosPage(props: PageProps<"/facturas/reportes/estructura-costos">) {
   const ctx = await requireContext("reportes");

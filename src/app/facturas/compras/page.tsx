@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { bulkPurchaseAction, bulkSetPurchaseStatus } from "@/app/actions/purchases";
+import { bulkPurchaseAction } from "@/app/actions/purchases";
 import { listSavedViews } from "@/app/actions/saved-views";
 import { hasStoredDefontanaCredentials } from "@/lib/defontana/credentials";
 import { BulkSelectAll } from "@/components/bulk-select";
@@ -24,8 +24,8 @@ import { notasPorCompras } from "@/lib/purchase-notes";
 import { parseSortDir, sortHref } from "@/lib/sort";
 import { cardClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 import { documentTypeValues } from "@/lib/validation";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 export default async function PurchasesPage(props: PageProps<"/facturas/compras">) {
   const ctx = await requireContext("compras");
   const searchParams = await props.searchParams;

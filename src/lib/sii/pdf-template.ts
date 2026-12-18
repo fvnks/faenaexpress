@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { formatDate } from "@/lib/money";
 import { documentTypeLabel } from "@/lib/labels";
+import { tipoDteSii } from "@/lib/sii/document-types";
 
 /**
  * Genera el HTML de una factura chilena siguiendo el template visual del SII.
@@ -71,22 +72,12 @@ export type FacturaPdfData = {
   };
 };
 
-// Mapeo de DocumentType a los códigos de tipo de documento del SII (TED)
-const DOC_TYPE_TO_TD: Record<string, string> = {
-  INVOICE: "33",       // Factura electrónica
-  RECEIPT: "39",       // Boleta electrónica
-  CREDIT_NOTE: "61",   // Nota de crédito
-  DEBIT_NOTE: "56",    // Nota de débito
-  GUIDE: "52",         // Guía de despacho
-  OTHER: "33",         // Por defecto: facturas
-};
-
 export async function renderFacturaHtml(data: FacturaPdfData): Promise<string> {
   const lib = await loadPdf417();
   const tipoDoc = documentTypeLabel(data.documento.documentType as DocumentType);
   const rutEmisor = data.empresa.rut ?? "";
   const folio = data.documento.documentNumber ?? "";
-  const tdCode = DOC_TYPE_TO_TD[data.documento.documentType] ?? "33";
+  const tdCode = tipoDteSii(data.documento.documentType);
 
   // TED visual simplificado para el timbre
   const tedData = [

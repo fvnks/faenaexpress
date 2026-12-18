@@ -16,8 +16,8 @@ import { paymentMethodLabel } from "@/lib/labels";
 import { formatCLP, formatDate } from "@/lib/money";
 import { parseSortDir, sortHref } from "@/lib/sort";
 import { cardClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 export default async function ExpensesPage(props: PageProps<"/facturas/gastos">) {
   const ctx = await requireContext("gastos");

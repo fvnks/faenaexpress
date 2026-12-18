@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { currentPeriod, formatCLP, formatDate, formatPeriod, monthRange } from "@/lib/money";
 import { cardClass } from "@/lib/ui";
 import { PeriodFilter, ReportNav } from "../report-shell";
+import { firstParam } from "@/lib/search-params";
 
 type Fila = {
   id: string;
@@ -22,7 +23,7 @@ type Fila = {
 export default async function ReporteCentrosCostoPage(props: PageProps<"/facturas/reportes/centros-costo">) {
   const ctx = await requireContext("reportes");
   const searchParams = await props.searchParams;
-  const raw = Array.isArray(searchParams.periodo) ? searchParams.periodo[0] : searchParams.periodo;
+  const raw = firstParam(searchParams.periodo);
   const period = raw && monthRange(raw) ? raw : currentPeriod();
   const range = monthRange(period) ?? { from: new Date(), to: new Date() };
 

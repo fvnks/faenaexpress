@@ -7,6 +7,7 @@ import { formatCLP, formatDate, formatPeriod, currentPeriod, monthRange } from "
 import { paymentsSummary } from "@/lib/reports";
 import { cardClass } from "@/lib/ui";
 import { PeriodFilter, ReportNav } from "../report-shell";
+import { firstParam } from "@/lib/search-params";
 
 function Money({ children }: { children: ReactNode }) {
   return <span className="tabular">{children}</span>;
@@ -15,7 +16,7 @@ function Money({ children }: { children: ReactNode }) {
 export default async function PaymentsPage(props: PageProps<"/facturas/reportes/pagos">) {
   const ctx = await requireContext("reportes");
   const searchParams = await props.searchParams;
-  const raw = Array.isArray(searchParams.periodo) ? searchParams.periodo[0] : searchParams.periodo;
+  const raw = firstParam(searchParams.periodo);
   const period = raw && monthRange(raw) ? raw : currentPeriod();
   const range = monthRange(period) ?? { from: new Date(), to: new Date() };
 

@@ -14,6 +14,7 @@ import { cardClass, controlClass } from "@/lib/ui";
 import { remunerationTypeValues } from "@/lib/validation";
 
 import { BulkRemunerationForm, NewRemunerationForm, NewWorkerForm, WorkerRowForm } from "./rrhh-forms";
+import { firstParam } from "@/lib/search-params";
 
 export default async function RrhhPage(props: PageProps<"/facturas/rrhh">) {
   const ctx = await requireContext("rrhh");
@@ -22,7 +23,7 @@ export default async function RrhhPage(props: PageProps<"/facturas/rrhh">) {
   const searchParams = await props.searchParams;
   const raw = (key: string) => {
     const v = searchParams[key];
-    return Array.isArray(v) ? v[0] : v;
+    return firstParam(v);
   };
 
   const workerId = raw("worker") || undefined;

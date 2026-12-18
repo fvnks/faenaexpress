@@ -7,6 +7,7 @@ import { hasStoredSiiCredentials } from "@/lib/sii-credentials";
 import { readSessionStatus } from "@/lib/sii/rcv";
 import { leerEstadoAutoLogin, resultadoParaEmpresa } from "@/lib/sii/auto-login-status";
 import { cardClass } from "@/lib/ui";
+import { firstParam } from "@/lib/search-params";
 
 const templates = [
   { kind: "purchases", label: "Compras" },
@@ -17,7 +18,7 @@ const templates = [
 export default async function ImportPage(props: PageProps<"/facturas/importar">) {
   const ctx = await requireContext("importar");
   const searchParams = await props.searchParams;
-  const rawRcv = Array.isArray(searchParams.rcv) ? searchParams.rcv[0] : searchParams.rcv;
+  const rawRcv = firstParam(searchParams.rcv);
   const defaultSide = rawRcv === "VENTA" ? "VENTA" : rawRcv === "COMPRA" ? "COMPRA" : "COMPRA";
   const session = await readSessionStatus(ctx.company.id);
   const hasStoredCredentials = await hasStoredSiiCredentials(ctx.company.id);

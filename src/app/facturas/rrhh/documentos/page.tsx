@@ -1,10 +1,11 @@
 import Link from "next/link";
 
-import { canWrite, requireContext } from "@/lib/auth";
+import { requireContext } from "@/lib/auth";
 import { listWorkers } from "@/lib/catalogs";
 import { db } from "@/lib/db";
 import { cardClass, controlClass } from "@/lib/ui";
 import { formatDate } from "@/lib/money";
+import { firstParam } from "@/lib/search-params";
 
 const TIPOS_DOCUMENTO: Record<string, string> = {
   CONTRACT: "Contrato",
@@ -23,7 +24,7 @@ function tamano(bytes: number): string {
 export default async function DocumentosRrhhPage(props: PageProps<"/facturas/rrhh/documentos">) {
   const ctx = await requireContext("rrhh");
   const searchParams = await props.searchParams;
-  const workerRaw = Array.isArray(searchParams.worker) ? searchParams.worker[0] : searchParams.worker;
+  const workerRaw = firstParam(searchParams.worker);
   const workerId = workerRaw || undefined;
 
   const [workers, documentos] = await Promise.all([

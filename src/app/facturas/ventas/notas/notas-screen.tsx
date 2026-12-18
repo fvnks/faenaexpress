@@ -16,8 +16,8 @@ import {
 } from "@/lib/sale-notes";
 import { formatCLP, formatDate, formatPeriod } from "@/lib/money";
 import { cardClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /**
  * Tipos SII que trae una sincronización de notas: notas de crédito (46

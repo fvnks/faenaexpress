@@ -7,8 +7,8 @@ import type { Comparacion, FilaCategoria } from "@/lib/month-comparison-math";
 import { currentPeriod, formatCLP, monthRange } from "@/lib/money";
 import { cardClass, fieldClass, secondaryButtonClass } from "@/lib/ui";
 import { ReportNav } from "../report-shell";
+import { firstParam as uno } from "@/lib/search-params";
 
-const uno = (valor: string | string[] | undefined) => (Array.isArray(valor) ? valor[0] : valor);
 
 function etiquetaMes(mes: string): string {
   const [anio, numero] = mes.split("-").map(Number);

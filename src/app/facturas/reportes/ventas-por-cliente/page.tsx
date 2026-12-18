@@ -5,11 +5,12 @@ import { cardClass } from "@/lib/ui";
 import { PeriodFilter, ReportNav } from "../report-shell";
 import { AmountBasis } from "@/components/amount-basis";
 import { calificadorColumna } from "@/lib/amount-basis";
+import { firstParam } from "@/lib/search-params";
 
 export default async function VentasPorClientePage(props: PageProps<"/facturas/reportes/ventas-por-cliente">) {
   const ctx = await requireContext("reportes");
   const searchParams = await props.searchParams;
-  const raw = Array.isArray(searchParams.periodo) ? searchParams.periodo[0] : searchParams.periodo;
+  const raw = firstParam(searchParams.periodo);
   const period = raw && monthRange(raw) ? raw : currentPeriod();
   const range = monthRange(period) ?? { from: new Date(), to: new Date() };
 

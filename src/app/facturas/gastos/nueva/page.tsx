@@ -12,8 +12,8 @@ import { formatCLP, formatDate, todayISO } from "@/lib/money";
 import { obrasImputables } from "@/lib/obra-imputacion";
 import { paymentMethodOptions } from "@/lib/payment-methods";
 import { cardClass, primaryButtonClass } from "@/lib/ui";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /**
  * Alta desde un movimiento bancario: la glosa, la fecha, el monto y el medio de

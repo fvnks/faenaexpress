@@ -7,6 +7,7 @@ import { listWorkersForFilter } from "@/lib/catalogs";
 import { db } from "@/lib/db";
 import { formatDate, todayISO } from "@/lib/money";
 import { cardClass, controlClass } from "@/lib/ui";
+import { firstParam } from "@/lib/search-params";
 
 const TIPOS_AUSENCIA: Record<string, string> = {
   SICK: "Licencia médica",
@@ -27,7 +28,7 @@ export default async function AusenciasPage(props: PageProps<"/facturas/rrhh/aus
   const ctx = await requireContext("rrhh");
   const writable = canWrite(ctx, "rrhh");
   const searchParams = await props.searchParams;
-  const workerRaw = Array.isArray(searchParams.worker) ? searchParams.worker[0] : searchParams.worker;
+  const workerRaw = firstParam(searchParams.worker);
   const workerId = workerRaw || undefined;
 
   const [workers, absences] = await Promise.all([

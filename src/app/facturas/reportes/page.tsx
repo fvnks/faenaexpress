@@ -16,8 +16,8 @@ import {
 } from "@/lib/reports";
 import { cardClass, secondaryButtonClass } from "@/lib/ui";
 import { PeriodFilter, ReportNav } from "./report-shell";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 /** Etiqueta de base, sacada del catálogo único para no inventar nombres. */
 function BaseChip({ base }: { base: BaseImporte }) {

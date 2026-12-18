@@ -299,7 +299,10 @@ export async function markSalePaid(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
   const rawDate = formData.get("paymentDate");
   const wired = normalizeDateInput(rawDate);
-  if (!wired) return;
+  if (!wired) {
+    await setFlash("error", "Ingresa la fecha de cobro en formato DD-MM o DD-MM-AAAA.");
+    redirect("/facturas/ventas");
+  }
   const paymentDate = new Date(`${wired}T00:00:00.000Z`);
 
   const rawSalespersonId = formData.get("salespersonId");
@@ -376,7 +379,10 @@ export async function markSaleConfirming(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
   const rawDate = formData.get("confirmingDate") ?? formData.get("confirmingAt");
   const wired = normalizeDateInput(rawDate);
-  if (!wired) return;
+  if (!wired) {
+    await setFlash("error", "Ingresa la fecha de confirming en formato DD-MM o DD-MM-AAAA.");
+    redirect("/facturas/ventas");
+  }
   const confirmingDate = new Date(`${wired}T00:00:00.000Z`);
 
   const rawSalespersonId = formData.get("salespersonId");
@@ -568,71 +574,6 @@ export async function bulkSetSaleStatus(formData: FormData): Promise<void> {
   redirect(returnTo);
 }
 
-/**
- * Asigna un vendedor a todas las ventas seleccionadas (masivo).
- * No borra la información existente: solo actualiza salespersonId.
- */
-export async function bulkAssignSalesperson(formData: FormData): Promise<void> {
-  const ctx = await requireContext("ventas");
-  const returnTo = safeReturnTo(formData.get("returnTo"), "/facturas/ventas");
-  if (!canWrite(ctx, "ventas")) redirect(returnTo);
-
-  const ids = formData
-    .getAll("ids")
-    // El formulario manda un `ids` por fila marcada; el formato viejo venía
-    // unido por comas. Se aceptan los dos.
-    .flatMap((value) => String(value).split(","))
-    .map((id) => id.trim())
-    .filter(Boolean);
-  const salespersonId = String(formData.get("salespersonId") ?? "").trim();
-
-  if (ids.length === 0) {
-    await setFlash("error", "No hay ventas seleccionadas.", "Selecciona al menos una venta.");
-    redirect(returnTo);
-  }
-  if (!salespersonId) {
-    await setFlash("error", "Debes seleccionar un vendedor.");
-    redirect(returnTo);
-  }
-
-  // Validar que el vendedor pertenece a la empresa
-  const salesperson = await db.salesperson.findFirst({
-    where: { id: salespersonId, companyId: ctx.company.id },
-  });
-  if (!salesperson) {
-    await setFlash("error", "Vendedor no encontrado.");
-    redirect(returnTo);
-  }
-
-  const result = await db.sale.updateMany({
-    where: { id: { in: ids }, companyId: ctx.company.id },
-    data: { salespersonId },
-  });
-
-  if (result.count > 0) {
-    await recordAudit(ctx, {
-      action: "UPDATE",
-      entityType: "Sale",
-      entityId: "bulk",
-      summary: `Asignó vendedor ${salesperson.name} a ${result.count} ${result.count === 1 ? "venta" : "ventas"}.`,
-    });
-    await setFlash(
-      "success",
-      `${result.count} ${result.count === 1 ? "venta actualizada" : "ventas actualizadas"}`,
-      `Vendedor asignado: ${salesperson.name}.`,
-    );
-  } else {
-    await setFlash("error", "Ninguna venta fue actualizada.", "Las ventas ya tenían ese vendedor o no existen.");
-  }
-
-  revalidatePath("/facturas/ventas");
-  redirect(returnTo);
-}
-
-/**
- * Anula una venta asociándola a una nota de crédito/débito del SII o a una razón.
- * Se usa desde el modal de cancelación.
- */
 export async function cancelSale(formData: FormData): Promise<void> {
   const ctx = await requireContext("ventas");
   if (!canWrite(ctx, "ventas")) redirect("/facturas/ventas");
@@ -763,8 +704,6 @@ export async function bulkSalesAction(formData: FormData): Promise<void> {
   const ctx = await requireContext("ventas");
   if (!canWrite(ctx, "ventas")) redirect("/facturas/ventas");
 
-  const bulkAction = String(formData.get("bulkAction") ?? "");
-  const statusFallback = String(formData.get("status") ?? "");
   const ids = formData.getAll("ids").map(String).filter(Boolean);
   const returnTo = safeReturnTo(formData.get("returnTo"), "/facturas/ventas");
 

@@ -13,8 +13,8 @@ import { listSalespeople } from "@/lib/catalogs";
 import { listGuides, listGuidePeriods, parseGuideFilters } from "@/lib/dispatch-guides";
 import { formatCLP, formatDate, formatPeriod } from "@/lib/money";
 import { cardClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
+import { firstParam as one } from "@/lib/search-params";
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 export default async function GuiasPage(props: PageProps<"/facturas/ventas/guias">) {
   const ctx = await requireContext("ventas");

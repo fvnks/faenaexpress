@@ -1,6 +1,3 @@
-export const FLASH_COOKIE_NAME = "facturas_flash";
-const FLASH_TTL_S = 60;
-
 export type FlashType = "success" | "error";
 
 export type Flash = {
