@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { recordAudit } from "@/lib/audit";
 import { canWrite, requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { setFlash } from "@/lib/flash";
 
 export type CentroCostoFormState = { error?: string; ok?: boolean } | undefined;
 
@@ -53,15 +54,21 @@ export async function createCentroCosto(
  * Marca el centro «sin asignar» de la empresa: los gastos indirectos sin regla
  * caen aquí. Solo puede haber uno activo por empresa.
  */
-export async function setCentroSinAsignar(id: string, _formData: FormData): Promise<void> {
+export async function setCentroSinAsignar(id: string): Promise<void> {
   const ctx = await requireContext();
-  if (!canWrite(ctx, "catalogos")) return;
+  if (!canWrite(ctx, "catalogos")) {
+    await setFlash("error", "No tienes permiso para editar catálogos.");
+    return;
+  }
 
   const centro = await db.centroCosto.findFirst({
     where: { id, companyId: ctx.company.id },
     select: { id: true, nombre: true, esSinAsignar: true },
   });
-  if (!centro) return;
+  if (!centro) {
+    await setFlash("error", "No se pudo cambiar el centro.", "El centro de costo ya no existe.");
+    return;
+  }
 
   const activar = !centro.esSinAsignar;
   // Quitar la marca a los demás para que la imputación nunca sea ambigua.
@@ -84,6 +91,12 @@ export async function setCentroSinAsignar(id: string, _formData: FormData): Prom
       : `Quitó la marca de centro sin asignar a «${centro.nombre}».`,
     changes: { esSinAsignar: { before: centro.esSinAsignar, after: activar } },
   });
+  await setFlash(
+    "success",
+    activar
+      ? `«${centro.nombre}» recibe los gastos sin asignar.`
+      : `«${centro.nombre}» ya no es el centro sin asignar.`,
+  );
   revalidatePath("/facturas/centros-costo");
   revalidatePath("/facturas/reportes/centros-costo");
 }

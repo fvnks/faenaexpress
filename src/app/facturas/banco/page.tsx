@@ -16,6 +16,7 @@ import {
   BANKS,
   bankName,
   BOARD_STATE_LABELS,
+  esSyncInterrumpida,
   loadReconciliationBoard,
   looksLikeAccountTransfer,
   MOVEMENT_MARK_LABELS,
@@ -666,9 +667,11 @@ export default async function BancoPage(props: PageProps<"/facturas/banco">) {
                 <span>
                   {sync.status === "success"
                     ? `${sync.imported} nuevos`
-                    : sync.status === "running"
-                      ? "en curso…"
-                      : (sync.message ?? "error")}
+                    : esSyncInterrumpida(sync.status, sync.startedAt)
+                      ? "interrumpida (el servidor se cayó a mitad de la corrida)"
+                      : sync.status === "running"
+                        ? "en curso…"
+                        : (sync.message ?? "error")}
                 </span>
               </li>
             ))}

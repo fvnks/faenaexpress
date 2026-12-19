@@ -83,6 +83,40 @@ export type SyncOutcome = {
 };
 
 /**
+ * Un sync «running» que ya superó el tope del proceso es un resto de un
+ * servidor caído (el proceso murió antes de escribir el estado final): la UI
+ * lo muestra como interrumpida en vez de «en curso…» para siempre.
+ */
+export function esSyncInterrumpida(status: string, startedAt: Date, ahora = new Date()): boolean {
+  return status === "running" && ahora.getTime() - startedAt.getTime() > SYNC_TIMEOUT_MS;
+}
+
+/**
+ * Persiste el estado del registro BankSync: reintenta una vez y avisa en el log
+ * si la escritura falla. Un fallo silencioso dejaría el sync pegado en
+ * «running» (o sin el mensaje de error), así que acá no se traga la excepción.
+ */
+async function persistirEstadoSync(
+  id: string,
+  data: { status?: string; message?: string | null; imported?: number; finishedAt?: Date },
+): Promise<void> {
+  try {
+    await db.bankSync.update({ where: { id }, data });
+  } catch (primerIntento) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    try {
+      await db.bankSync.update({ where: { id }, data });
+    } catch (segundoIntento) {
+      console.error(
+        `[banco] No se pudo actualizar el estado del sync ${id}`,
+        primerIntento,
+        segundoIntento,
+      );
+    }
+  }
+}
+
+/**
  * Traduce el error del scraper a algo accionable: el aviso de Chrome viene con
  * instrucciones para desarrolladores (chromePath, brew, apt) que en la UI solo
  * confunden.
@@ -141,6 +175,8 @@ export async function runBankSync(
       const line = String(chunk).trim();
       if (!line) return;
       lastProgress = line.replace(/^\[progreso\]\s*/, "");
+      // El texto de progreso es cosmético: si falla la escritura no bloquea la
+      // corrida (el estado final sí la persiste persistirEstadoSync).
       void db.bankSync
         .update({ where: { id: sync.id }, data: { message: lastProgress.slice(0, 200) } })
         .catch(() => {});
@@ -172,23 +208,20 @@ export async function runBankSync(
 
     const imported = await ingestResult(ctx.company.id, bankId, result);
     const message = `${imported} movimientos importados de ${bankName(bankId)}.`;
-    await db.bankSync.update({
-      where: { id: sync.id },
-      data: { status: "success", message, imported, finishedAt: new Date() },
+    await persistirEstadoSync(sync.id, {
+      status: "success",
+      message,
+      imported,
+      finishedAt: new Date(),
     });
     return { ok: true, imported, message };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await db.bankSync
-      .update({
-        where: { id: sync.id },
-        data: {
-          status: "error",
-          message: message.slice(0, 500),
-          finishedAt: new Date(),
-        },
-      })
-      .catch(() => {});
+    await persistirEstadoSync(sync.id, {
+      status: "error",
+      message: message.slice(0, 500),
+      finishedAt: new Date(),
+    });
     return { ok: false, imported: 0, message };
   } finally {
     if (outDir) rmSync(outDir, { recursive: true, force: true });

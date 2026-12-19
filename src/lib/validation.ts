@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { toWireDate } from "@/lib/normalize";
 import { isValidRut } from "@/lib/rut";
 
 export const loginSchema = z.object({
@@ -67,16 +68,7 @@ const optionalRut = z.preprocess(
 
 // Acepta AAAA-MM-DD, DD-MM-AAAA y DD-MM (el año en curso) en cualquier fecha manual.
 function normalizeDateValue(value: unknown): unknown {
-  if (!(typeof value === "string")) return value;
-  const cleaned = value.trim().replace(/\//g, "-");
-  if (/^\d{4}-\d{2}-\d{2}$/.test(cleaned)) return cleaned;
-  const match = /^(\d{1,2})-(\d{1,2})(?:-(\d{4}))?$/.exec(cleaned);
-  if (!match) return cleaned;
-  const day = match[1].padStart(2, "0");
-  const month = match[2].padStart(2, "0");
-  const year = match[3] ?? String(new Date().getFullYear());
-  const iso = `${year}-${month}-${day}`;
-  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : cleaned;
+  return toWireDate(value) ?? value;
 }
 
 const optionalDate = z.preprocess((value) => normalizeDateValue(emptyToUndefined(value)), z.coerce.date({ error: "Fecha inválida." }).optional());

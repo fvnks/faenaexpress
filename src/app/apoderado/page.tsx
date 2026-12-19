@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { portalLogout } from "@/app/actions/portal";
 import { PortalForm } from "@/app/apoderado/portal-form";
 import { SolicitarReunion } from "@/app/apoderado/SolicitarReunion";
@@ -45,6 +47,14 @@ export default async function PortalPage() {
             </p>
           </div>
           <PortalForm />
+          <p className="mt-4 text-sm">
+            <Link
+              href="/apoderado/verificar-codigo"
+              className="text-primary underline underline-offset-2"
+            >
+              ¿Tu código dejó de funcionar? Comprueba si sigue vigente.
+            </Link>
+          </p>
           <p className="mt-6 text-xs text-muted-foreground">
             ¿No tienes el código? Pídelo en la secretaría del colegio. Si tu colegio te dio un
             enlace propio, ábrelo: ahí el código se pide para ese colegio.

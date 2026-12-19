@@ -8,23 +8,15 @@ import { canWrite, requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { setFlash } from "@/lib/flash";
 import { formatCLP } from "@/lib/money";
+import { toWireDate } from "@/lib/normalize";
 import { sincronizarCostoAbono, sincronizarCostoAbonoEliminado } from "@/lib/obra-costo-abonos";
 import { obraEsImputable } from "@/lib/obra-imputacion";
 import { recomputeStatus, saleSettleTotal, type PaymentKind } from "@/lib/payments";
 
 // Acepta AAAA-MM-DD y DD-MM-AAAA (lo que el normalizador de fechas deja en el
-// input). Mismo criterio que las fechas de pago de compras y ventas.
+// input). Misma regla compartida que las fechas de pago de compras y ventas.
 function normalizeDate(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const cleaned = value.trim().replace(/\//g, "-");
-  if (/^\d{4}-\d{2}-\d{2}$/.test(cleaned)) return cleaned;
-  const match = /^(\d{1,2})-(\d{1,2})(?:-(\d{4}))?$/.exec(cleaned);
-  if (!match) return null;
-  const day = match[1].padStart(2, "0");
-  const month = match[2].padStart(2, "0");
-  const year = match[3] ?? String(new Date().getFullYear());
-  const iso = `${year}-${month}-${day}`;
-  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : null;
+  return toWireDate(value);
 }
 
 function readKind(formData: FormData): PaymentKind {

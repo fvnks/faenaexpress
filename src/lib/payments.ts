@@ -52,9 +52,9 @@ export async function listPayments(
   }));
 }
 
-export function sumPayments(payments: { amount: number }[]): number {
-  return payments.reduce((total, payment) => total + payment.amount, 0);
-}
+// La suma de abonos vive en normalize.ts (fuente única); se reexporta para que
+// los callers sigan importándola desde acá junto a las demás reglas de abonos.
+export { sumPayments } from "@/lib/normalize";
 
 // Monto a cubrir de una venta: el total menos la retención (lo retenido no se
 // cobra al cliente, así que no es parte del saldo).

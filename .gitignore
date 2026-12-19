@@ -2,8 +2,9 @@
 
 # dependencies
 /node_modules
-/.pnp
-.pnp.*
+# el proyecto usa pnpm (packageManager + Dockerfile); este lockfile es de npm
+# y si aparece es porque alguien corrió `npm install` por error.
+package-lock.json
 .yarn/*
 !.yarn/patches
 !.yarn/plugins

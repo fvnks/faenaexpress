@@ -11,10 +11,10 @@ export const manualProvider: PaymentProvider = {
   requiresRedirect: false,
   supportsRefund: false,
 
+  // description/returnUrl son parte del contrato del proveedor; una transferencia
+  // manual no redirige a nadie, así que no se destructuran.
   async createPayment({
     amountCLP,
-    description,
-    returnUrl,
     metadata,
   }: {
     amountCLP: number;

@@ -1,3 +1,5 @@
+import { sinAcentos } from "@/lib/normalize";
+
 export type PreviredIndicators = Record<string, unknown> | null;
 
 export type PayrollWorkerLike = {
@@ -36,11 +38,7 @@ function numberFrom(value: unknown): number | null {
 }
 
 function normalizeAfp(value: string | null | undefined): string {
-  return (value ?? "")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .replace(/[^a-z0-9]/gi, "")
-    .toLowerCase();
+  return sinAcentos(value).replace(/[^a-z0-9]/g, "");
 }
 
 function afpCode(afp: string | null | undefined, key: unknown): string | null {

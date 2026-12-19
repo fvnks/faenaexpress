@@ -6,11 +6,12 @@
 import { NextResponse } from "next/server";
 
 import { getPaymentProvider } from "@/lib/saas-billing/providers";
+import { recalcularEstadoFactura } from "@/lib/saas-billing/payment-status";
 
 export async function POST(req: Request): Promise<Response> {
   try {
     const body = await req.json();
-    const { id: paymentId, type, action } = body;
+    const { id: paymentId, type } = body;
 
     if (!paymentId || type !== "payment") {
       return NextResponse.json({ error: "Notificación inválida" }, { status: 400 });
@@ -39,20 +40,7 @@ export async function POST(req: Request): Promise<Response> {
     });
 
     if (verification.status === "COMPLETED" && payment.invoice) {
-      const pagadoTotal = await db.platformPayment.aggregate({
-        where: { invoiceId: payment.invoiceId, status: "COMPLETED" },
-        _sum: { amountCLP: true },
-      });
-      const totalPagado = pagadoTotal._sum.amountCLP ?? 0;
-      const nuevoStatus = totalPagado >= payment.invoice.totalCLP ? "PAID" : "PARTIAL";
-
-      await db.platformInvoice.update({
-        where: { id: payment.invoiceId },
-        data: {
-          status: nuevoStatus,
-          paidAt: nuevoStatus === "PAID" ? new Date() : null,
-        },
-      });
+      await recalcularEstadoFactura(payment.invoiceId);
     }
 
     return NextResponse.json({ ok: true });

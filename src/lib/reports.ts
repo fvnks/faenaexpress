@@ -2,6 +2,7 @@ import type { DocumentType, PaymentStatus, Prisma, SaleStatus } from "@/generate
 import { db } from "@/lib/db";
 import { calcularTotales, ventaContable } from "@/lib/ledger";
 import { documentSign, formatPeriod } from "@/lib/money";
+import { sumPayments } from "@/lib/normalize";
 import type { FiltrosGastos, FiltrosLibro } from "@/lib/report-filters";
 import { rutSearchPatterns } from "@/lib/rut";
 
@@ -249,7 +250,7 @@ export async function libroCompras(
   const rows = purchases.map((purchase) => {
     const sign = documentSign(purchase.documentType);
     const total = sign * purchase.totalAmount;
-    const abonado = purchase.payments.reduce((acc, pago) => acc + pago.amount, 0);
+    const abonado = sumPayments(purchase.payments);
     // El saldo sigue la misma regla que el resto de la app: solo pesa en los
     // documentos que están pendientes o parciales. Un documento pagado no
     // cuenta, aunque el RCV lo haya marcado pagado sin dejar abonos.
@@ -327,7 +328,7 @@ export async function libroVentas(
     .map((sale) => {
       const sign = documentSign(sale.documentType);
       const total = sign * sale.totalAmount;
-      const abonado = sale.payments.reduce((acc, pago) => acc + pago.amount, 0);
+      const abonado = sumPayments(sale.payments);
       // Lo que se le cobra al cliente es el total menos la retención. La
       // retención no se le pide: por eso no es saldo.
       const neto = Math.max(sale.totalAmount - sale.retentionAmount, 0);
@@ -407,7 +408,7 @@ export async function paymentsSummary(companyId: string, period: Period) {
     anuladasConNota.map((row) => row.cancellationNoteNumber!).filter(Boolean),
   );
 
-  const abonado = (rows: { amount: number }[]) => rows.reduce((acc, row) => acc + row.amount, 0);
+  const abonado = sumPayments;
 
   const paidPurchases = purchases.filter((purchase) => purchase.status === "PAID");
   // Parciales incluidas: siguen debiendo el saldo, así que pertenecen a "por pagar".

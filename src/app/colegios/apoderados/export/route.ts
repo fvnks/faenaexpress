@@ -1,5 +1,6 @@
 import { requireSchoolContext, schoolCanWrite } from "@/lib/school-auth";
 import { db } from "@/lib/db";
+import { slug } from "@/lib/normalize";
 
 /**
  * Exporta la lista de apoderados del colegio a CSV.
@@ -79,19 +80,14 @@ export async function GET() {
     );
   }
 
-  const slug = ctx.school.name
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+  const slugArchivo = slug(ctx.school.name);
 
   const csv = filas.join("\n");
 
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="apoderados-${slug}.csv"`,
+      "Content-Disposition": `attachment; filename="apoderados-${slugArchivo}.csv"`,
       "Cache-Control": "no-store",
     },
   });

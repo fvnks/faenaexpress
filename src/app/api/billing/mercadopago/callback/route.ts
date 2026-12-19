@@ -4,12 +4,11 @@
 import { NextResponse } from "next/server";
 
 import { getPaymentProvider } from "@/lib/saas-billing/providers";
+import { recalcularEstadoFactura } from "@/lib/saas-billing/payment-status";
 
 export async function GET(req: Request): Promise<Response> {
   const { searchParams } = new URL(req.url);
   const paymentId = searchParams.get("payment_id");
-  const status = searchParams.get("status");
-  const externalReference = searchParams.get("external_reference");
 
   if (!paymentId) {
     return NextResponse.redirect(
@@ -43,20 +42,7 @@ export async function GET(req: Request): Promise<Response> {
     });
 
     if (verification.status === "COMPLETED" && payment.invoice) {
-      const pagadoTotal = await db.platformPayment.aggregate({
-        where: { invoiceId: payment.invoiceId, status: "COMPLETED" },
-        _sum: { amountCLP: true },
-      });
-      const totalPagado = pagadoTotal._sum.amountCLP ?? 0;
-      const nuevoStatus = totalPagado >= payment.invoice.totalCLP ? "PAID" : "PARTIAL";
-
-      await db.platformInvoice.update({
-        where: { id: payment.invoiceId },
-        data: {
-          status: nuevoStatus,
-          paidAt: nuevoStatus === "PAID" ? new Date() : null,
-        },
-      });
+      await recalcularEstadoFactura(payment.invoiceId);
     }
 
     return NextResponse.redirect(

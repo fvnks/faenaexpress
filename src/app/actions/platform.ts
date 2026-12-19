@@ -11,6 +11,7 @@ import {
   deleteImpersonationSession,
   getImpersonationContext,
 } from "@/lib/impersonation";
+import { slug } from "@/lib/normalize";
 import { PLATFORM_LEVELS, recordPlatformAudit } from "@/lib/platform-audit";
 import { clearPendingInvite, setPendingInvite } from "@/lib/platform-invite";
 import { setOrganizationModule, syncPlanModules } from "@/lib/org-module-state";
@@ -764,14 +765,7 @@ function hashToken(token: string): string {
 }
 
 function slugify(value: string): string {
-  const base = value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-  return base || "organizacion";
+  return slug(value).slice(0, 60) || "organizacion";
 }
 
 async function uniqueSlug(value: string): Promise<string> {

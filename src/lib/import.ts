@@ -1,6 +1,7 @@
 import type { DocumentType } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { computeIva, computeTotal } from "@/lib/money";
+import { sinAcentos } from "@/lib/normalize";
 import { normalizeRut } from "@/lib/rut";
 
 export type CellValue = string | number | Date | null;
@@ -113,12 +114,7 @@ export async function readTabularFile(file: File): Promise<CellValue[][]> {
 // --- Helpers de celdas -------------------------------------------------------
 
 export function normalizeKey(text: string): string {
-  return text
-    .toString()
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+  return sinAcentos(text)
     .replace(/[^a-z0-9]+/g, "");
 }
 

@@ -1,6 +1,7 @@
 import { requireSchoolContext } from "@/lib/school-auth";
 import { db } from "@/lib/db";
 import { attendanceSummary } from "@/lib/school-attendance";
+import { slug } from "@/lib/normalize";
 import { courseReport } from "@/lib/school-grades";
 
 /**
@@ -153,11 +154,7 @@ export async function GET(
     documentos: student.documents,
   };
 
-  const nombre = `datos-${student.firstName}-${student.lastName}`
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-");
+  const nombre = slug(`datos-${student.firstName}-${student.lastName}`);
 
   return new Response(JSON.stringify(datos, null, 2), {
     headers: {

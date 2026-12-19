@@ -35,9 +35,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: appearanceScript }} />
       </head>
       <body className="min-h-dvh antialiased">
+        <a href="#contenido" className="skip-link">
+          Saltar al contenido
+        </a>
         <AppearanceInitializer />
         <DateFieldsNormalizer />
-        {children}
+        <div id="contenido" tabIndex={-1}>
+          {children}
+        </div>
       </body>
     </html>
   );

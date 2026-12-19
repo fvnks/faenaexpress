@@ -28,7 +28,7 @@ const SUBSECCIONES = [
     codigo: "04",
     titulo: "Impresión y logo",
     descripcion: "Logo de la empresa y opciones de impresión de la factura.",
-    href: "/facturas/configuracion/impresion",
+    href: "/facturas/configuracion/factura-config",
   },
   {
     codigo: "05",

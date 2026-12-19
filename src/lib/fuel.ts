@@ -1,6 +1,8 @@
 // Reglas de combustible que se usan tanto en el cliente (para abrir el modal)
 // como en la Server Action (para exigir los datos). Sin imports de servidor.
 
+import { sinAcentos } from "@/lib/normalize";
+
 export const TIPOS_COMBUSTIBLE = [
   { value: "GASOLINA_93", label: "Gasolina automotriz 93" },
   { value: "GASOLINA_97", label: "Gasolina automotriz 97" },
@@ -26,9 +28,5 @@ export function tipoRecuperable(tipo: string | null | undefined): boolean {
  */
 export function esCombustiblePorNombre(nombre: string | null | undefined): boolean {
   if (!nombre) return false;
-  const texto = nombre
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-  return /\b(combustible|bencina|gasolina|diesel|glp|gnc|petroleo)\b/.test(texto);
+  return /\b(combustible|bencina|gasolina|diesel|glp|gnc|petroleo)\b/.test(sinAcentos(nombre));
 }

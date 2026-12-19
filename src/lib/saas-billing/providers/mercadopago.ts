@@ -63,7 +63,6 @@ export const mercadoPagoProvider: PaymentProvider = {
   async createPayment({
     amountCLP,
     description,
-    returnUrl,
     metadata,
   }: {
     amountCLP: number;

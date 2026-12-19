@@ -23,6 +23,7 @@ export function SavedViewsMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const rootRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -57,7 +58,12 @@ export function SavedViewsMenu({
     data.set("name", name.trim());
     data.set("query", params.toString());
     startTransition(async () => {
-      await saveSavedView(data);
+      const result = await saveSavedView(data);
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
       setName("");
       setOpen(false);
       router.refresh();
@@ -68,7 +74,12 @@ export function SavedViewsMenu({
     const data = new FormData();
     data.set("id", id);
     startTransition(async () => {
-      await deleteSavedView(data);
+      const result = await deleteSavedView(data);
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
       router.refresh();
     });
   };
@@ -78,7 +89,12 @@ export function SavedViewsMenu({
     data.set("id", id);
     data.set("section", section);
     startTransition(async () => {
-      await setDefaultSavedView(data);
+      const result = await setDefaultSavedView(data);
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
       router.refresh();
     });
   };
@@ -108,6 +124,11 @@ export function SavedViewsMenu({
           <p className="px-2 py-1.5 font-mono text-[10px] uppercase tracking-widest text-subtle">
             Vistas guardadas / {section}
           </p>
+          {error ? (
+            <p role="alert" className="mx-2 mb-1 rounded-control border border-danger/40 bg-danger/10 px-2 py-1.5 text-xs text-danger">
+              {error}
+            </p>
+          ) : null}
           {views.length === 0 ? (
             <p className="px-2 py-3 text-xs text-muted-foreground">
               Aún no guardaste ninguna vista. Filtra la lista y guárdala para volver después.

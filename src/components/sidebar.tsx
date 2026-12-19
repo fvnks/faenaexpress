@@ -336,7 +336,7 @@ const groups: SidebarGroup[] = [
           { href: "/facturas/configuracion/informacion", label: "Datos de la empresa" },
           { href: "/facturas/configuracion/sii", label: "Credenciales del SII" },
           { href: "/facturas/configuracion/defontana", label: "Credenciales de Defontana" },
-          { href: "/facturas/configuracion/impresion", label: "Impresión y logo" },
+          { href: "/facturas/configuracion/factura-config", label: "Impresión y logo" },
           { href: "/facturas/plantillas", label: "Plantillas de factura" },
           { href: "/facturas/configuracion/alertas", label: "Alertas automáticas" },
         ],
@@ -433,7 +433,7 @@ function CollapsibleList({
     >
       <ul
         ref={listRef}
-        className="motion-reduce:transition-none"
+        className={`motion-reduce:transition-none ${innerClass}`.trim()}
         style={{
           opacity: expanded ? 1 : 0,
           transform: expanded ? "translateY(0)" : "translateY(-4px)",

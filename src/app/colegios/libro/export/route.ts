@@ -1,6 +1,7 @@
 import JSZip from "jszip";
 
 import { requireSchoolContext, schoolCanWrite } from "@/lib/school-auth";
+import { slug } from "@/lib/normalize";
 import { buildEdePayload } from "@/lib/school-ede";
 
 // Genera el `json.zip` con los contenidos mínimos del libro de clases digital.
@@ -28,17 +29,12 @@ export async function GET() {
   zip.file("ede.json", JSON.stringify(payload, null, 2));
 
   const buffer = await zip.generateAsync({ type: "nodebuffer" });
-  const slug = ctx.school.name
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+  const slugArchivo = slug(ctx.school.name);
 
   return new Response(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": `attachment; filename="libro-clases-${slug}.zip"`,
+      "Content-Disposition": `attachment; filename="libro-clases-${slugArchivo}.zip"`,
       "Cache-Control": "no-store",
     },
   });

@@ -12,7 +12,6 @@ export default async function PayrollPage(props: PageProps<"/facturas/rrhh/nomin
   const searchParams = await props.searchParams;
   const pageError = typeof searchParams?.error === "string" ? searchParams.error : null;
   const writable = ctx.role === "ADMIN" || ctx.role === "ACCOUNTANT";
-  const company = await db.company.findUnique({ where: { id: ctx.company.id }, select: { id: true } });
   const periods = await db.payrollPeriod.findMany({
     where: { companyId: ctx.company.id },
     orderBy: [{ year: "desc" }, { month: "desc" }],
@@ -46,6 +45,12 @@ export default async function PayrollPage(props: PageProps<"/facturas/rrhh/nomin
             </button>
           </form>
         ) : null}
+        <Link
+          href="/facturas/rrhh/nomina/reportes/costos"
+          className="self-center rounded-control border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-background"
+        >
+          Reporte de costos
+        </Link>
       </div>
 
       <section className={cardClass + " overflow-x-auto"}>

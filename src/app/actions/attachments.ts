@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { recordAudit } from "@/lib/audit";
 import { canWrite, requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { setFlash } from "@/lib/flash";
 
 export type AttachmentState = { error?: string; ok?: boolean } | undefined;
 
@@ -93,11 +95,20 @@ export async function deleteDocumentAttachment(formData: FormData): Promise<void
   if (kind !== "venta" && kind !== "compra") return;
 
   const seccion = kind === "venta" ? "ventas" : "compras";
+  const documentId = String(formData.get("documentId") ?? "").trim();
+  const destino = `/facturas/${ruta(kind)}/${documentId}`;
   const ctx = await requireContext(seccion);
-  if (!canWrite(ctx, seccion)) return;
 
   const id = String(formData.get("id") ?? "").trim();
-  const documentId = String(formData.get("documentId") ?? "").trim();
+  if (!id || !documentId) {
+    await setFlash("error", "No se pudo quitar el archivo.", "Falta el identificador del adjunto.");
+    redirect(destino);
+  }
+  if (!canWrite(ctx, seccion)) {
+    await setFlash("error", "No tienes permiso para quitar archivos de este documento.");
+    redirect(destino);
+  }
+
   const borrado = await db.documentAttachment.deleteMany({
     where: {
       id,
@@ -105,7 +116,10 @@ export async function deleteDocumentAttachment(formData: FormData): Promise<void
       ...(kind === "venta" ? { saleId: documentId } : { purchaseId: documentId }),
     },
   });
-  if (borrado.count === 0) return;
+  if (borrado.count === 0) {
+    await setFlash("error", "No se pudo quitar el archivo.", "El adjunto ya no existe.");
+    redirect(destino);
+  }
 
   await recordAudit(ctx, {
     action: "DELETE",
@@ -113,5 +127,7 @@ export async function deleteDocumentAttachment(formData: FormData): Promise<void
     entityId: id,
     summary: `Quitó un archivo adjunto de la ${kind} ${documentId}.`,
   });
-  revalidatePath(`/facturas/${ruta(kind)}/${documentId}`);
+  await setFlash("success", "Archivo quitado.", "El documento quedó sin ese adjunto.");
+  revalidatePath(destino);
+  redirect(destino);
 }

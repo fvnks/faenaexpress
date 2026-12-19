@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { firstParam } from "../src/lib/search-params";
 
@@ -12,7 +13,9 @@ test("searchParams con valores repetidos devuelve el primero", () => {
 });
 
 test("todas las pantallas de Facturas usan el helper compartido", () => {
-  const raiz = new URL("../src/app/facturas", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+  // fileURLToPath decodifica la URL (un proyecto en una carpeta con espacios
+  // llegaba como "Nuevo%20vol" y readdirSync no encontraba nada).
+  const raiz = fileURLToPath(new URL("../src/app/facturas", import.meta.url));
   const restantes: string[] = [];
   const recorrer = (dir: string) => {
     for (const nombre of readdirSync(dir)) {
