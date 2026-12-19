@@ -1,0 +1,24 @@
+# Todo el repo vive en LF. En Windows los editores guardaban CRLF y ensuciaban
+# el diff entero (320 archivos "modificados" que solo cambiaban saltos de línea).
+# text=auto normaliza al guardar; eol=lf fuerza LF también al hacer checkout.
+* text=auto eol=lf
+
+# Binarios: que git no los toque nunca.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.svg text
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.pdf binary
+*.zip binary
+*.xlsx binary
+*.xls binary
+
+# Windows batch scripts necesitan CRLF para funcionar bien en cmd.exe.
+*.bat text eol=crlf
+*.cmd text eol=crlf
