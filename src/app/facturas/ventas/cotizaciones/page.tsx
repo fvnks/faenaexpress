@@ -12,7 +12,16 @@ export default async function CotizacionesPage() {
   const { company } = ctx;
   const items = await db.sale.findMany({
     where: { companyId: company.id, documentType: "QUOTATION" },
-    include: { partner: true, salesperson: true },
+    include: {
+      partner: true,
+      salesperson: true,
+      // Solo conversiones vivas: si todo lo generado quedó anulado, la
+      // cotización puede convertirse de nuevo y el botón debe quedar.
+      convertedTo: {
+        where: { status: { not: "CANCELLED" } },
+        select: { id: true, documentNumber: true },
+      },
+    },
     orderBy: { date: "desc" },
   });
 
@@ -78,15 +87,27 @@ export default async function CotizacionesPage() {
                       >
                         Editar
                       </Link>
-                      <form action={convertQuoteToInvoice}>
-                        <input type="hidden" name="id" value={q.id} />
-                        <button
-                          type="submit"
+                      {q.convertedTo.length > 0 ? (
+                        <Link
+                          href={`/facturas/ventas/${q.convertedTo[0].id}`}
                           className="text-xs text-accent underline-offset-2 hover:underline"
                         >
                           → Factura
-                        </button>
-                      </form>
+                          {q.convertedTo[0].documentNumber
+                            ? ` N° ${q.convertedTo[0].documentNumber}`
+                            : ""}
+                        </Link>
+                      ) : (
+                        <form action={convertQuoteToInvoice}>
+                          <input type="hidden" name="id" value={q.id} />
+                          <button
+                            type="submit"
+                            className="text-xs text-accent underline-offset-2 hover:underline"
+                          >
+                            → Factura
+                          </button>
+                        </form>
+                      )}
                     </div>
                   </td>
                 </tr>

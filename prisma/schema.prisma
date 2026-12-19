@@ -2550,6 +2550,10 @@ model Sale {
   // saber qué factura o guía devuelve o complementa cada nota.
   relatedSaleId        String?
   relatedGuideId       String?
+  // Conversión desde cotización: el documento nació de esta cotización. La
+  // cotización queda intacta como historial; si el documento se anuló o se
+  // borró, la cotización puede volver a convertirse.
+  originSaleId         String?
   purchaseOrder        String?
   dispatchGuide        String?
   hesNumber            String?
@@ -2614,11 +2618,16 @@ model Sale {
   relatedSale    Sale? @relation("SaleRelatedSale", fields: [relatedSaleId], references: [id], onDelete: SetNull)
   relatedNotes   Sale[] @relation("SaleRelatedSale")
   relatedGuide   DispatchGuide? @relation("GuideRelatedNotes", fields: [relatedGuideId], references: [id], onDelete: SetNull)
+  // Conversión desde cotización: la cotización de la que nació este documento
+  // (null = no viene de ninguna) y los documentos que esta cotización generó.
+  originSale     Sale?  @relation("SaleOrigin", fields: [originSaleId], references: [id], onDelete: SetNull)
+  convertedTo    Sale[] @relation("SaleOrigin")
 
   @@unique([companyId, documentNumber])
   @@index([companyId, date])
   @@index([companyId, relatedSaleId])
   @@index([companyId, relatedGuideId])
+  @@index([originSaleId])
   @@index([companyId, partnerId])
   @@index([companyId, status])
   @@index([companyId, categoryId])

@@ -7,9 +7,11 @@ import { diffChanges, recordAudit } from "@/lib/audit";
 import { canWrite, requireContext } from "@/lib/auth";
 import { applyBulkEdit, parseBulkChange, type BulkField } from "@/lib/bulk-edit";
 import { db } from "@/lib/db";
+import { correoConfigurado, enviarCorreo } from "@/lib/email";
 import { setFlash } from "@/lib/flash";
 import { computeTotal, documentSign, formatCLP, todayDate } from "@/lib/money";
 import { esPagoConTarjeta } from "@/lib/payment-card";
+import { generarFacturaComercial } from "@/lib/pdf/factura-comercial";
 import { checkPlanLimit, incrementUsage } from "@/lib/plans";
 import { reverseStockForDocument } from "@/lib/inventory-sync";
 import { recomputeStatus, saleSettleTotal } from "@/lib/payments";
@@ -475,33 +477,224 @@ export async function markSalePending(formData: FormData): Promise<void> {
   revalidatePath(`/facturas/ventas/${id}`);
 }
 
+/**
+ * Convierte una cotización en una factura NUEVA: copia cliente, montos, ítems
+ * y reparto de centros, y la emite con fecha de hoy. La cotización se conserva
+ * intacta como historial (`originSaleId` en la factura); antes se mutaba el
+ * documento in situ, lo que borraba la cotización y dejaba la factura con la
+ * fecha vieja del presupuesto.
+ */
 export async function convertQuoteToInvoice(formData: FormData): Promise<void> {
   const ctx = await requireContext();
   if (!canWrite(ctx, "ventas")) redirect("/facturas/ventas");
 
   const id = String(formData.get("id") ?? "");
-  const sale = await db.sale.findFirst({ where: { id, companyId: ctx.company.id } });
-  if (!sale) redirect("/facturas/ventas/cotizaciones");
-  if (sale.documentType !== "QUOTATION") redirect(`/facturas/ventas/${id}`);
-
-  await db.sale.update({
-    where: { id, companyId: ctx.company.id },
-    data: { documentType: "INVOICE" },
+  const cotizacion = await db.sale.findFirst({
+    where: { id, companyId: ctx.company.id, documentType: "QUOTATION" },
+    include: {
+      items: { orderBy: { position: "asc" } },
+      repartosCentroCosto: true,
+    },
   });
+  if (!cotizacion) redirect("/facturas/ventas/cotizaciones");
+
+  // ¿Ya convertida? Solo se puede volver a convertir si todos los documentos
+  // generados quedaron anulados (o se borraron): si no, sería duplicar.
+  const previa = await db.sale.findFirst({
+    where: { originSaleId: cotizacion.id, status: { not: "CANCELLED" } },
+    select: { documentNumber: true },
+  });
+  if (previa) {
+    const folio = previa.documentNumber ? `N° ${previa.documentNumber}` : "sin folio";
+    await setFlash(
+      "error",
+      "Esta cotización ya fue convertida.",
+      `Ya dio origen al documento ${folio}. Si ese documento se anuló, la cotización puede convertirse de nuevo.`,
+    );
+    redirect(`/facturas/ventas/${cotizacion.id}`);
+  }
+
+  // Tope del plan y contador de uso: la conversión crea un documento, así que
+  // sigue la misma regla que createSale.
+  const organizationId = ctx.user.orgMembership?.organizationId ?? null;
+  const bloqueado = await checkPlanLimit(organizationId, "documents");
+  if (bloqueado) {
+    await setFlash("error", "No se pudo convertir la cotización.", bloqueado);
+    redirect(`/facturas/ventas/${cotizacion.id}`);
+  }
+
+  const venta = await db.$transaction(async (tx) => {
+    const creada = await tx.sale.create({
+      data: {
+        companyId: ctx.company.id,
+        createdById: ctx.user.id,
+        // La factura nace hoy: la fecha de la cotización es historia, no fecha
+        // de emisión.
+        date: todayDate(),
+        partnerId: cotizacion.partnerId,
+        categoryId: cotizacion.categoryId,
+        areaId: cotizacion.areaId,
+        salespersonId: cotizacion.salespersonId,
+        documentType: "INVOICE",
+        // El folio lo pone la empresa al registrar la factura (o llega del SII).
+        documentNumber: null,
+        purchaseOrder: cotizacion.purchaseOrder,
+        description: `Generada desde la cotización ${cotizacion.documentNumber ?? cotizacion.id}`,
+        notes: cotizacion.notes,
+        netAmount: cotizacion.netAmount,
+        ivaAmount: cotizacion.ivaAmount,
+        // El total siempre se recalcula: nunca se confía en lo guardado.
+        totalAmount: computeTotal(cotizacion.netAmount, cotizacion.ivaAmount),
+        retentionAmount: cotizacion.retentionAmount,
+        exento: cotizacion.exento,
+        ivaRecargo: cotizacion.ivaRecargo,
+        tasaIVA: cotizacion.tasaIVA,
+        status: "PENDING",
+        originSaleId: cotizacion.id,
+      },
+    });
+
+    if (cotizacion.items.length > 0) {
+      await tx.saleItem.createMany({
+        data: cotizacion.items.map((item) => ({
+          companyId: ctx.company.id,
+          saleId: creada.id,
+          productId: item.productId,
+          name: item.name,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          amount: item.amount,
+          position: item.position,
+        })),
+      });
+    }
+    if (cotizacion.repartosCentroCosto.length > 0) {
+      // Los montos siguen cerrando: los totales se copiaron tal cual.
+      await tx.repartoCentroCosto.createMany({
+        data: cotizacion.repartosCentroCosto.map((r) => ({
+          companyId: ctx.company.id,
+          saleId: creada.id,
+          centroCostoId: r.centroCostoId,
+          monto: r.monto,
+        })),
+      });
+    }
+    return creada;
+  });
+
+  if (organizationId) {
+    await incrementUsage(organizationId, { documents: 1 });
+  }
+
+  await recordAudit(ctx, {
+    action: "CREATE",
+    entityType: "Sale",
+    entityId: venta.id,
+    summary: `Convirtió la cotización ${cotizacion.documentNumber ?? cotizacion.id} en factura de venta por ${formatCLP(venta.totalAmount)}.`,
+  });
+
+  await setFlash(
+    "success",
+    "Cotización convertida a factura",
+    "La cotización queda como historial; la factura se emitió con la fecha de hoy.",
+  );
+  revalidatePath("/facturas/ventas");
+  revalidatePath("/facturas/ventas/cotizaciones");
+  revalidatePath("/facturas");
+  revalidatePath("/facturas/reportes/centros-costo");
+  redirect(`/facturas/ventas/${venta.id}`);
+}
+
+/**
+ * Envía por correo la factura o boleta de venta al cliente, con el PDF
+ * comercial adjunto (el mismo que se descarga en la ficha). Sin SMTP
+ * configurado o sin correo del cliente avisa con honestidad: nunca finge
+ * éxito como hacían las funciones de lib/email.ts con sus llamadores.
+ */
+export async function enviarVentaPorCorreo(formData: FormData): Promise<void> {
+  const ctx = await requireContext();
+  if (!canWrite(ctx, "ventas")) redirect("/facturas/ventas");
+
+  const id = String(formData.get("id") ?? "");
+  const destino = `/facturas/ventas/${id}`;
+  const venta = await db.sale.findFirst({
+    where: { id, companyId: ctx.company.id },
+    include: { partner: { select: { name: true, email: true } } },
+  });
+  if (!venta) redirect("/facturas/ventas");
+
+  if (venta.documentType !== "INVOICE" && venta.documentType !== "RECEIPT") {
+    await setFlash(
+      "error",
+      "Ese documento no se envía por correo.",
+      "Solo facturas y boletas: las cotizaciones y las notas se comparten por otro canal.",
+    );
+    redirect(destino);
+  }
+  if (venta.status === "CANCELLED") {
+    await setFlash(
+      "error",
+      "El documento está anulado.",
+      "Un documento anulado no se envía: si fue reemplazado, manda el que lo ajusta.",
+    );
+    redirect(destino);
+  }
+  if (!correoConfigurado()) {
+    await setFlash(
+      "error",
+      "El correo no está configurado en el servidor.",
+      "Define SMTP_HOST (y SMTP_USER/SMTP_PASS si hacen falta) para habilitar el envío.",
+    );
+    redirect(destino);
+  }
+  if (!venta.partner.email) {
+    await setFlash(
+      "error",
+      "El cliente no tiene correo.",
+      "Agrégale un correo en su ficha y vuelve a intentarlo.",
+    );
+    redirect(destino);
+  }
+
+  const pdf = await generarFacturaComercial("VENTA", ctx.company.id, venta.id);
+  if (!pdf) {
+    await setFlash("error", "No se pudo generar el PDF de la factura.", "Revisa la plantilla de la empresa.");
+    redirect(destino);
+  }
+
+  const tipo = venta.documentType === "RECEIPT" ? "Boleta" : "Factura";
+  const folio = venta.documentNumber ? ` N° ${venta.documentNumber}` : "";
+  try {
+    await enviarCorreo({
+      para: venta.partner.email,
+      asunto: `${tipo}${folio} — ${ctx.company.name}`,
+      texto: [
+        `Hola ${venta.partner.name}.`,
+        "",
+        `Adjuntamos la ${tipo.toLowerCase()}${folio} por ${formatCLP(venta.totalAmount)}.`,
+        "",
+        ctx.company.name,
+      ].join("\n"),
+      adjuntos: [{ filename: pdf.nombre, content: pdf.pdf }],
+    });
+  } catch (error) {
+    await setFlash(
+      "error",
+      "No se pudo enviar el correo.",
+      error instanceof Error ? error.message : "Error desconocido del servidor de correo.",
+    );
+    redirect(destino);
+  }
 
   await recordAudit(ctx, {
     action: "UPDATE",
     entityType: "Sale",
-    entityId: id,
-    summary: `Convirtió la cotización en factura de venta por ${formatCLP(sale.totalAmount)}.`,
-    changes: { documentType: { before: "QUOTATION", after: "INVOICE" } },
+    entityId: venta.id,
+    summary: `Envió por correo la ${tipo.toLowerCase()}${folio || " sin folio"} a ${venta.partner.email}.`,
   });
-
-  await setFlash("success", "Cotización convertida a factura");
-  revalidatePath("/facturas/ventas");
-  revalidatePath("/facturas/ventas/cotizaciones");
-  revalidatePath(`/facturas/ventas/${id}`);
-  redirect(`/facturas/ventas/${id}/editar`);
+  await setFlash("success", "Correo enviado.", `${tipo}${folio} salió hacia ${venta.partner.email}.`);
+  revalidatePath(destino);
+  redirect(destino);
 }
 export async function deleteSale(formData: FormData): Promise<void> {
   const ctx = await requireContext();

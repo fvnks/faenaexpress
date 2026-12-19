@@ -1,7 +1,14 @@
+import { ArrowRight, Send } from "lucide-react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 
-import { deleteSale, markSalePaid, markSalePending } from "@/app/actions/sales";
+import {
+  convertQuoteToInvoice,
+  deleteSale,
+  enviarVentaPorCorreo,
+  markSalePaid,
+  markSalePending,
+} from "@/app/actions/sales";
 import { ActionsDropdown } from "@/components/actions-dropdown";
 import { BankReconciliationNote } from "@/components/bank-reconciliation-note";
 import { Breadcrumb } from "@/components/breadcrumb";
@@ -24,11 +31,13 @@ import { listPayments, saleSettleTotal, sumPayments } from "@/lib/payments";
 import { paymentMethodOptions } from "@/lib/payment-methods";
 import { canAccess } from "@/lib/permissions";
 import { getSale, getDocumentTree } from "@/lib/sales";
+import { documentTypeLabel } from "@/lib/labels";
 import {
   cardClass,
   controlClass,
   fieldClass,
   labelClass,
+  primaryButtonClass,
   secondaryButtonClass,
 } from "@/lib/ui";
 
@@ -98,6 +107,36 @@ export default async function SaleDetailPage(props: PageProps<"/facturas/ventas/
           <div className="flex items-center gap-2">
             <SaleStatusBadge status={sale.status} />
             <PdfFacturaButton href={`/facturas/ventas/${sale.id}/pdf-factura`} />
+            {writable &&
+            (sale.documentType === "INVOICE" || sale.documentType === "RECEIPT") &&
+            sale.status !== "CANCELLED" ? (
+              <form action={enviarVentaPorCorreo}>
+                <input type="hidden" name="id" value={sale.id} />
+                <SubmitButton
+                  pendingLabel="Enviando…"
+                  className={secondaryButtonClass + " inline-flex items-center gap-2"}
+                >
+                  <Send className="size-4 shrink-0" aria-hidden="true" />
+                  Enviar por correo
+                </SubmitButton>
+              </form>
+            ) : null}
+            {writable &&
+            sale.documentType === "QUOTATION" &&
+            // Sin conversión viva: si todo lo generado quedó anulado, la
+            // cotización puede convertirse de nuevo (misma regla que la action).
+            sale.convertedTo.every((doc) => doc.status === "CANCELLED") ? (
+              <form action={convertQuoteToInvoice}>
+                <input type="hidden" name="id" value={sale.id} />
+                <SubmitButton
+                  pendingLabel="Convirtiendo…"
+                  className={primaryButtonClass + " inline-flex items-center gap-2"}
+                >
+                  <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+                  Convertir en factura
+                </SubmitButton>
+              </form>
+            ) : null}
             {writable ? (
               <ActionsDropdown
                 editHref={`/facturas/ventas/${sale.id}/editar`}
@@ -194,6 +233,41 @@ export default async function SaleDetailPage(props: PageProps<"/facturas/ventas/
               <dt className="text-muted-foreground">Vendedor</dt>
               <dd>{sale.salesperson?.name ?? "Sin vendedor"}</dd>
             </div>
+            {sale.originSale ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">Nace de la cotización</dt>
+                <dd>
+                  <Link
+                    href={`/facturas/ventas/${sale.originSale.id}`}
+                    className="text-primary underline-offset-2 hover:underline"
+                  >
+                    {sale.originSale.documentNumber
+                      ? `N° ${sale.originSale.documentNumber}`
+                      : formatDate(sale.originSale.date)}
+                  </Link>
+                </dd>
+              </div>
+            ) : null}
+            {sale.convertedTo.length > 0 ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">Convertida en</dt>
+                <dd className="flex flex-col items-end gap-0.5">
+                  {sale.convertedTo.map((doc) => (
+                    <Link
+                      key={doc.id}
+                      href={`/facturas/ventas/${doc.id}`}
+                      className="text-primary underline-offset-2 hover:underline"
+                    >
+                      {documentTypeLabel(doc.documentType)}
+                      {doc.documentNumber
+                        ? ` N° ${doc.documentNumber}`
+                        : ` del ${formatDate(doc.date)}`}
+                      {doc.status === "CANCELLED" ? " (anulada)" : ""}
+                    </Link>
+                  ))}
+                </dd>
+              </div>
+            ) : null}
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">Orden de compra / EDP</dt>
               <dd>{sale.purchaseOrder ?? "—"}</dd>

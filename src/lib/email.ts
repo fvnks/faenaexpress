@@ -22,10 +22,13 @@ export async function enviarCorreo({
   para,
   asunto,
   texto,
+  adjuntos,
 }: {
   para: string;
   asunto: string;
   texto: string;
+  /** Adjuntos del correo (por ejemplo, el PDF de una factura). */
+  adjuntos?: { filename: string; content: Buffer | string }[];
 }): Promise<void> {
   if (!correoConfigurado()) return;
 
@@ -47,6 +50,7 @@ export async function enviarCorreo({
     to: para,
     subject: asunto,
     text: texto,
+    attachments: adjuntos?.map((a) => ({ filename: a.filename, content: a.content })),
   });
 }
 

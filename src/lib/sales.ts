@@ -357,6 +357,22 @@ export async function getSale(companyId: string, id: string) {
           totalAmount: true,
         },
       },
+      // La cadena cotización → documento: de qué cotización nació este
+      // documento y qué documentos generó esta cotización.
+      originSale: {
+        select: { id: true, documentNumber: true, date: true, status: true, totalAmount: true },
+      },
+      convertedTo: {
+        orderBy: { date: "desc" },
+        select: {
+          id: true,
+          documentType: true,
+          documentNumber: true,
+          date: true,
+          status: true,
+          totalAmount: true,
+        },
+      },
     },
   });
 }
