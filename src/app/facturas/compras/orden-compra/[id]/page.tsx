@@ -1,155 +1,234 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import {
-  obtenerOrdenCompra,
-  cambiarEstadoOrdenCompra,
-  convertirOrdenCompra,
-} from "@/app/actions/purchase-orders";
+import { Breadcrumb } from "@/components/breadcrumb";
+import { PurchaseOrderStatusBadge } from "@/components/purchase-order-status-badge";
+import { canAccess } from "@/lib/permissions";
 import { canWrite, requireContext } from "@/lib/auth";
 import { formatCLP, formatDate } from "@/lib/money";
-import { cardClass, primaryButtonClass, dangerButtonClass } from "@/lib/ui";
+import { getOrdenCompra } from "@/lib/purchase-orders";
+import { secondaryButtonClass, cardClass } from "@/lib/ui";
 
-export default async function DetalleOrdenCompraPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+import { OrdenCompraActions } from "./orden-compra-actions";
+
+type ItemOc = { name: string; quantity: number; unitPrice: number; amount: number };
+
+export default async function DetalleOrdenCompraPage(
+  props: PageProps<"/facturas/compras/orden-compra/[id]">,
+) {
   const ctx = await requireContext("compras");
-  const { id } = await params;
-  const oc = await obtenerOrdenCompra(id);
+  const { id } = await props.params;
+  const oc = await getOrdenCompra(ctx.company.id, id);
   if (!oc) notFound();
-  // Capturamos el id en una constante no-nula: TypeScript no estrecha el tipo de
-  // `oc` dentro de las funciones anidadas aunque notFound() ya haya cortado.
-  const ocId = oc.id;
 
-  const items = oc.items as unknown as Array<{ name: string; quantity: number; unitPrice: number; amount: number }>;
-  const escribir = canWrite(ctx, "compras");
-
-  // Los form action deben devolver void: envolvemos las acciones que devuelven
-  // un resultado para descartarlo (el estado se recarga solo al revalidar).
-  async function aprobar() {
-    await cambiarEstadoOrdenCompra(ocId, "APPROVED");
-  }
-  async function enviar() {
-    await cambiarEstadoOrdenCompra(ocId, "SENT");
-  }
-  async function convertir() {
-    await convertirOrdenCompra(ocId);
-  }
-  async function anular() {
-    await cambiarEstadoOrdenCompra(ocId, "CANCELLED");
-  }
+  const items = (Array.isArray(oc.items) ? oc.items : []) as unknown as ItemOc[];
+  const writable = canWrite(ctx, "compras");
+  const puedeVerProveedor = canAccess(ctx.role, "proveedores");
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link
-          href="/facturas/compras/orden-compra"
-          className="text-sm text-muted-foreground underline-offset-2 hover:underline"
-        >
-          ← Órdenes de Compra
-        </Link>
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+        <Breadcrumb
+          items={[
+            { label: "Panel", href: "/facturas", icon: "home" },
+            { label: "Compras", href: "/facturas/compras", icon: "compras" },
+            { label: "Órdenes de compra", href: "/facturas/compras/orden-compra" },
+            { label: oc.number },
+          ]}
+        />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">{oc.number}</h1>
+            <h1 className="tabular text-2xl font-bold tracking-tight">{oc.number}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {oc.partner.name} · {formatDate(oc.date)} · Estado: {oc.status}
+              {puedeVerProveedor ? (
+                <Link
+                  href={`/facturas/proveedores/${oc.partnerId}`}
+                  className="underline-offset-2 hover:underline"
+                >
+                  {oc.partner.name}
+                </Link>
+              ) : (
+                oc.partner.name
+              )}
+              {" · "}
+              {formatDate(oc.date)}
             </p>
           </div>
-          <a
-            href={`/facturas/compras/orden-compra/${oc.id}/pdf`}
-            target="_blank"
-            className={primaryButtonClass}
-          >
-            Ver / descargar PDF
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <PurchaseOrderStatusBadge status={oc.status} />
+            <a
+              href={`/facturas/compras/orden-compra/${oc.id}/pdf`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={secondaryButtonClass}
+            >
+              Ver / descargar PDF
+            </a>
+            <Link
+              href="/facturas/compras/orden-compra"
+              className={secondaryButtonClass}
+            >
+              Volver al listado
+            </Link>
+          </div>
         </div>
       </div>
 
-      <div className={cardClass + " p-4"}>
-        <h2 className="mb-3 text-sm font-semibold">Ítems</h2>
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-xs text-muted-foreground">
-              <th className="px-2 py-2">Descripción</th>
-              <th className="px-2 py-2 text-right">Cant.</th>
-              <th className="px-2 py-2 text-right">P. unitario</th>
-              <th className="px-2 py-2 text-right">Importe</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item, i) => (
-              <tr key={i} className="border-b border-border last:border-0">
-                <td className="px-2 py-2">{item.name}</td>
-                <td className="tabular px-2 py-2 text-right">{item.quantity}</td>
-                <td className="tabular px-2 py-2 text-right">{formatCLP(item.unitPrice)}</td>
-                <td className="tabular px-2 py-2 text-right">{formatCLP(item.amount)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="mt-4 flex justify-end gap-8 text-sm">
-          <span>Neto: <strong className="tabular">{formatCLP(oc.netAmount)}</strong></span>
-          <span>IVA: <strong className="tabular">{formatCLP(oc.ivaAmount)}</strong></span>
-          <span>Total: <strong className="tabular">{formatCLP(oc.totalAmount)}</strong></span>
-        </div>
-      </div>
+      <section className={cardClass + " p-5"}>
+        <p className="text-xs text-muted-foreground">Total de la orden</p>
+        <p className="tabular mt-1 text-3xl font-bold" aria-live="polite">
+          {formatCLP(oc.totalAmount)}
+        </p>
+        <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:max-w-xl">
+          <div>
+            <dt className="text-xs text-muted-foreground">Neto</dt>
+            <dd className="tabular mt-0.5">{formatCLP(oc.netAmount)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">IVA</dt>
+            <dd className="tabular mt-0.5">{formatCLP(oc.ivaAmount)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Fecha de emisión</dt>
+            <dd className="tabular mt-0.5">{formatDate(oc.date)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Entrega estimada</dt>
+            <dd className="tabular mt-0.5">
+              {oc.expectedDate ? formatDate(oc.expectedDate) : "—"}
+            </dd>
+          </div>
+        </dl>
+      </section>
 
-      <div className={cardClass + " grid grid-cols-2 gap-3 p-4 text-sm md:grid-cols-3"}>
-        <div><span className="text-muted-foreground">Entrega estimada:</span> {oc.expectedDate ? formatDate(oc.expectedDate) : "—"}</div>
-        <div><span className="text-muted-foreground">Condición de pago:</span> {oc.paymentTerms ?? "—"}</div>
-        <div><span className="text-muted-foreground">Categoría:</span> {oc.category?.name ?? "—"}</div>
-        <div><span className="text-muted-foreground">Área:</span> {oc.area?.name ?? "—"}</div>
-        <div><span className="text-muted-foreground">Centro de costo:</span> {oc.centroCosto?.nombre ?? "—"}</div>
-        <div><span className="text-muted-foreground">Creada por:</span> {oc.createdBy.name}</div>
-        <div><span className="text-muted-foreground">Aprobada por:</span> {oc.approvedBy?.name ?? "—"}</div>
-        <div><span className="text-muted-foreground">Compra asociada:</span> {oc.purchase ? <Link className="underline" href={`/facturas/compras/${oc.purchase.id}`}>{oc.purchase.documentNumber ?? oc.purchase.id}</Link> : "—"}</div>
-      </div>
-
-      {oc.notes && (
-        <div className={cardClass + " p-4 text-sm"}>
-          <h2 className="mb-2 font-semibold">Notas</h2>
-          <p className="whitespace-pre-wrap text-muted-foreground">{oc.notes}</p>
+      <section className={cardClass + " p-5"}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">Detalle de la orden</h2>
+          <span className="text-xs text-muted-foreground">
+            {items.length} {items.length === 1 ? "ítem" : "ítems"}
+          </span>
         </div>
-      )}
+        {items.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Esta orden no tiene ítems guardados.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto rounded-card border border-border">
+            <table className="w-full min-w-[36rem] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-border bg-background text-left text-xs text-muted-foreground">
+                  <th scope="col" className="px-3 py-2 font-medium">#</th>
+                  <th scope="col" className="px-3 py-2 font-medium">Descripción</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">Cantidad</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">Precio neto</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">Neto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item, index) => (
+                  <tr key={index} className="border-b border-border last:border-0">
+                    <td className="tabular px-3 py-2 text-muted-foreground">{index + 1}</td>
+                    <td className="px-3 py-2 font-medium">{item.name}</td>
+                    <td className="tabular px-3 py-2 text-right">{item.quantity}</td>
+                    <td className="tabular px-3 py-2 text-right">{formatCLP(item.unitPrice)}</td>
+                    <td className="tabular px-3 py-2 text-right font-semibold">
+                      {formatCLP(item.amount)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-border bg-background">
+                  <td colSpan={4} className="px-3 py-2 text-right text-xs text-muted-foreground">
+                    Suma de los ítems
+                  </td>
+                  <td className="tabular px-3 py-2 text-right font-semibold">
+                    {formatCLP(items.reduce((sum, item) => sum + item.amount, 0))}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </section>
 
-      {escribir && oc.status !== "RECEIVED" && oc.status !== "CANCELLED" && (
-        <div className="flex flex-wrap gap-3">
-          {oc.status === "DRAFT" && (
-            <form action={aprobar}>
-              <button type="submit" className={primaryButtonClass}>Aprobar</button>
-            </form>
-          )}
-          {(oc.status === "APPROVED" || oc.status === "SENT") && (
-            <form action={enviar}>
-              <button type="submit" className="inline-flex items-center rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium">
-                Marcar como enviada
-              </button>
-            </form>
-          )}
-          {(oc.status === "APPROVED" || oc.status === "SENT") && (
-            <form action={convertir}>
-              <button type="submit" className={primaryButtonClass}>Convertir a compra</button>
-            </form>
-          )}
-          {(oc.status === "DRAFT" || oc.status === "APPROVED" || oc.status === "SENT") && (
-            <form action={anular}>
-              <button
-                type="submit"
-                onClick={(e) => {
-                  if (!window.confirm("¿Anular esta orden de compra? Esta acción no se puede deshacer.")) {
-                    e.preventDefault();
-                  }
-                }}
-                className={dangerButtonClass}
-              >
-                Anular
-              </button>
-            </form>
-          )}
-        </div>
-      )}
+      <section className={cardClass + " p-5"}>
+        <h2 className="font-semibold">Datos de la orden</h2>
+        <dl className="mt-3 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <dt className="text-xs text-muted-foreground">Proveedor</dt>
+            <dd className="mt-0.5">{oc.partner.name}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Condición de pago</dt>
+            <dd className="mt-0.5">{oc.paymentTerms ?? "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Categoría</dt>
+            <dd className="mt-0.5">{oc.category?.name ?? "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Área</dt>
+            <dd className="mt-0.5">{oc.area?.name ?? "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Centro de costo</dt>
+            <dd className="mt-0.5">
+              {oc.centroCosto ? `${oc.centroCosto.codigo} — ${oc.centroCosto.nombre}` : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Creada por</dt>
+            <dd className="mt-0.5">{oc.createdBy.name}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Aprobada por</dt>
+            <dd className="mt-0.5">
+              {oc.approvedBy?.name ?? "—"}
+              {oc.approvedAt ? ` · ${formatDate(oc.approvedAt)}` : ""}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Fecha de envío</dt>
+            <dd className="tabular mt-0.5">{oc.sentAt ? formatDate(oc.sentAt) : "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Compra asociada</dt>
+            <dd className="mt-0.5">
+              {oc.purchase ? (
+                <Link
+                  href={`/facturas/compras/${oc.purchase.id}`}
+                  className="text-primary underline-offset-2 hover:underline"
+                >
+                  {oc.purchase.documentNumber ?? oc.purchase.id}
+                </Link>
+              ) : (
+                "—"
+              )}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      {oc.notes ? (
+        <section className={cardClass + " p-5"}>
+          <h2 className="font-semibold">Notas</h2>
+          <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{oc.notes}</p>
+        </section>
+      ) : null}
+
+      {writable && oc.status !== "RECEIVED" && oc.status !== "CANCELLED" ? (
+        <section className={cardClass + " flex flex-col gap-3 p-5"}>
+          <div>
+            <h2 className="font-semibold">Acciones</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Las órdenes avanzan de borrador a aprobada, enviada y recibida. Solo se pueden
+              convertir en compra una vez aprobadas o enviadas.
+            </p>
+          </div>
+          <OrdenCompraActions id={oc.id} status={oc.status} number={oc.number} />
+        </section>
+      ) : null}
     </div>
   );
 }

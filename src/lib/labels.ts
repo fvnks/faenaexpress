@@ -3,6 +3,7 @@ import type {
   DocumentType,
   PartnerType,
   PaymentStatus,
+  PurchaseOrderStatus,
   Role,
   SaleStatus,
   SubscriptionStatus,
@@ -118,6 +119,14 @@ const saleStatusLabels: Record<SaleStatus, string> = {
   PAID: "Cobrada",
   PARTIAL: "Parcial",
   OVERDUE: "Vencida",
+  CANCELLED: "Anulada",
+};
+
+const purchaseOrderStatusLabels: Record<PurchaseOrderStatus, string> = {
+  DRAFT: "Borrador",
+  APPROVED: "Aprobada",
+  SENT: "Enviada",
+  RECEIVED: "Recibida",
   CANCELLED: "Anulada",
 };
 
@@ -245,6 +254,10 @@ export function purchaseStatusLabel(status: PaymentStatus): string {
 
 export function saleStatusLabel(status: SaleStatus): string {
   return saleStatusLabels[status];
+}
+
+export function purchaseOrderStatusLabel(status: PurchaseOrderStatus): string {
+  return purchaseOrderStatusLabels[status];
 }
 
 export const inventoryAccessLabels: Record<string, string> = {

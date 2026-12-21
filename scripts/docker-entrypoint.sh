@@ -53,5 +53,15 @@ pnpm exec tsx prisma/seed.ts
 echo "Login automatico del SII..."
 pnpm sii:auto-login || true
 
+# Xvfb para los bancos que exigen modo headful (Chrome visible): open-banking-chile
+# corta con "no se detectó display" si no hay pantalla. Nunca debe tumbar el
+# arranque: si Xvfb no está o falla, el resto de la app funciona igual y el
+# scraper del banco avisará su propio error.
+if [ -z "${DISPLAY:-}" ] && command -v Xvfb >/dev/null 2>&1; then
+  echo "🖥️  Iniciando Xvfb :99 (navegación headful del banco)..."
+  Xvfb :99 -screen 0 1280x900x24 >/dev/null 2>&1 &
+  export DISPLAY=:99
+fi
+
 echo "🚀 Iniciando servidor..."
 pnpm start -H 0.0.0.0

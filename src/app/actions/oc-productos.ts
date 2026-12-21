@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { requireContext } from "@/lib/auth";
+import { canWrite, requireContext } from "@/lib/auth";
 import { nextProductSku } from "@/lib/inventory";
 
 export type ProductoOc = {
@@ -60,10 +60,16 @@ export async function crearProductoOc(
   formData: FormData,
 ): Promise<{ ok?: boolean; error?: string; producto?: ProductoOc }> {
   const ctx = await requireContext("compras");
-  const name = String(formData.get("name") ?? "").trim();
+  if (!canWrite(ctx, "compras")) {
+    return { error: "No tienes permiso para crear productos." };
+  }
+  const name = String(formData.get("name") ?? "").trim().slice(0, 200);
   if (!name) return { error: "El nombre del producto es obligatorio." };
 
-  const costNet = Math.max(0, Math.round(Number(formData.get("costNet") ?? 0) || 0));
+  const rawCost = Number(formData.get("costNet") ?? 0);
+  const costNet = Number.isFinite(rawCost)
+    ? Math.min(1_000_000_000, Math.max(0, Math.round(rawCost)))
+    : 0;
   const sku = await nextProductSku(ctx.company.id);
 
   try {

@@ -121,6 +121,8 @@ export type VentaPdfExtra = {
 
 /** Lo que la compra tiene y la venta no. */
 export type CompraPdfExtra = {
+  /** Rótulo del documento. Las OC no son DTE: se cambia «Factura» por «Orden de compra». */
+  tipoDocumento?: string;
   exento: number;
   ivaRecargo: number;
   /** Impuesto específico de combustible: suma al total, no al neto del IVA. */
@@ -327,7 +329,7 @@ async function baseDocumento({
     tasaIVA?: number | null;
     impuestoEspecifico?: number;
   };
-  xmlData?: any;
+  xmlData?: unknown;
   /** El documento está en confirming: el dinero ya entró por otra vía. */
   confirming?: boolean;
   /** Plantilla de factura personalizada de la empresa (opcional). */
@@ -507,7 +509,7 @@ export async function documentoVentaPdf({
   cliente: TerceroPdf;
   venta: DocumentoPdfBase;
   ventaExtra: VentaPdfExtra;
-  xmlData?: any;
+  xmlData?: unknown;
   plantillaFactura?: PlantillaFacturaPdf | null;
   config?: ConfigImpresionFactura | null;
 }): Promise<InvoiceData> {
@@ -547,7 +549,7 @@ export async function documentoCompraPdf({
   proveedor: TerceroPdf;
   compra: DocumentoPdfBase;
   compraExtra: CompraPdfExtra;
-  xmlData?: any;
+  xmlData?: unknown;
   plantillaFactura?: PlantillaFacturaPdf | null;
   config?: ConfigImpresionFactura | null;
 }): Promise<InvoiceData> {
@@ -557,8 +559,9 @@ export async function documentoCompraPdf({
     neto: compra.netAmount,
   });
 
+  const rotulo = compraExtra.tipoDocumento ?? documentTypeLabel(compra.documentType);
   const descripcion = [
-    documentTypeLabel(compra.documentType),
+    rotulo,
     compraExtra.category ? `Categoría: ${compraExtra.category}` : null,
     compraExtra.area ? `Área: ${compraExtra.area}` : null,
   ]
@@ -570,7 +573,7 @@ export async function documentoCompraPdf({
     tercero: proveedor,
     emisorEsEmpresa: false,
     documento: compra,
-    tipoDocumento: documentTypeLabel(compra.documentType),
+    tipoDocumento: rotulo,
     descripcion,
     lineas,
     extra: {

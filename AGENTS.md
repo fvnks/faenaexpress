@@ -185,6 +185,15 @@ entrypoint del contenedor), y `DATABASE_URL` + credenciales del admin como varia
   Cloudflare. El plan para reemplazarlo está en `DEPLOY.md`.
 - La consola de operador (`/admin`) está en `erp.faenaexpress.cl/admin` por ahora. Cuando exista el
   despliegue con perfil `saas`, se publica como `admin.yellow-erp.cl` (ver `PLAN-ADMIN.md` §6b).
+- **Chromium en el contenedor: el de Debian, no el de Playwright.** El build en Coolify falló con
+  `playwright install --with-deps chromium` porque `cdn.playwright.dev` devuelve **403 por
+  geolocalización** desde el VPS («this service is not available in your location»). El Dockerfile
+  ahora hace `apt-get install chromium xvfb` y `scripts/link-system-chromium.mjs` deja ese binario en
+  el layout que espera el registry de Playwright (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`,
+  `<nombre>-<revision>/<carpeta>/<binario>`); la versión coincide (Chrome for Testing 156). Ojo:
+  **no vuelvas a meter `playwright install` en el Dockerfile** y, si cambias la versión de Playwright,
+  el script sigue funcionando porque lee la revisión de `playwright-core/browsers.json`. El scraper
+  del banco usa el mismo Chromium vía `OB_CHROME_PATH` (lo fija la imagen).
 - La base de producción está en el puerto **5432 del VPS, sin TLS** (la CLI de Prisma en Windows no
   puede conectar: hay que apuntar `DATABASE_URL` y `PRISMA_DATABASE_URL` a ella y llamar
   `node node_modules/prisma/build/index.js <comando>`; el puente TLS de `scripts/prisma-run.mjs` no sirve

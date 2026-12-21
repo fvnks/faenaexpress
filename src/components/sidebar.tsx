@@ -234,7 +234,7 @@ const groups: SidebarGroup[] = [
         section: "compras",
         icon: "compras",
         children: [
-          { href: "/facturas/compras/orden-compra", label: "Orden de Compra" },
+          { href: "/facturas/compras/orden-compra", label: "Órdenes de compra" },
           { href: "/facturas/compras", label: "Facturas de Compra" },
         ],
       },

@@ -26,8 +26,6 @@
 
 FROM node:22-bookworm-slim
 
-# Playwright necesita estas dependencias de sistema para Chromium headless
-# (las instala con --with-deps durante el build).
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV SII_HOME=/app/.sii
 
@@ -40,11 +38,28 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
-# Chromium para el login del SII (playwright). ~500 MB con deps de sistema.
-RUN pnpm exec playwright install --with-deps chromium
+# Chromium del sistema: lo usan el login del SII (Playwright) y el scraper del
+# banco (puppeteer-core). Se instala por apt porque el CDN de Playwright
+# (cdn.playwright.dev) devuelve 403 por geolocalización desde el VPS
+# ("this service is not available in your location") y el build moría ahí.
+# `xvfb` es para los bancos que exigen modo headful (Chrome visible).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends chromium xvfb \
+ && rm -rf /var/lib/apt/lists/*
 
 # Código y build de producción.
 COPY . .
+
+# Registra el Chromium del sistema en el directorio de navegadores de Playwright
+# (scripts/link-system-chromium.mjs): Playwright 1.64 espera la misma versión
+# que trae Debian (Chrome for Testing 156), así que basta con un symlink y no se
+# descarga nada. Sin esto, `chromium.launch()` no encuentra navegador.
+RUN node scripts/link-system-chromium.mjs /usr/bin/chromium
+
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+# El worker del banco (scripts/bank-sync-worker.mjs) también lo usa primero.
+ENV OB_CHROME_PATH=/usr/bin/chromium
+
 RUN pnpm build
 
 # Directorio de la sesión del SII (montar un volumen de Coolify aquí).

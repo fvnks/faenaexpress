@@ -75,6 +75,9 @@ function resolveChromePath() {
     }
     for (const build of builds) {
       const binaries = [
+        // Playwright 1.64 guarda Chrome for Testing en chrome-linux64; las
+        // versiones viejas usaban chrome-linux. Se prueban las dos.
+        join(cache, build, "chrome-linux64/chrome"),
         join(cache, build, "chrome-linux/chrome"),
         join(cache, build, "chrome-win/chrome.exe"),
         join(cache, build, "chrome-mac/Chromium.app/Contents/MacOS/Chromium"),

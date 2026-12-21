@@ -440,10 +440,13 @@ Importa tipos 33/34 (facturas) y 56 (nota de débito) con los **montos oficiales
 (exento va al neto); NC (61), boletas y guías se omiten con motivo visible; dedup por folio;
 terceros creados al vuelo (proveedor/cliente) con la guarda de RUT de trabajadores.
 
-**Dockerfile (Coolify)**: `node:22-bookworm-slim` + pnpm + `playwright install --with-deps
-chromium` (~500 MB). El entrypoint aplica `prisma migrate deploy` y el seed, y levanta `next start`
-(las bases anteriores al baseline se basan una vez con `pnpm db:baseline`; ver §12.3). Montar volumen
-en `/app/.sii`.
+**Dockerfile (Coolify)**: `node:22-bookworm-slim` + pnpm + **Chromium de Debian** (`apt install
+chromium xvfb`), no el build de Playwright: `cdn.playwright.dev` devuelve 403 por geolocalización
+desde el VPS. `scripts/link-system-chromium.mjs` deja el Chromium del sistema en el layout que busca
+el registry de Playwright (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`), así el login del SII y el
+scraper del banco usan el mismo navegador. El entrypoint aplica `prisma migrate deploy` y el seed,
+levanta Xvfb si falta DISPLAY y arranca `next start` (las bases anteriores al baseline se basan una
+vez con `pnpm db:baseline`; ver §12.3). Montar volumen en `/app/.sii`.
 
 ### Flujo de UI
 

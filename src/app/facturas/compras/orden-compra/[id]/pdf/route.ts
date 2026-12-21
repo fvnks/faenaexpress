@@ -1,7 +1,7 @@
 // PDF de la Orden de Compra. Usa EXACTAMENTE la misma plantilla/diseño que
-// las facturas de compra (tipo COMPRA), cambiando sólo el título a
-// "ORDEN DE COMPRA" y el folio al número de OC. Así respeta colores, logo,
-// layout del diseñador y el QR del SII (si la plantilla lo muestra).
+// las facturas de compra (tipo COMPRA), cambiando el título a «Orden de compra»
+// y el folio al número de OC. La OC NO es un DTE: se ocultan el timbre/PDF417
+// del SII y las líneas de pagado/pendiente para no fingir un documento tributario.
 
 import { notFound } from "next/navigation";
 
@@ -42,6 +42,20 @@ export async function GET(
   ]);
 
   const items = oc.items as unknown as Array<{ name: string; quantity: number; unitPrice: number; amount: number }>;
+
+  // Una OC no se paga: se quitan los campos de saldo tanto de la plantilla
+  // fija como de un layout/armado desde Excel (que no lee esos flags).
+  const configuracion: Record<string, unknown> = {
+    ...((plantilla?.configuracion ?? {}) as Record<string, unknown>),
+    mostrarPagado: false,
+    mostrarPendiente: false,
+  };
+  if (configuracion._layout && typeof configuracion._layout === "object") {
+    const layout = { ...(configuracion._layout as Record<string, unknown>) };
+    delete layout.mostrarPagado;
+    delete layout.mostrarPendiente;
+    configuracion._layout = layout;
+  }
 
   const documento = await documentoCompraPdf({
     empresa: {
@@ -92,6 +106,7 @@ export async function GET(
       })),
     },
     compraExtra: {
+      tipoDocumento: "Orden de compra",
       exento: 0,
       ivaRecargo: 0,
       impuestoEspecifico: 0,
@@ -100,20 +115,24 @@ export async function GET(
       category: oc.category?.name,
       area: oc.area?.name,
     },
-    plantillaFactura: plantilla
-      ? {
-          nombre: plantilla.nombre,
-          configuracion: (plantilla.configuracion ?? {}) as PlantillaFacturaPdf["configuracion"],
-        }
-      : null,
+    plantillaFactura: {
+      nombre: plantilla?.nombre ?? "Orden de compra",
+      configuracion: configuracion as unknown as PlantillaFacturaPdf["configuracion"],
+    },
     config: facturaConfig
       ? {
           logo: facturaConfig.logo,
           mostrarLogo: facturaConfig.mostrarLogo,
-          mostrarTimbreSii: facturaConfig.mostrarTimbreSii,
+          // Sin timbre: el PDF417 del SII es solo para DTE.
+          mostrarTimbreSii: false,
           textoPie: facturaConfig.textoPie,
         }
-      : null,
+      : {
+          logo: null,
+          mostrarLogo: false,
+          mostrarTimbreSii: false,
+          textoPie: null,
+        },
   });
 
   const pdf = await renderPdfDocumento(documento);
