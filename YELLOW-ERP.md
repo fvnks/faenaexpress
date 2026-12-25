@@ -222,8 +222,10 @@ Si hay una base antigua sin el historial de migraciones, usar `pnpm db:baseline`
 - Si la sesión cambia después de firmar, la firma se invalida
 
 ### EDE (Estándar de Datos para la Educación)
-- Formato JSON con grupos: `_Organizaciones`, `_Personas`, `_ComunidadEducativa`, `_Cursos`, `_Calendarios`, `_Calificaciones`
-- `digitalRandomKey` = OTP real del MINEDUC (no hash inventado)
+- Formato JSON con grupos: `_Organizaciones`, `_Personas`, `_ComunidadEducativa`, `_Cursos`, `_Calendarios`, `_Incidentes`, `_Evaluaciones`
+- `_Incidentes`: anotaciones negativas (`29`) y positivas (`34`), `IncidentPerson` y `K12StudentDiscipline`; la clave de verificación del personal es determinista para `fn8F2`, no un OTP del verificador
+- `_Evaluaciones`: 11 tablas oficiales; tipos formativo (`28`) y sumativo (`29`), notas con un decimal, `AssessmentSessionStaffRole` tipo `6` y `LearnerActivity` con peso 1–100
+- `digitalRandomKey` de asistencia = OTP real del MINEDUC (no hash inventado)
 - `oprIdRatificador` = rol del firmante (si su RUN está en el archivo de personas)
 - `fechaRatificador` = momento de verificación MINEDUC
 - Exportar a `/colegios/libro/export` como JSON zip
@@ -272,10 +274,12 @@ Si hay una base antigua sin el historial de migraciones, usar `pnpm db:baseline`
 
 ## 9. Próximos pasos pendientes (según PLAN-COLEGIOS.md)
 
-- Validación EDE con contenedor `edemineduc/etl` (requiere Docker + frase secreta MINEDUC)
-- Validación de códigos de referencia contra el validador oficial
-- Exportar calificaciones al EDE (ya implementado en código, pendiente validación con contenedor)
-- Módulo Aranceles y Cobranza (C5) — excluido por ahora
+- Validación EDE con contenedor `edemineduc/etl` (requiere Docker + frase secreta MINEDUC); incluye `_Incidentes` y `_Evaluaciones`
+- Validación de códigos de referencia contra el validador oficial (`RefSchoolLevelId`, `RefAttendanceStatusId`, `RefAssessmentReportingMethodId`, `RefAcademicSubjectId`)
+- Firma real del verificador de identidad en `IncidentPerson` (hoy `digitalRandomKey` usa una clave determinista para `fn8F2`)
+- Domicilios estructurados en el EDE (hoy `LocationAddress` usa texto libre de dirección y comuna)
+- Módulo Aranceles y Cobranza (C5) — implementado 25-12-2026
+- Módulo Administración (C7), PIE/EDE (`ServicePlan`) y reconocimientos de convivencia — implementados 25-12-2026; falta `pnpm db:deploy` en producción
 - Cobro SaaS (C8) — ya implementado (ver sección Facturación SaaS arriba)
 
 ---

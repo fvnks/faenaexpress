@@ -7,6 +7,7 @@ import {
   addCaseAction,
   closeCase,
   completeCaseAction,
+  recordRecognition,
   reportCase,
   type ConvivenciaFormState,
 } from "@/app/actions/school-convivencia";
@@ -328,6 +329,91 @@ export function CloseCaseForm({ caseId }: { caseId: string }) {
           pendingLabel="Cerrando..."
         >
           Cerrar el caso
+        </SubmitButton>
+      </form>
+    </details>
+  );
+}
+
+
+/** Registra una anotación positiva (reconocimiento) para un alumno. */
+export function RecognitionForm({ alumnos }: { alumnos: Alumno[] }) {
+  const [state, action] = useActionState<ConvivenciaFormState, FormData>(
+    recordRecognition,
+    undefined,
+  );
+  const panel = useRef<HTMLDetailsElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (!state?.ok) return;
+    toast.success("Reconocimiento registrado");
+    if (panel.current) panel.current.open = false;
+    form.current?.reset();
+  }, [state]);
+
+  return (
+    <details ref={panel} className="w-full max-w-2xl">
+      <summary className="cursor-pointer text-sm font-semibold text-primary">
+        Registrar un reconocimiento
+      </summary>
+
+      <form ref={form} action={action} className="mt-3 flex flex-col gap-3">
+        <div className={fieldClass}>
+          <label htmlFor="recognitionStudent" className={labelClass}>
+            Alumno
+          </label>
+          <select
+            id="recognitionStudent"
+            name="studentId"
+            required
+            defaultValue=""
+            className={controlClass}
+          >
+            <option value="" disabled>
+              Elige un alumno
+            </option>
+            {alumnos.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.nombre}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className={fieldClass}>
+          <label htmlFor="recognitionDescription" className={labelClass}>
+            Motivo del reconocimiento
+          </label>
+          <textarea
+            id="recognitionDescription"
+            name="description"
+            required
+            rows={3}
+            placeholder="Ayudó a un compañero o representó al curso con respeto."
+            className={controlClass}
+          />
+        </div>
+
+        <div className={fieldClass}>
+          <label htmlFor="recognitionDate" className={labelClass}>
+            Fecha (opcional)
+          </label>
+          <input
+            id="recognitionDate"
+            name="recognizedAt"
+            type="date"
+            className={controlClass}
+          />
+        </div>
+
+        {state?.error ? <p className="text-sm text-danger">{state.error}</p> : null}
+
+        <SubmitButton
+          className="self-start rounded-control border border-primary bg-transparent px-3 py-1.5 text-sm font-semibold text-primary"
+          pendingLabel="Guardando..."
+        >
+          Registrar
         </SubmitButton>
       </form>
     </details>

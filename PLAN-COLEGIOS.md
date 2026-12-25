@@ -404,6 +404,52 @@ que mantenerlo y se desincroniza solo):
   migración** (no hay `.env`/base en este entorno): queda `pnpm db:deploy` al desplegar (junto con
   `20261225000000_school_cobranza` y `20261225010000_school_administration`).
 
+### Estado de convivencia y evaluaciones en el EDE (25-12-2026): implementadas; falta validar el payload
+
+- **Reconocimientos** (migración `20261225030000_school_convivencia_recognition`): modelo
+  `ConductRecognition` (alumno, motivo, fecha, quién lo registró). Acción `recordRecognition` en
+  `src/app/actions/school-convivencia.ts` con permiso de escritura, validación de alumno del colegio
+  y fecha ISO o DD-MM-AAAA; consulta `reconocimientosRecientes` en `src/lib/school-convivencia.ts`;
+  formulario `RecognitionForm` y lista de reconocimientos recientes en `/colegios/convivencia`.
+- **`_Incidentes`** (`src/lib/school-ede.ts` + `src/lib/school-ede-convivencia.ts`):
+  - Un caso es `Incident` con comportamiento `29` (Violation of School Rules); un reconocimiento es
+    `Incident` con comportamiento `34` (Anotación positiva).
+  - Los participantes son `IncidentPerson` (estudiante `45`; docente `44`, profesional `47` o
+    administrativo `49` según el rol escolar del denunciante; anónimo sintético `42`).
+  - Cada alumno denunciado (o el primer alumno activo del caso, y el reconocido en una anotación
+    positiva) tiene su `K12StudentDiscipline`; la acción disciplinaria es la más grave entre
+    `EXPULSION` (`17`), `SUSPENSION` (`41`) y `SANCTION` (`29`), o `24` (None).
+  - `RegulationViolatedDescription` de anotaciones negativas es un JSON de menos de 100 caracteres
+    con `ArtículoProtocolo`, `Severidad` y `Procedimiento`; `RefIncidentTimeDescriptionCodeId` es
+    `12` (Unknown).
+  - El personal del establecimiento en `IncidentPerson` lleva `digitalRandomKey` determinista de 8
+    caracteres (`claveDeVerificacion`) para cumplir `fn8F2`; no es un código del verificador de
+    identidad.
+  - Fecha y hora del incidente se derivan en `America/Santiago`; todos los registros llevan
+    `RecordEndDateTime: null`. Solo entran casos y reconocimientos con matrícula activa.
+- **`_Evaluaciones`** (`src/lib/school-ede.ts` + `src/lib/school-ede-evaluaciones.ts`): reemplaza
+  `_Calificaciones` con las 11 tablas oficiales (`Assessment`, `AssessmentAdministration`,
+  `AssessmentForm`, `AssessmentSubtest`, `AssessmentRegistration`, `AssessmentResult`,
+  `AssessmentSession`, `AssessmentSessionStaffRole`, `LearnerActivity` y las dos tablas de enlace).
+  - `PRUEBA` y `EXAMEN` son sumativas (`29`); `DIAGNOSTICA`, `TRABAJO`, `EXPOSICION` y `OTRO` son
+    formativas (`28`).
+  - Cada nota registrada (`GRADED`, valor entre 1.0 y 7.0) genera `AssessmentRegistration`,
+    `AssessmentResult` (ScoreValue con un decimal, `RefScoreMetricTypeId = 1`), `LearnerActivity`
+    (peso 1–100) y `AssessmentSessionStaffRole` tipo `6` con el alumno, necesario para `fn7F0` y
+    `fn7F1`.
+  - La sesión de evaluación se enlaza a la primera sesión de calendario de la asignatura; si no hay
+    clase, se crea un calendario y una sesión de calendario con la fecha de la evaluación y
+    descripción no vacía. `LearnerActivity.digitalRandomKey` queda nulo (`fn7F4` → S/Datos).
+  - `RefAssessmentReportingMethodId` usa `1` (la tabla de referencia venía vacía);
+    `RefAcademicSubjectId` mapea por nombre o código aproximando los sujetos CEDS/SCED 1–11.
+- **Verificado sin base local**: `pnpm exec prisma validate --config prisma7.config.ts`,
+  `pnpm db:generate`, `pnpm typecheck`, `eslint` de los archivos tocados (0 errores), `pnpm test`
+  (135 tests, 10 nuevos de convivencia/evaluaciones) y `pnpm check:tenant` en verde. **No se pudo
+  aplicar la migración ni abrir las pantallas** (no hay `.env`/base en este entorno): queda
+  `pnpm db:deploy` al desplegar (junto con `20261225000000_school_cobranza`,
+  `20261225010000_school_administration`, `20261225020000_school_pie` y
+  `20261225030000_school_convivencia_recognition`).
+
 ### Estado de C0 (20-10-2026): implementada y verificada
 
 - **Schema** (migración `20261026170000_school_domain`): `School`, `SchoolMembership`, `Course`, `Student`,
@@ -489,9 +535,9 @@ Verificado en local con el caso de Carla (0% de asistencia): resolver sin inform
 y dice qué falta; con ambos cargados, la decisión se guarda con sus fechas, su autora y la excepción
 de asistencia, y el caso pasa a "todos resueltos".
 
-**Lo que falta de la C3**: exportar las calificaciones al EDE (falta la tabla del contrato del
-MINEDUC) y confirmar los códigos de referencia (`RefSchoolLevelId`, `RefAttendanceStatusId`) contra
-el validador del MINEDUC.
+**Lo que falta de la C3**: validar la salida `_Evaluaciones` con el contenedor oficial del MINEDUC
+y confirmar los códigos de referencia (`RefSchoolLevelId`, `RefAttendanceStatusId`,
+`RefAssessmentReportingMethodId`, `RefAcademicSubjectId`) contra el validador del MINEDUC.
 
 ### Estado de C1 (20-10-2026): implementada y verificada en local
 
@@ -641,8 +687,12 @@ la firma del verificador de identidad).
 
 Lo que genera hoy: `K12School`, `Person`, `PersonIdentifier`, `PersonEmailAddress`, `PersonTelephone`,
 `OrganizationPersonRole` (la matrícula), `RoleAttendanceEvent` (la asistencia), `RoleAttendance` (el
-resumen con `AttendanceRate`), `K12Course`, `CourseSectionSchedule` (el horario) y `ServicePlan`
-(los planes de apoyo PIE, dentro de `_ComunidadEducativa`).
+resumen con `AttendanceRate`), `K12Course`, `CourseSectionSchedule` (el horario), `ServicePlan`
+(los planes de apoyo PIE, dentro de `_ComunidadEducativa`), `_Incidentes` (`Incident`,
+`IncidentPerson`, `K12StudentDiscipline`) y `_Evaluaciones` (`Assessment`,
+`AssessmentAdministration`, `AssessmentForm`, `AssessmentSubtest`, `AssessmentRegistration`,
+`AssessmentResult`, `AssessmentSession`, `AssessmentSessionStaffRole`, `LearnerActivity` y sus
+tablas de enlace).
 
 Para validarlo en local hace falta Docker:
 
@@ -659,11 +709,10 @@ docker run -it --rm --name etl -v <carpeta>:/usr/src/ede -w /usr/src/ede \
 
 | Falta | Por qué |
 | --- | --- |
-| **Registro de convivencia** | Es la C6: anotaciones positivas, negativas y observaciones con su trazabilidad (Ley 21.809). |
-| **Firma con el verificador de identidad** | El docente valida cada registro con su código dinámico (trámite en `tramites.mineduc.cl` con Clave Única). La plataforma debe guardar el resultado en `firmaRatificador`. |
-| **Calendario escolar** | La Circular N°30 exige que el registro esté al día durante todo el año, no el día de la visita. Es la tabla `_Calendarios` del EDE. |
-| **Códigos de referencia** | `RefSchoolLevelId`, `RefAttendanceStatusId` y compañía usan las tablas de referencia del MINEDUC; los valores que se usan hoy son los habituales, pero hay que confirmarlos contra el validador. |
-| **Las calificaciones en el EDE** | La C3 ya calcula los promedios y el acta, pero todavía no se exportan al `json.zip`: falta la tabla de calificaciones del contrato del MINEDUC. |
+| **Validación con el contenedor oficial** | El payload se genera y pasa las pruebas unitarias, pero falta correr `parseCSVtoEDE.py parse/insert/check` con Docker y la frase secreta del MINEDUC sobre un colegio con datos reales. |
+| **Firma con el verificador de identidad** | La asistencia ya exporta la firma de la sesión (`firmaRatificador`, `oprIdRatificador`, `fechaRatificador`). En `_Incidentes`, `IncidentPerson.digitalRandomKey` del personal usa una clave determinista de 8 caracteres para cumplir `fn8F2`, no un código emitido por el verificador; falta integrar esa firma real. |
+| **Códigos de referencia** | `RefSchoolLevelId`, `RefAttendanceStatusId`, `RefAssessmentReportingMethodId` y `RefAcademicSubjectId` no están confirmados contra el validador. `RefAssessmentReportingMethodId` usa `1` porque la tabla de referencia venía vacía; `RefAcademicSubjectId` usa una aproximación 1–11; `RefScoreMetricType` tiene un conflicto entre la etiqueta de la tabla de referencia y los filtros `1,2` de `fn7F1`/`fn7F2`. |
+| **Domicilios estructurados** | `LocationAddress` arma `StreetNumberAndName` con `colegio.address` y `City`/`CountyName` con `colegio.commune`; falta separar calle, número, región y comuna en campos estructurados. |
 
 ## 7. Riesgos (y cómo se miran de frente)
 

@@ -5,13 +5,8 @@ import { normalizeRut } from "@/lib/rut";
 import type { FirmaExportable } from "@/lib/school-sign-rules";
 import {
   ABSENT_CATEGORY,
-  ASSESSMENT_REPORTING_METHOD,
-  ASSESSMENT_TYPE,
   ATTENDANCE_EVENT_TYPE,
   ATTENDANCE_STATUS,
-  CALENDAR_EVENT_TYPE,
-  CHILE_REPORTING_METHOD,
-  CHILE_SCORE_METRIC,
   DELIVERY_MODE,
   DIAS_SEMANA,
   EMAIL_TYPE,
@@ -31,12 +26,32 @@ import {
   PERSON_TELEPHONE_TYPE,
   PRESENT_CATEGORY,
   ROLE,
-  SCORE_METRIC_TYPE,
   SEX,
   SINGLE_SEX_STATUS,
-  assessmentTypeDe,
   calendarEventTypeDe,
 } from "@/lib/school-ede-codes";
+import {
+  REF_DISCIPLINARY_ACTION,
+  REF_INCIDENT_BEHAVIOR,
+  REF_INCIDENT_PERSON_ROLE,
+  REF_INCIDENT_PERSON_TYPE,
+  REF_INCIDENT_TIME_DESCRIPTION,
+  accionDisciplinariaEde,
+  descripcionRegulacionIncidente,
+  esTipoPersonalIncidente,
+  partesFechaChile,
+  rolParticipanteEde,
+  tipoPersonaReporteroEde,
+  tipoReporteroEde,
+} from "@/lib/school-ede-convivencia";
+import {
+  ASSESSMENT_REPORTING_METHOD_EDE,
+  SCORE_METRIC_EDE,
+  formatearNotaEde,
+  materiaAcademicaEde,
+  pesoAprendizajeEde,
+  tipoEvaluacionEde,
+} from "@/lib/school-ede-evaluaciones";
 import {
   declinacionServicePlanEde,
   descripcionServicePlanEde,
@@ -353,7 +368,7 @@ function categoriaDeAusencia(justificativo: string | null): number {
  *     calendario escolar.
  */
 export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
-  const [colegio, cursos, alumnos, apoderados, docentes, asignaturas, asignaciones, sesiones, matriculas, evaluacionesPrisma, periodos, firmas, eventosCalendario, planesPie] =
+  const [colegio, cursos, alumnos, apoderados, docentes, asignaturas, asignaciones, sesiones, matriculas, evaluacionesPrisma, periodos, firmas, eventosCalendario, planesPie, casosConvivencia, reconocimientos, miembrosColegio] =
     await Promise.all([
       db.school.findUnique({
         where: { id: schoolId },
@@ -404,7 +419,7 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
       db.teacher.findMany({
         where: { schoolId },
         orderBy: { name: "asc" },
-        select: { id: true, name: true, rut: true, email: true, phone: true },
+        select: { id: true, userId: true, name: true, rut: true, email: true, phone: true },
       }),
       db.subject.findMany({
         where: { schoolId },
@@ -510,6 +525,39 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
           declinedReason: true,
         },
       }),
+      db.conductCase.findMany({
+        where: { schoolId },
+        orderBy: [{ reportedAt: "asc" }, { id: "asc" }],
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          severity: true,
+          reportedById: true,
+          reportedAt: true,
+          participants: { select: { studentId: true, role: true } },
+          actions: { select: { type: true, doneAt: true } },
+        },
+      }),
+      db.conductRecognition.findMany({
+        where: { schoolId },
+        orderBy: [{ recognizedAt: "asc" }, { id: "asc" }],
+        select: {
+          id: true,
+          studentId: true,
+          description: true,
+          recognizedAt: true,
+          recordedById: true,
+        },
+      }),
+      db.schoolMembership.findMany({
+        where: { schoolId, active: true },
+        select: {
+          userId: true,
+          role: true,
+          user: { select: { id: true, name: true, rut: true } },
+        },
+      }),
     ]);
 
   if (!colegio) throw new Error("El colegio no existe.");
@@ -534,10 +582,19 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
   const idRol = new Contador();
   const idEvento = new Contador();
   const idAsistencia = new Contador();
-  const idEvaluacion = new Contador();
-  const idPuntaje = new Contador();
-  const idPeriodoEval = new Contador();
-  const idSubPuntaje = new Contador();
+  const idIncidente = new Contador();
+  const idDisciplina = new Contador();
+  const idAssess = new Contador();
+  const idAssessAdmin = new Contador();
+  const idAssessAdminLink = new Contador();
+  const idAssessAdminOrg = new Contador();
+  const idAssessForm = new Contador();
+  const idAssessReg = new Contador();
+  const idAssessResult = new Contador();
+  const idAssessSession = new Contador();
+  const idAssessStaffRole = new Contador();
+  const idAssessSubtest = new Contador();
+  const idLearnerActivity = new Contador();
   const idHorario = new Contador();
   const idCalendario = new Contador();
   const idSesionCalendario = new Contador();
@@ -562,10 +619,20 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
   const roles: EdeFila[] = [];
   const eventos: EdeFila[] = [];
   const asistencias: EdeFila[] = [];
-  const evaluaciones: EdeFila[] = [];
-  const puntajes: EdeFila[] = [];
-  const periodosEvaluacion: EdeFila[] = [];
-  const subPuntajes: EdeFila[] = [];
+  const incidentes: EdeFila[] = [];
+  const personasIncidente: EdeFila[] = [];
+  const disciplinasEstudiante: EdeFila[] = [];
+  const assessments: EdeFila[] = [];
+  const assessmentsAdmin: EdeFila[] = [];
+  const assessmentAdminLinks: EdeFila[] = [];
+  const assessmentsAdminOrg: EdeFila[] = [];
+  const assessmentForms: EdeFila[] = [];
+  const assessmentRegs: EdeFila[] = [];
+  const assessmentResults: EdeFila[] = [];
+  const assessmentSessions: EdeFila[] = [];
+  const assessmentSessionStaffRoles: EdeFila[] = [];
+  const assessmentSubtests: EdeFila[] = [];
+  const learnerActivities: EdeFila[] = [];
   const matriculasEde: EdeFila[] = [];
   const cursosEde: EdeFila[] = [];
   const seccionesEde: EdeFila[] = [];
@@ -695,6 +762,7 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
   const personaDeAlumno = new Map<string, number>();
   const personaDeDocente = new Map<string, number>();
   const personaDeApoderado = new Map<string, number>();
+  const personaDeUsuario = new Map<string, number>();
 
   // Quién ratifica tiene que llegar al archivo como persona con su RUN: el EDE
   // no lleva el RUN del ratificador, sino el id de la persona que ratifica. Se
@@ -777,6 +845,7 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
   for (const docente of docentes) {
     const id = idPersona.siguiente();
     personaDeDocente.set(docente.id, id);
+    if (docente.userId) personaDeUsuario.set(docente.userId, id);
     const { nombre, paterno, materno } = nombreCompleto(docente.name);
     agregarPersona(id, nombre, paterno, materno, null, SEX.notSelected);
 
@@ -868,6 +937,39 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
         RecordEndDateTime: null,
       });
     }
+  }
+
+  // Los usuarios del colegio que no son docentes (dirección, UTP,
+  // administración, funcionarios) también pueden figurar como denunciantes o
+  // como responsables de un reconocimiento en _Incidentes. Se les crea su
+  // Person para Incident y IncidentPerson.
+  const miembroPorUsuario = new Map<string, (typeof miembrosColegio)[number]>();
+  for (const miembro of miembrosColegio) {
+    miembroPorUsuario.set(miembro.userId, miembro);
+    if (personaDeUsuario.has(miembro.userId)) continue;
+    const id = idPersona.siguiente();
+    personaDeUsuario.set(miembro.userId, id);
+    const { nombre, paterno, materno } = nombreCompleto(miembro.user.name);
+    agregarPersona(id, nombre, paterno, materno, null, SEX.notSelected);
+    if (miembro.user.rut?.trim()) {
+      identificadoresPersona.push({
+        PersonIdentifierId: idIdentificadorPersona.siguiente(),
+        PersonId: id,
+        RefPersonIdentificationSystemId: PERSON_IDENTIFICATION_SYSTEM.run,
+        Identifier: miembro.user.rut.trim(),
+        RecordStartDateTime: inicio,
+        RecordEndDateTime: null,
+      });
+    }
+  }
+
+  let personaAnonima: number | null = null;
+  function personaDenuncianteAnonimo(): number {
+    if (personaAnonima === null) {
+      personaAnonima = idPersona.siguiente();
+      agregarPersona(personaAnonima, "Denunciante", "Anónimo", "Anónimo", null, SEX.notSelected);
+    }
+    return personaAnonima;
   }
 
   // --- Las matrículas ---
@@ -1113,6 +1215,7 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
 
   // --- El libro de clases ---
   const calendarioPorAsignatura = new Map<string, number>();
+  const sesionCalendarioPorAsignatura = new Map<string, number>();
   const clasesPorAlumno = new Map<string, number>();
   const ausenciasPorAlumno = new Map<string, number>();
   const diasPorAsignatura = new Map<string, Set<string>>();
@@ -1194,8 +1297,9 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
     ]
       .filter(Boolean)
       .join(" | ");
+    const idSesionCreada = idSesionCalendario.siguiente();
     sesionesCalendario.push({
-      OrganizationCalendarSessionId: idSesionCalendario.siguiente(),
+      OrganizationCalendarSessionId: idSesionCreada,
       OrganizationCalendarId: orgCalendario,
       Code: `S-${fecha}-${sesion.period}`.slice(0, 30),
       Designator: `P${sesion.period}`,
@@ -1215,6 +1319,9 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
       RecordStartDateTime: inicio,
       RecordEndDateTime: null,
     });
+    if (!sesionCalendarioPorAsignatura.has(claveAsignatura)) {
+      sesionCalendarioPorAsignatura.set(claveAsignatura, idSesionCreada);
+    }
 
     // El rol del docente en la clase.
     const personaDocente = personaDeDocente.get(sesion.teacherId);
@@ -1305,7 +1412,6 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
   // Se agregan a TODOS los calendarios del colegio, ya que son días que
   // afectan a toda la comunidad educativa.
   for (const ev of eventosCalendario) {
-    const fecha = fechaLocal(ev.date);
     const tipoCalendario = calendarEventTypeDe(ev.type);
     const esNoLectivo = ev.isNonInstructional;
 
@@ -1340,95 +1446,469 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
     });
   }
 
-  // --- Evaluaciones y calificaciones (para el EDE del MINEDUC) ---
+  // --- Convivencia (_Incidentes) ---
   //
-  // Tablas: RoleAssessment (la evaluación), AssessmentScore (la nota del alumno),
-  // AssessmentReportingPeriod (vincula evaluación con período), AssessmentSubScore (sub-notas).
+  // Un caso es un Incident con comportamiento 29 (Violation of School Rules),
+  // sus participantes son IncidentPerson y la medida del alumno es
+  // K12StudentDiscipline. Un reconocimiento es un Incident con comportamiento
+  // 34 (Anotación positiva), también con su IncidentPerson y su fila de
+  // disciplina con acción 24 (None) para que el alumno quede vinculado.
+  //
+  // Solo entran casos y reconocimientos con matrícula activa
+  // (`rolAlumnoActivo`): sin OrganizationPersonRole de estudiante no hay
+  // K12StudentDiscipline válida.
+  const docentePorUsuario = new Map<string, (typeof docentes)[number]>();
+  for (const docente of docentes) {
+    if (docente.userId) docentePorUsuario.set(docente.userId, docente);
+  }
 
-  // Mapea: evaluación -> id de RoleAssessment
-  const evaluacionIdMap = new Map<string, number>();
+  function reportanteDe(usuarioId: string | null): {
+    personId: number;
+    reporterTypeId: number;
+    personTypeId: number;
+  } {
+    const docente = usuarioId ? docentePorUsuario.get(usuarioId) : undefined;
+    const miembro = usuarioId ? miembroPorUsuario.get(usuarioId) : undefined;
+    const persona =
+      (usuarioId ? personaDeUsuario.get(usuarioId) : undefined) ??
+      personaDenuncianteAnonimo();
+    const esDocente =
+      docente !== undefined &&
+      usuarioId !== null &&
+      personaDeUsuario.get(usuarioId) === persona;
+    const rol = miembro?.role ?? null;
+    return {
+      personId: persona,
+      reporterTypeId: tipoReporteroEde(rol, esDocente),
+      personTypeId: tipoPersonaReporteroEde(rol, esDocente),
+    };
+  }
 
-  // Mapea: evaluación -> período (para AssessmentReportingPeriod)
-  const evaluacionPeriodoMap = new Map<string, string>();
+  function clavePersonal(personTypeId: number, semilla: string): string | null {
+    return esTipoPersonalIncidente(personTypeId)
+      ? claveDeVerificacion(semilla)
+      : null;
+  }
 
-  // Mapea: (evaluación, alumno) -> id de AssessmentScore
-  const puntajeIdMap = new Map<string, number>();
+  function filaIncidentePersona(
+    incidentId: number,
+    personId: number,
+    roleTypeId: number,
+    personTypeId: number,
+    date: string,
+    identifier: string | null,
+    semilla: string,
+  ): EdeFila {
+    return {
+      IncidentId: incidentId,
+      PersonId: personId,
+      RefIncidentPersonRoleTypeId: roleTypeId,
+      RefIncidentPersonTypeId: personTypeId,
+      Date: date,
+      Identifier: identifier,
+      digitalRandomKey: clavePersonal(personTypeId, semilla),
+      fileScanBase64: null,
+      RecordStartDateTime: inicio,
+      RecordEndDateTime: null,
+    };
+  }
 
-  // Primero creamos las evaluaciones (RoleAssessment)
-  for (const ev of evaluacionesPrisma) {
-    const orgAsignatura = orgDeAsignatura.get(`${ev.courseId}|${ev.subjectId}`);
-    const orgPeriodo = periodos.find((p) => p.id === ev.periodId);
-    if (!orgAsignatura || !orgPeriodo) continue;
+  for (const caso of casosConvivencia) {
+    const participantes = caso.participants.filter((p) =>
+      personaDeAlumno.has(p.studentId),
+    );
+    const activos = participantes.filter((p) => rolAlumnoActivo.has(p.studentId));
+    if (activos.length === 0) continue;
 
-    const idRoleAssessment = idEvaluacion.siguiente();
-    evaluacionIdMap.set(ev.id, idRoleAssessment);
-    evaluacionPeriodoMap.set(ev.id, orgPeriodo.id);
+    const denunciados = activos.filter((p) => p.role === "DENUNCIADO");
+    const disciplinados = Array.from(
+      new Set(
+        (denunciados.length > 0 ? denunciados : [activos[0]]).map((p) => p.studentId),
+      ),
+    );
+    const rolIncidente = rolAlumnoActivo.get(disciplinados[0] ?? activos[0].studentId);
+    if (rolIncidente === undefined) continue;
 
-    const fechaEval = fechaLocal(ev.date);
-    const inicioEval = momentoChile(fechaEval, "00:00:00");
+    const partes = partesFechaChile(caso.reportedAt);
+    const momento = momentoChile(partes.fecha, partes.hora);
+    const incidentId = idIncidente.siguiente();
+    const reportante = reportanteDe(caso.reportedById);
 
-    // Tipo de evaluación según NDS
-    const assessmentType = assessmentTypeDe(ev.type);
-    const reportingMethod = CHILE_REPORTING_METHOD;
-    const scoreMetric = CHILE_SCORE_METRIC;
-
-    evaluaciones.push({
-      RoleAssessmentId: idRoleAssessment,
-      OrganizationId: orgAsignatura,
-      AssessmentTitle: ev.name.slice(0, 60),
-      AssessmentDescription: ev.name.slice(0, 255),
-      RefAssessmentTypeId: assessmentType,
-      RefAssessmentReportingMethodId: reportingMethod,
-      RefScoreMetricTypeId: scoreMetric,
-      MaxRawScore: 7.0,
-      AssessmentDate: fechaEval,
-      AssessmentPeriod: orgPeriodo.name,
-      AssessmentStartDateTime: inicioEval,
-      AssessmentEndDateTime: inicioEval,
-      Weight: ev.weight > 0 ? ev.weight : 100,
-      IsFinal: ev.isFinal ? 1 : 0,
+    incidentes.push({
+      IncidentId: incidentId,
+      IncidentIdentifier: `CASO-${caso.id.slice(-12)}`.slice(0, 40),
+      IncidentDate: partes.fecha,
+      IncidentTime: partes.hora,
+      IncidentDescription: `${caso.title}: ${caso.description}`,
+      IncidentReporterId: reportante.personId,
+      OrganizationPersonRoleId: rolIncidente,
+      OrganizationId: orgEscuela,
+      RefIncidentBehaviorId: REF_INCIDENT_BEHAVIOR.negative,
+      RefIncidentReporterTypeId: reportante.reporterTypeId,
+      RefIncidentTimeDescriptionCodeId: REF_INCIDENT_TIME_DESCRIPTION.unknown,
+      RegulationViolatedDescription: descripcionRegulacionIncidente(caso.severity),
       RecordStartDateTime: inicio,
       RecordEndDateTime: null,
     });
 
-    // Período de reporte de la evaluación
-    periodosEvaluacion.push({
-      AssessmentReportingPeriodId: idPeriodoEval.siguiente(),
-      RoleAssessmentId: idRoleAssessment,
-      OrganizationCalendarId: orgPeriodo.id,
+    for (const participante of activos) {
+      const personaId = personaDeAlumno.get(participante.studentId);
+      if (personaId === undefined) continue;
+      const rol = rolParticipanteEde(participante.role);
+      personasIncidente.push(
+        filaIncidentePersona(
+          incidentId,
+          personaId,
+          rol.roleTypeId,
+          rol.personTypeId,
+          momento,
+          null,
+          `caso:${caso.id}:${personaId}`,
+        ),
+      );
+    }
+    personasIncidente.push(
+      filaIncidentePersona(
+        incidentId,
+        reportante.personId,
+        REF_INCIDENT_PERSON_ROLE.reporter,
+        reportante.personTypeId,
+        momento,
+        null,
+        `caso:${caso.id}:reporter:${reportante.personId}`,
+      ),
+    );
+
+    const medidas = caso.actions.filter(
+      (a) => a.doneAt !== null && ["SANCTION", "SUSPENSION", "EXPULSION"].includes(a.type),
+    );
+    const accion = accionDisciplinariaEde(medidas.map((a) => a.type));
+    const inicioMedida =
+      accion === REF_DISCIPLINARY_ACTION.none
+        ? null
+        : medidas.reduce<Date | null>((min, a) => {
+            if (!a.doneAt) return min;
+            return min === null || a.doneAt < min ? a.doneAt : min;
+          }, null);
+    const fechaMedida = inicioMedida ? partesFechaChile(inicioMedida).fecha : null;
+
+    for (const studentId of disciplinados) {
+      const personaId = personaDeAlumno.get(studentId);
+      const idRol = rolAlumnoActivo.get(studentId);
+      if (personaId === undefined || idRol === undefined) continue;
+      disciplinasEstudiante.push({
+        K12StudentDisciplineId: idDisciplina.siguiente(),
+        IncidentId: incidentId,
+        OrganizationPersonRoleId: idRol,
+        personId: personaId,
+        RefDisciplinaryActionTakenId: accion,
+        DisciplinaryActionStartDate: fechaMedida,
+        DisciplinaryActionEndDate: null,
+        DurationOfDisciplinaryAction: null,
+        RefDisciplineReasonId: null,
+        RecordStartDateTime: inicio,
+        RecordEndDateTime: null,
+      });
+    }
+  }
+
+  for (const reconocimiento of reconocimientos) {
+    const idRol = rolAlumnoActivo.get(reconocimiento.studentId);
+    const personaAlumno = personaDeAlumno.get(reconocimiento.studentId);
+    if (idRol === undefined || personaAlumno === undefined) continue;
+
+    const partes = partesFechaChile(reconocimiento.recognizedAt);
+    const momento = momentoChile(partes.fecha, partes.hora);
+    const incidentId = idIncidente.siguiente();
+    const reportante = reportanteDe(reconocimiento.recordedById);
+
+    incidentes.push({
+      IncidentId: incidentId,
+      IncidentIdentifier: `REC-${reconocimiento.id.slice(-12)}`.slice(0, 40),
+      IncidentDate: partes.fecha,
+      IncidentTime: partes.hora,
+      IncidentDescription: reconocimiento.description,
+      IncidentReporterId: reportante.personId,
+      OrganizationPersonRoleId: idRol,
+      OrganizationId: orgEscuela,
+      RefIncidentBehaviorId: REF_INCIDENT_BEHAVIOR.positive,
+      RefIncidentReporterTypeId: reportante.reporterTypeId,
+      RefIncidentTimeDescriptionCodeId: REF_INCIDENT_TIME_DESCRIPTION.unknown,
+      RegulationViolatedDescription: null,
+      RecordStartDateTime: inicio,
+      RecordEndDateTime: null,
+    });
+
+    personasIncidente.push(
+      filaIncidentePersona(
+        incidentId,
+        personaAlumno,
+        REF_INCIDENT_PERSON_ROLE.victim,
+        REF_INCIDENT_PERSON_TYPE.student,
+        momento,
+        null,
+        `reconocimiento:${reconocimiento.id}:${personaAlumno}`,
+      ),
+    );
+    personasIncidente.push(
+      filaIncidentePersona(
+        incidentId,
+        reportante.personId,
+        REF_INCIDENT_PERSON_ROLE.reporter,
+        reportante.personTypeId,
+        momento,
+        null,
+        `reconocimiento:${reconocimiento.id}:reporter:${reportante.personId}`,
+      ),
+    );
+
+    disciplinasEstudiante.push({
+      K12StudentDisciplineId: idDisciplina.siguiente(),
+      IncidentId: incidentId,
+      OrganizationPersonRoleId: idRol,
+      personId: personaAlumno,
+      RefDisciplinaryActionTakenId: REF_DISCIPLINARY_ACTION.none,
+      DisciplinaryActionStartDate: null,
+      DisciplinaryActionEndDate: null,
+      DurationOfDisciplinaryAction: null,
+      RefDisciplineReasonId: null,
       RecordStartDateTime: inicio,
       RecordEndDateTime: null,
     });
   }
 
-  // Luego creamos las notas (AssessmentScore)
+  // --- Evaluaciones (_Evaluaciones) ---
+  //
+  // Una evaluación del libro es un Assessment con su
+  // AssessmentAdministration, AssessmentForm y AssessmentSubtest. Cada nota
+  // del alumno es un AssessmentRegistration + AssessmentResult +
+  // LearnerActivity, y el alumno va como AssessmentSessionStaffRole tipo 6
+  // (es lo que exige fn7F0 para unir el resultado con su
+  // OrganizationPersonRole de estudiante).
+  const periodoPorId = new Map(periodos.map((p) => [p.id, p]));
+
+  function sesionCalendarioParaEvaluacion(
+    courseId: string,
+    subjectId: string,
+    fecha: string,
+    nombre: string,
+  ): number | null {
+    const clave = `${courseId}|${subjectId}`;
+    const existente = sesionCalendarioPorAsignatura.get(clave);
+    if (existente !== undefined) return existente;
+
+    const orgAsignatura = orgDeAsignatura.get(clave);
+    const orgCurso = orgDeCurso.get(courseId);
+    if (orgAsignatura === undefined || orgCurso === undefined) return null;
+
+    let orgCalendario = calendarioPorAsignatura.get(clave);
+    if (orgCalendario === undefined) {
+      orgCalendario = idCalendario.siguiente();
+      calendarioPorAsignatura.set(clave, orgCalendario);
+      const asignatura = asignaturaPorId.get(subjectId);
+      const curso = cursoPorId.get(courseId);
+      calendarios.push({
+        OrganizationCalendarId: orgCalendario,
+        OrganizationId: orgAsignatura,
+        CalendarDescription: `${asignatura?.name ?? "Asignatura"} ${curso?.name ?? ""}`
+          .trim()
+          .slice(0, 60),
+        CalendarCode: `CAL-${orgAsignatura}`.slice(0, 30),
+        CalendarYear: String(curso?.year ?? ""),
+        RecordStartDateTime: inicio,
+        RecordEndDateTime: null,
+      });
+    }
+
+    const idSesion = idSesionCalendario.siguiente();
+    sesionesCalendario.push({
+      OrganizationCalendarSessionId: idSesion,
+      OrganizationCalendarId: orgCalendario,
+      Code: `EV-${fecha}-${idSesion}`.slice(0, 30),
+      Designator: "EV",
+      Description: `Evaluación: ${nombre}`.slice(0, 300),
+      BeginDate: fecha,
+      EndDate: fecha,
+      FirstInstructionDate: fecha,
+      LastInstructionDate: fecha,
+      SessionStartTime: "00:00",
+      SessionEndTime: "00:00",
+      MinutesPerDay: 0,
+      InstructionalMinutes: 0,
+      DaysInSession: 1,
+      AttendanceTermIndicator: false,
+      MarkingTermIndicator: true,
+      SchedulingTermIndicator: true,
+      RecordStartDateTime: inicio,
+      RecordEndDateTime: null,
+    });
+    sesionCalendarioPorAsignatura.set(clave, idSesion);
+    return idSesion;
+  }
+
   for (const ev of evaluacionesPrisma) {
-    const roleAssessmentId = evaluacionIdMap.get(ev.id);
-    if (!roleAssessmentId) continue;
+    const claveAsignatura = `${ev.courseId}|${ev.subjectId}`;
+    const orgAsignatura = orgDeAsignatura.get(claveAsignatura);
+    const orgCurso = orgDeCurso.get(ev.courseId);
+    if (orgAsignatura === undefined || orgCurso === undefined) continue;
+
+    const asignatura = asignaturaPorId.get(ev.subjectId);
+    const periodo = ev.periodId ? periodoPorId.get(ev.periodId) : undefined;
+    const fechaEval = fechaLocal(ev.date);
+    const inicioEval = momentoChile(fechaEval, "00:00");
+    const finEval = momentoChile(fechaEval, "23:59");
+    const academicSubject = materiaAcademicaEde(
+      asignatura?.code ?? null,
+      asignatura?.name ?? null,
+    );
+    const idAssessment = idAssess.siguiente();
+    const idAdmin = idAssessAdmin.siguiente();
+    const idForm = idAssessForm.siguiente();
+    const idSubtest = idAssessSubtest.siguiente();
+    const idSession = idAssessSession.siguiente();
+    const idSesionCalendario = sesionCalendarioParaEvaluacion(
+      ev.courseId,
+      ev.subjectId,
+      fechaEval,
+      ev.name,
+    );
+
+    assessments.push({
+      AssessmentId: idAssessment,
+      AssessmentFamilyTitle: (asignatura?.name ?? ev.name).slice(0, 60),
+      RefAcademicSubjectId: academicSubject,
+      Title: ev.name.slice(0, 60),
+      ShortName: ev.name.slice(0, 30),
+      Identifier: `EV-${ev.id.slice(-12)}`.slice(0, 40),
+      RefAssessmentTypeId: tipoEvaluacionEde(ev.type),
+      RecordStartDateTime: inicio,
+      RecordEndDateTime: null,
+    });
+
+    assessmentsAdmin.push({
+      AssessmentAdministrationId: idAdmin,
+      AssessmentId: idAssessment,
+      Name: ev.name.slice(0, 30),
+      Code: `ADM-${ev.id.slice(-12)}`.slice(0, 30),
+      StartDate: fechaEval,
+      FinishDate: fechaEval,
+      AssessmentAdministrationPeriodDescription: periodo
+        ? periodo.name.slice(0, 300)
+        : null,
+      RefAssessmentReportingMethodId: ASSESSMENT_REPORTING_METHOD_EDE,
+      RecordStartDateTime: inicio,
+      RecordEndDateTime: null,
+    });
+
+    assessmentAdminLinks.push({
+      Assessment_AssessmentAdministrationId: idAssessAdminLink.siguiente(),
+      AssessmentId: idAssessment,
+      AssessmentAdministrationId: idAdmin,
+      RecordStartDateTime: inicio,
+      RecordEndDateTime: null,
+    });
+
+    assessmentsAdminOrg.push({
+      AssessmentAdministration_OrganizationId: idAssessAdminOrg.siguiente(),
+      AssessmentAdministrationId: idAdmin,
+      OrganizationId: orgAsignatura,
+      RecordStartDateTime: inicio,
+      RecordEndDateTime: null,
+    });
+
+    assessmentForms.push({
+      AssessmentFormId: idForm,
+      AssessmentId: idAssessment,
+      Name: ev.name.slice(0, 40),
+      FormNumber: "1",
+      RecordStartDateTime: inicio,
+      RecordEndDateTime: null,
+    });
+
+    assessmentSubtests.push({
+      AssessmentSubtestId: idSubtest,
+      AssessmentFormId: idForm,
+      Title: ev.name.slice(0, 60),
+      Description: (asignatura?.name ?? ev.name).slice(0, 60),
+      RefScoreMetricTypeId: SCORE_METRIC_EDE,
+      RefAcademicSubjectId: academicSubject,
+      MinimumValue: "1.0",
+      MaximumValue: "7.0",
+      OptimalValue: "7.0",
+      RecordStartDateTime: inicio,
+      RecordEndDateTime: null,
+    });
+
+    assessmentSessions.push({
+      AssessmentSessionId: idSession,
+      AssessmentAdministrationId: idAdmin,
+      OrganizationId: orgAsignatura,
+      School_OrganizationId: orgEscuela,
+      Lea_OrganizationId: orgEscuela,
+      ScheduledStartDateTime: inicioEval,
+      ScheduledEndDateTime: finEval,
+      RecordStartDateTime: inicio,
+      RecordEndDateTime: null,
+    });
 
     for (const grade of ev.grades) {
       if (grade.status !== "GRADED" || grade.value === null) continue;
-
+      if (!Number.isFinite(grade.value) || grade.value < 1 || grade.value > 7) continue;
       const personaAlumno = personaDeAlumno.get(grade.studentId);
-      if (!personaAlumno) continue;
+      if (personaAlumno === undefined || !rolAlumnoActivo.has(grade.studentId)) continue;
 
-      // Busca el rol del alumno en esta asignatura
-      const idRolAlumno = orgRolAlumnoEnClase.get(`${ev.courseId}|${grade.studentId}`);
-      if (!idRolAlumno) continue;
+      const idReg = idAssessReg.siguiente();
+      const fechaRegistro = fechaLocal(grade.recordedAt);
+      const creacion = momentoChile(fechaRegistro, "00:00");
 
-      const idAssessmentScore = idPuntaje.siguiente();
-      puntajeIdMap.set(`${ev.id}|${grade.studentId}`, idAssessmentScore);
+      assessmentRegs.push({
+        AssessmentRegistrationId: idReg,
+        AssessmentAdministrationId: idAdmin,
+        AssessmentFormId: idForm,
+        PersonId: personaAlumno,
+        OrganizationId: orgCurso,
+        CourseSectionOrganizationId: orgAsignatura,
+        SchoolOrganizationId: orgEscuela,
+        LeaOrganizationId: orgEscuela,
+        CreationDate: creacion,
+        RecordStartDateTime: inicio,
+        RecordEndDateTime: null,
+      });
 
-      const fechaNota = fechaLocal(grade.recordedAt);
-      const momentoNota = momentoChile(fechaNota, "00:00:00");
+      assessmentResults.push({
+        AssessmentResultId: idAssessResult.siguiente(),
+        AssessmentRegistrationId: idReg,
+        AssessmentSubtestId: idSubtest,
+        ScoreValue: formatearNotaEde(grade.value),
+        RefScoreMetricTypeId: SCORE_METRIC_EDE,
+        DateCreated: fechaRegistro,
+        DateUpdated: fechaRegistro,
+        RecordStartDateTime: inicio,
+        RecordEndDateTime: null,
+      });
 
-      puntajes.push({
-        AssessmentScoreId: idAssessmentScore,
-        RoleAssessmentId: roleAssessmentId,
-        OrganizationPersonRoleId: idRolAlumno,
-        Score: Number(grade.value.toFixed(1)),
-        ScoreDateTime: fechaNota,
-        RefScoreMetricTypeId: CHILE_SCORE_METRIC,
+      assessmentSessionStaffRoles.push({
+        AssessmentSessionStaffRoleId: idAssessStaffRole.siguiente(),
+        AssessmentSessionId: idSession,
+        PersonId: personaAlumno,
+        RefAssessmentSessionStaffRoleTypeId: 6,
+        RecordStartDateTime: inicio,
+        RecordEndDateTime: null,
+      });
+
+      learnerActivities.push({
+        LearnerActivityId: idLearnerActivity.siguiente(),
+        AssessmentRegistrationId: idReg,
+        PersonId: personaAlumno,
+        Title: ev.name.slice(0, 30),
+        Description: (periodo ? `${periodo.name} · ${ev.name}` : ev.name).slice(0, 300),
+        Weight: pesoAprendizajeEde(ev.weight),
+        DueDate: fechaEval,
+        CreationDate: fechaRegistro,
+        OrganizationCalendarSessionId: idSesionCalendario,
+        CourseSectionId: orgAsignatura,
+        SchoolOrganizationId: orgEscuela,
+        LeaOrganizationId: orgEscuela,
         RecordStartDateTime: inicio,
         RecordEndDateTime: null,
       });
@@ -1505,12 +1985,26 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
         OrganizationCalendarDay: diasCalendario,
       },
     ],
-    _Calificaciones: [
+    _Incidentes: [
       {
-        RoleAssessment: evaluaciones,
-        AssessmentScore: puntajes,
-        AssessmentReportingPeriod: periodosEvaluacion,
-        AssessmentSubScore: subPuntajes,
+        Incident: incidentes,
+        IncidentPerson: personasIncidente,
+        K12StudentDiscipline: disciplinasEstudiante,
+      },
+    ],
+    _Evaluaciones: [
+      {
+        Assessment: assessments,
+        Assessment_AssessmentAdministration: assessmentAdminLinks,
+        AssessmentAdministration: assessmentsAdmin,
+        AssessmentAdministration_Organization: assessmentsAdminOrg,
+        AssessmentForm: assessmentForms,
+        AssessmentRegistration: assessmentRegs,
+        AssessmentResult: assessmentResults,
+        AssessmentSession: assessmentSessions,
+        AssessmentSessionStaffRole: assessmentSessionStaffRoles,
+        AssessmentSubtest: assessmentSubtests,
+        LearnerActivity: learnerActivities,
       },
     ],
   };

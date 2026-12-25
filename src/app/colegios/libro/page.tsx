@@ -105,13 +105,27 @@ export default async function LibroPage() {
             docente firma la sesión con su código dinámico del MINEDUC; el OTP queda en
             <code>digitalRandomKey</code> y el ratificador en <code>oprIdRatificador</code>.
           </li>
-          <li>
-            <span className="text-foreground">Calificaciones y actas</span> (vienen en la C3) y
-            Assessments con sus ponderaciones.
+          <li className="line-through text-muted-foreground/60">
+            <span className="text-foreground">Calificaciones y actas</span>: evaluaciones,
+            notas con un decimal, ponderaciones y sesiones exportadas en{" "}
+            <code>_Evaluaciones</code>.{" "}
+            <Link
+              href="/colegios/calificaciones"
+              className="text-primary underline underline-offset-2 hover:text-foreground"
+            >
+              Abrir calificaciones
+            </Link>
           </li>
-          <li>
-            <span className="text-foreground">Registro de convivencia</span> (C6): anotaciones
-            positivas, negativas y observaciones, con su trazabilidad.
+          <li className="line-through text-muted-foreground/60">
+            <span className="text-foreground">Registro de convivencia</span>: anotaciones
+            positivas y negativas con sus participantes, trazabilidad y medidas disciplinarias
+            exportadas en <code>_Incidentes</code>.{" "}
+            <Link
+              href="/colegios/convivencia"
+              className="text-primary underline underline-offset-2 hover:text-foreground"
+            >
+              Abrir convivencia
+            </Link>
           </li>
           <li>
             <span className="line-through text-muted-foreground/60">

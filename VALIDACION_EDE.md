@@ -64,10 +64,13 @@ docker run -it --rm --name etl \
 | `RoleAttendanceEvent` | `RefPresentAttendanceCategoryId` | `2` (In school) | listValidationData.xlsx |
 | `RoleAttendanceEvent` | `RefAbsentAttendanceCategoryId` | `2` (Absent) | listValidationData.xlsx |
 | `RoleAttendanceEvent` | `RefCalendarEventTypeId` | `1` (Instructional), `2` (Holiday), `3` (Vacation), `4` (NonInstructional), `5` (EarlyDismissal), `6` (MakeupDay), `7` (Other) | **NUEVO: Calendario** |
-| `RoleAssessment` | `RefAssessmentTypeId` | `1` (Diagnostic), `2` (Formative), `3` (Summative), `4` (Benchmark), `5` (Other) | **NUEVO: Calificaciones** |
-| `RoleAssessment` | `RefAssessmentReportingMethodId` | `1` (Numeric), `2` (Letter), `3` (Pass/Fail), `4` (Other) | **NUEVO: Calificaciones** |
-| `RoleAssessment` | `RefScoreMetricTypeId` | `1` (Points), `2` (Percent), `3` (ScaleScore), `4` (RawScore) | **NUEVO: Calificaciones** |
-| `AssessmentScore` | `RefScoreMetricTypeId` | `3` (ScaleScore = 1.0–7.0 Chile) | **NUEVO: Calificaciones** |
+| `Assessment` | `RefAssessmentTypeId` | `28` (Formativa), `29` (Sumativa) | `fn7F0` |
+| `AssessmentAdministration` | `RefAssessmentReportingMethodId` | `1` (provisional; la tabla de referencia venía vacía) | **A confirmar** |
+| `AssessmentResult` / `AssessmentSubtest` | `RefScoreMetricTypeId` | `1` (aceptado por `fn7F1`/`fn7F2`; la etiqueta de la tabla de referencia no coincide) | `fn7F1` |
+| `AssessmentResult` | `ScoreValue` | `1.0`–`7.0` con un decimal | `fn7F1` |
+| `Incident` | `RefIncidentBehaviorId` | `29` (anotación negativa), `34` (anotación positiva) | `fn8F0`/`fn8F1` |
+| `IncidentPerson` | `RefIncidentPersonRoleTypeId` / `RefIncidentPersonTypeId` | roles 1–4; alumno 45, docente 44, profesional 47, administrativo 49, desconocido 42 | `fn8F2` |
+| `K12StudentDiscipline` | `RefDisciplinaryActionTakenId` | `24` (None), `29` (Reprimand), `41` (suspensión fuera del establecimiento), `17` (expulsión) | `fn8F0`/`fn8F1` |
 | `Organization` | `RefSchoolLevelId` | `01` (Parvularia), `02` (Básica), `05` (Media HC), `07` (Media TP) | listValidationData.xlsx |
 | `Organization` | `RefInstructionLanguageId` | `400` (spa) | NDS Reference |
 | `Organization` | `RefCourseSectionDeliveryModeId` | `7` (FaceToFace) | NDS Reference |
@@ -80,7 +83,8 @@ docker run -it --rm --name etl \
 | Error | Causa Probable | Solución |
 |-------|----------------|----------|
 | `KeyError: 'RefCalendarEventTypeId'` | Falta el campo en `OrganizationCalendarDay` | Verificar que `school-ede.ts` emita `RefCalendarEventTypeId` e `IsNonInstructional` |
-| `KeyError: 'RefAssessmentTypeId'` | Falta tabla `_Calificaciones` | Verificar que `school-ede.ts` emita `RoleAssessment`, `AssessmentScore`, `AssessmentReportingPeriod` |
+| `KeyError: 'RefAssessmentTypeId'` | Falta el grupo `_Evaluaciones` o sus tablas oficiales | Verificar que `school-ede.ts` emita las 11 tablas de `_Evaluaciones` (`Assessment`, `AssessmentAdministration`, `AssessmentForm`, `AssessmentSubtest`, `AssessmentRegistration`, `AssessmentResult`, `AssessmentSession`, `AssessmentSessionStaffRole`, `LearnerActivity` y sus dos enlaces) |
+| `KeyError` en `_Incidentes` | Falta el grupo de convivencia escolar | Verificar que `school-ede.ts` emita `Incident`, `IncidentPerson` y `K12StudentDiscipline` dentro de `_Incidentes` |
 | `ValueError: invalid literal for int()` | Campo numérico con string vacío | Revisar `digitalRandomKey` vacío → debe ser `""` no `null` |
 | `Duplicate key` en `OrganizationPersonRole` | Mismo alumno duplicado en `orgRolAlumnoEnCurso` | Verificar `orgRolAlumnoEnClase.set(\`${sesion.id}\|${asistencia.studentId}\`)` |
 | `RefSchoolLevelId` inválido | Código de nivel no coincide con `listValidationData.xlsx` | Mapear `SchoolLevel` → código MINEDUC exacto |

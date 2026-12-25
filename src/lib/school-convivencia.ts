@@ -184,3 +184,25 @@ export function pasoDelProtocolo(
     pasos.find((p) => clave.includes(p.nombre.toLowerCase().split(" ")[0])) ?? null
   );
 }
+
+
+/**
+ * Los reconocimientos recientes del colegio (anotaciones positivas).
+ *
+ * Se muestran en la portada de convivencia y salen al EDE dentro de
+ * _Incidentes como Incident con RefIncidentBehaviorId = 34.
+ */
+export async function reconocimientosRecientes(schoolId: string, take = 40) {
+  const filas = await db.conductRecognition.findMany({
+    where: { schoolId },
+    orderBy: { recognizedAt: "desc" },
+    take,
+    include: {
+      student: { select: { id: true, firstName: true, lastName: true } },
+    },
+  });
+  return filas.map((fila) => ({
+    ...fila,
+    alumno: `${fila.student.firstName} ${fila.student.lastName}`,
+  }));
+}

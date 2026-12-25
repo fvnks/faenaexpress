@@ -1,10 +1,18 @@
 import Link from "next/link";
 
-import { ReportCaseForm } from "@/app/colegios/convivencia/convivencia-forms";
+import {
+  RecognitionForm,
+  ReportCaseForm,
+} from "@/app/colegios/convivencia/convivencia-forms";
 import { db } from "@/lib/db";
 import { requireSchoolContext, schoolCanWrite } from "@/lib/school-auth";
-import { accionesPendientes, casosConEstado } from "@/lib/school-convivencia";
+import {
+  accionesPendientes,
+  casosConEstado,
+  reconocimientosRecientes,
+} from "@/lib/school-convivencia";
 import { cardClass } from "@/lib/ui";
+import { FormattedDate } from "@/components/formatted-date";
 
 /**
  * Convivencia escolar (Ley 21.809).
@@ -18,9 +26,10 @@ export default async function ConvivenciaPage() {
   const schoolId = ctx.school.id;
   const puedeGestionar = schoolCanWrite(ctx, "convivencia");
 
-  const [casos, pendientes, alumnos] = await Promise.all([
+  const [casos, pendientes, reconocimientos, alumnos] = await Promise.all([
     casosConEstado(schoolId),
     accionesPendientes(schoolId),
+    reconocimientosRecientes(schoolId),
     db.student.findMany({
       where: { schoolId, status: "ACTIVE" },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -89,7 +98,7 @@ export default async function ConvivenciaPage() {
 
       <section className={cardClass + " p-5"}>
         <h2 className="font-semibold">Reportar</h2>
-        <div className="mt-3">
+        <div className="mt-3 flex flex-col gap-4">
           <ReportCaseForm
             alumnos={alumnos.map((a) => ({
               id: a.id,
@@ -97,8 +106,38 @@ export default async function ConvivenciaPage() {
             }))}
             puedeGestionar={puedeGestionar}
           />
+          {puedeGestionar ? (
+            <RecognitionForm
+              alumnos={alumnos.map((a) => ({
+                id: a.id,
+                nombre: `${a.firstName} ${a.lastName}`,
+              }))}
+            />
+          ) : null}
         </div>
       </section>
+
+      {reconocimientos.length > 0 ? (
+        <section className={cardClass + " p-5"}>
+          <h2 className="font-semibold">Reconocimientos recientes</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Anotaciones positivas del reglamento de convivencia.
+          </p>
+          <ul className="mt-4 divide-y divide-border">
+            {reconocimientos.map((r) => (
+              <li key={r.id} className="py-2.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-sm font-medium">{r.alumno}</p>
+                  <span className="text-xs text-muted-foreground">
+                    <FormattedDate iso={r.recognizedAt.toISOString()} />
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">{r.description}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {pendientes.length > 0 ? (
         <section className={cardClass + " p-5"}>

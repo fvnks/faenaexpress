@@ -452,6 +452,7 @@ model School {
   conductCases  ConductCase[]
   protocols     ConductProtocol[]
   plans         ConvivenciaPlan[]
+  recognitions  ConductRecognition[]
   promotions    PromotionResolution[]
   signatures    SchoolSignature[]
   calendarEvents SchoolCalendarEvent[]
@@ -1150,6 +1151,7 @@ model Student {
   justifications JustificationRequest[]
   appointments  Appointment[]
   caseRoles       CaseParticipant[]
+  recognitions    ConductRecognition[]
   promotions      PromotionResolution[]
   fees          Fee[]
   piePlans        PiePlan[]
@@ -3972,6 +3974,27 @@ model ConductAction {
 
   @@index([caseId, dueAt])
   @@index([dueAt])
+}
+
+// Anotación positiva de convivencia: el reconocimiento por destacado
+// cumplimiento del reglamento interno. Va aparte de los casos negativos porque
+// no tiene investigación, plazo ni participantes: es un hecho, un alumno, una
+// fecha y quién lo registró. El EDE la exporta como Incident con
+// RefIncidentBehaviorId = 34 (Anotación positiva).
+model ConductRecognition {
+  id           String   @id @default(cuid())
+  schoolId     String
+  studentId    String
+  description  String
+  recognizedAt DateTime @default(now())
+  recordedById String
+  createdAt    DateTime @default(now())
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, recognizedAt])
+  @@index([studentId])
 }
 
 // El protocolo del colegio (el RICE y sus protocolos): las etapas con su plazo.

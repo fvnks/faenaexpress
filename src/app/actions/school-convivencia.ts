@@ -143,6 +143,69 @@ export async function reportCase(
   return { ok: true };
 }
 
+/** Parsea una fecha venida de un input `type="date"` o de un texto DD-MM-AAAA. */
+function fechaOpcional(valor: string): Date | null | undefined {
+  if (!valor) return null;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
+  const dmy = /^(\d{2})-(\d{2})-(\d{4})$/.exec(valor);
+  const textoFecha = iso
+    ? `${iso[1]}-${iso[2]}-${iso[3]}`
+    : dmy
+      ? `${dmy[3]}-${dmy[2]}-${dmy[1]}`
+      : null;
+  if (!textoFecha) return undefined;
+  const fecha = new Date(`${textoFecha}T12:00:00.000Z`);
+  return Number.isNaN(fecha.getTime()) ? undefined : fecha;
+}
+
+/**
+ * Registra una anotación positiva de convivencia (reconocimiento).
+ *
+ * Va aparte de los casos: no tiene investigación ni participantes, solo el
+ * alumno, el motivo, la fecha y quién lo registró. El EDE la exporta como
+ * Incident con RefIncidentBehaviorId = 34 (Anotación positiva).
+ */
+export async function recordRecognition(
+  _prev: ConvivenciaFormState,
+  formData: FormData,
+): Promise<ConvivenciaFormState> {
+  const ctx = await requireSchoolContext("convivencia");
+  if (!schoolCanWrite(ctx, "convivencia")) {
+    return { error: "Tu rol no puede registrar reconocimientos." };
+  }
+
+  const studentId = texto(formData, "studentId");
+  const description = texto(formData, "description");
+  const recognizedAtCrudo = texto(formData, "recognizedAt");
+
+  if (!studentId) return { error: "Elige al alumno." };
+  if (description.length < 5) {
+    return { error: "Describe el reconocimiento (con al menos unas palabras)." };
+  }
+
+  const alumno = await db.student.findFirst({
+    where: { id: studentId, schoolId: ctx.school.id },
+    select: { id: true },
+  });
+  if (!alumno) return { error: "Ese alumno no es de este colegio." };
+
+  const reconocida = fechaOpcional(recognizedAtCrudo);
+  if (reconocida === undefined) return { error: "La fecha del reconocimiento no es válida." };
+
+  await db.conductRecognition.create({
+    data: {
+      schoolId: ctx.school.id,
+      studentId,
+      description,
+      recognizedAt: reconocida ?? new Date(),
+      recordedById: ctx.user.id,
+    },
+  });
+
+  revalidatePath("/colegios/convivencia");
+  return { ok: true };
+}
+
 /** Agrega una etapa al caso (una acción del protocolo). */
 export async function addCaseAction(
   _prev: ConvivenciaFormState,
