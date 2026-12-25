@@ -124,7 +124,7 @@ registros existen. La Circular 30 es, literalmente, la especificación del produ
 | `comunicacion` | Comunicación | Circulares, mensajes, portal del apoderado, alertas de inasistencia, citaciones, entrevistas | El módulo que más se usa todos los días |
 | `cobranza` | Aranceles y cobranza | Aranceles en UF/CLP, pagos (Webpay), portal de pagos, deuda, recibos, morosidad | El que produce caja |
 | `convivencia` | Convivencia y protocolos | Denuncias, protocolos Ley 21.809, plazos, Plan de Gestión de Convivencia | El que evita el problema grave |
-| `pie` | PIE / NEE | Libro PIE, planes de apoyo, seguimiento | Difícil de vender al principio |
+| `pie` | PIE / NEE | Libro PIE, planes de apoyo, seguimiento | Implementado 25-12-2026 |
 | `administracion` | Administración | Funcionarios, contratos, jornadas, asistencia de funcionarios, licenses, documentos | Se vende con la cuenta |
 
 **Empezar por los cuatro primeros.** Los últimos dos son expansions.
@@ -138,9 +138,10 @@ registros existen. La Circular 30 es, literalmente, la especificación del produ
 | **C2. Asistencia + Libro de Clases Digital** | Asistencia por curso/asignatura, atrasos/retiros/justificaciones, leccionario, registro de clases, **archivo EDE exportable**, **firma con el verificador de identidad** | El colegio puede entregar el libro digital en una fiscalización |
 | **C3. Calificaciones y promoción** *(hecho 20-10-2026; Art. 11, 21-10-2026)* | Evaluaciones con ponderación, promedios, **promoción según el Decreto 67 (85% + notas)**, **análisis del Art. 11**, actas, certificados | El parte de notas del período y la promoción con el fundamento |
 | **C4. Comunicación** *(hecho 21-10-2026)* | **Portal del apoderado**, circulares, mensajes, alertas de inasistencia, citaciones | El apoderado ve la asistencia y las notas de su hijo, recibe los comunicados y justifica inasistencias desde el celular |
-| **C5. Aranceles y cobranza** | Aranceles en UF y CLP, emisión, **pago con Webpay**, portal de pagos, deuda, recibos, morosidad | Un apoderado paga el arancel y recibe el recibo |
+| **C5. Aranceles y cobranza** *(hecho 25-12-2026)* | Aranceles en UF y CLP, emisión, **pago con Webpay**, portal de pagos, deuda, recibos, morosidad | Un apoderado paga el arancel y recibe el recibo |
 | **C6. Convivencia** *(hecho 21-10-2026)* | Denuncias, protocolos con plazos (Ley 21.809), Plan de Gestión de Convivencia, registro | El caso se sigue con plazo y responsable |
-| **C7. Administración y reporting** | Funcionarios, contratos, jornadas, asistencia de funcionarios, reportabilidad para la dirección | La dirección ve sus indicadores |
+| **C7. Administración y reporting** *(hecho 25-12-2026)* | Funcionarios, contratos, jornadas, asistencia de funcionarios, reportabilidad para la dirección | La dirección ve sus indicadores |
+| **C7b. PIE / NEE** *(hecho 25-12-2026)* | Libro PIE: planes de apoyo NEEP/NEET, seguimiento y salida `ServicePlan` al EDE | El colegio registra y sigue los apoyos que exige la Circular N°30 |
 | **C8. Cobro real** | Flow / Mercado Pago para el SaaS (en el plano de la cuenta, no del arancel) | El SaaS se factura |
 
 ### El portal del apoderado (diseño, 21-10-2026)
@@ -290,6 +291,118 @@ que mantenerlo y se desincroniza solo):
    es el documento del colegio, no de una familia.
 4. ¿El **profesor jefe** (coautor del informe del Art. 11 según el Decreto 67) es un rol
    propio? Hoy no existe: el Art. 11 lo resuelve la UTP y la dirección.
+
+### Estado de C5 (25-12-2026): implementada; falta migrar la base
+
+- **Schema** (migración `20261225000000_school_cobranza`): `UfValue` (un valor por día), `FeePlan`
+  (arancel mensual por curso o para todo el colegio, en CLP o UF), `Fee` (cargo por alumno y
+  período, con el monto en CLP congelado a la emisión), `FeePayment` (pago manual o Webpay, con
+  correlativo de recibo), `SchoolPaymentConfig` (credenciales Transbank cifradas con
+  `SII_SECRET_KEY`) y `School.receiptSequence`. Enums `FeeCurrency`, `FeePaymentMethod`,
+  `FeePaymentStatus`.
+- **La matemática vive aparte** (`src/lib/school-fees-math.ts`): conversión UF→CLP redondeada al
+  peso, fecha de vencimiento con ajuste al último día del mes, días de mora, tramos de cartera
+  (`1-30/31-60/61-90/90+`), saldo que solo descuenta pagos PAID, y el estado derivado
+  (ANULADO > PAGADO > VENCIDO > PARCIAL > PENDIENTE), nunca guardado. Los aranceles están exentos
+  de IVA (DL 825, art. 12 letra E).
+- **UF**: se carga a mano o se trae desde `mindicador.cl` (best-effort; si falla, se carga a
+  mano). Al emitir un plan en UF se convierte con el último valor vigente al vencimiento.
+- **Emisión y pagos manuales** (`src/app/actions/school-fees.ts`): planes (crear, activar/desactivar),
+  emisión idempotente por `(alumno, período, concepto)`, pago manual con bloqueo de saldo dentro de
+  la transacción, anulación de pago manual y de cargo sin pagos, y configuración Webpay cifrada.
+- **Webpay Plus** (`src/lib/school-webpay.ts` + `src/app/apoderado/pago/retorno/route.ts`): el
+  apoderado inicia el pago desde su portal (`src/app/actions/portal-fees.ts`), el pago nace
+  PENDING; el retorno (POST/GET, fuera de `/api` porque el proxy exige sesión de empleado) confirma
+  contra Transbank, exige mismo monto, misma orden y `response_code` 0, y en una sola transacción
+  marca PAID y asigna el correlativo `REC-0001` — idempotente ante recarga.
+- **Pantallas**: `/colegios/cobranza` (resumen, morosidad por tramos, UF, planes, emisión, filtros y
+  paginación de cartera, pagos recientes, anulaciones), `/colegios/cobranza/config`,
+  `/colegios/cobranza/recibo/[id]`, export CSV de la cartera filtrada, recibo imprimible
+  compartido (`src/components/school-payment-receipt.tsx`), y en el portal del apoderado la
+  sección "Aranceles y pagos" por hijo más `/apoderado/recibo/[id]`. La portabilidad del alumno
+  (Ley 21.719) ahora incluye sus aranceles y pagos.
+- **Verificado sin base local**: `pnpm db:generate`, `pnpm typecheck`, `eslint` de los archivos
+  nuevos y `pnpm test` (105 tests, 9 nuevos de cobranza) en verde. **No se pudo aplicar la
+  migración** (no hay `.env`/base en este entorno): queda `pnpm db:deploy` al desplegar.
+
+### Estado de C7 (25-12-2026): implementada; falta migrar la base
+
+- **Schema** (migración `20261225010000_school_administration`): `Staff.active`, `StaffContract`
+  (tipo, cargo, inicio, término, horas semanales, renta CLP opcional, activo y notas),
+  `StaffAttendance` (un registro por funcionario y día, con entrada/salida y quién lo registró) y
+  `StaffLeave` (licencia, permiso o vacaciones con estado y resolución). Enums `StaffContractType`,
+  `StaffAttendanceStatus`, `StaffLeaveType` y `StaffLeaveStatus`. Alcance: fichas, contratos,
+  jornadas, asistencia y reportabilidad para la dirección. No incluye remuneraciones ni carrera
+  docente.
+- **Reglas puras** (`src/lib/school-staff-math.ts`): horas semanales por jornada (COMPLETA 44,
+  MEDIA 22, HORAS libre), estado del contrato derivado (PROGRAMADO / VIGENTE / POR_VENCER a 30 días
+  / VENCIDO / TERMINADO), tasa de asistencia efectiva ((presentes + atrasos + retiros) / total, a
+  un decimal), validación de horas HH:MM con salida no anterior a entrada, y días de licencia
+  inclusivos. Nada se guarda derivado. Las fechas de calendario se almacenan al mediodía UTC.
+- **Acceso a datos** (`src/lib/school-staff.ts`): listado con búsqueda y contrato activo, ficha con
+  contratos/licencias/asistencia, `resumenAdministracion` (dotación activa, desglose por cargo y
+  jornada, contratos por vencer, asistencia del día y del mes, licencias pendientes y aprobadas que
+  cubren hoy), licencias pendientes y del período, asistencia diaria y resumen mensual por
+  funcionario. Todo filtra por `schoolId`.
+- **Acciones** (`src/app/actions/school-staff.ts`): alta/edición y activar/desactivar funcionario,
+  guardar contrato (transacción que bloquea la ficha y desactiva el contrato anterior para que haya
+  uno solo activo), terminar contrato, upsert de asistencia diaria (sin fechas futuras), marcar
+  presentes a quienes no tienen registro, aplicar licencias aprobadas del día (LICENCIA_MEDICA →
+  LICENCIA, el resto → PERMISO sin sobrescribir registros manuales), crear/editar licencias
+  pendientes, aprobar/rechazar y anular. Todas exigen `requireSchoolContext("administracion")` y
+  permiso de escritura (DIRECTOR / ADMIN); los montos, horas y fechas se validan en el servidor.
+- **Pantallas**: `/colegios/administracion` (tablero de la dirección), `/funcionarios` (listado,
+  búsqueda y alta), `/funcionarios/[id]` (ficha, contratos, licencias y asistencia),
+  `/asistencia` (registro diario con navegación por día y resumen mensual) y `/reportes`
+  (indicadores del período); exportación CSV en `/colegios/administracion/reportes/export` con una
+  fila por funcionario (cargo, jornada, contrato vigente, totales de asistencia y días de licencia
+  aprobados). Entrada en el sidebar del módulo.
+- **Verificado sin base local**: `pnpm exec prisma validate --config prisma7.config.ts`,
+  `pnpm db:generate`, `pnpm typecheck`, `eslint` de los archivos nuevos y `pnpm test` (115 tests,
+  10 nuevos de administración), `pnpm check:tenant` en verde. **No se pudo aplicar la migración**
+  (no hay `.env`/base en este entorno): queda `pnpm db:deploy` al desplegar (junto con
+  `20261225000000_school_cobranza`).
+
+### Estado del PIE (25-12-2026): implementado; falta migrar la base
+
+- **Schema** (migración `20261225020000_school_pie`): `PiePlan` (necesidad NEEP/NEET, diagnóstico,
+  descripción del apoyo, sede de entrega, inicio, término, estado, profesional responsable, si
+  continúa fuera del año escolar, fecha/motivo de rechazo, nota de cierre y autor) y `PieFollowUp`
+  (fecha, profesional, actividad, avance, duración y notas). Enums `PieNeedType`, `PieSetting`
+  (AULA_COMUN, AULA_RECURSOS, AMBOS) y `PiePlanStatus` (ACTIVO, CERRADO, DECLINADO). Alcance: Libro
+  PIE de la Circular N°30 y su salida `ServicePlan` al EDE; no incluye evaluaciones diagnósticas ni
+  otros documentos del PIE.
+- **Reglas puras** (`src/lib/school-pie-math.ts`): etiquetas de tipo, sede y estado; vigencia
+  operativa (PROGRAMADO / ACTIVO / POR_VENCER a 30 días / VENCIDO / CERRADO / DECLINADO); solo un
+  plan activo se edita y recibe seguimientos; resumen por estado, tipo y sede; suma de minutos de
+  seguimiento; y el mapeo al EDE (`SettingDescription` con sede, tipo y diagnóstico, más el apoyo;
+  `InclusiveSettingIndicator` falso solo en aula de recursos exclusiva; fecha/motivo de rechazo solo
+  si está declinado; término del registro según el término del plan o la fecha de rechazo).
+- **Acceso a datos** (`src/lib/school-pie.ts`): listado con filtros de estado, necesidad, sede,
+  búsqueda y alumno; ficha del plan con sus seguimientos y minutos acumulados; alumnos activos para
+  el alta; `resumenPie` (planes activos/programados/por vencer/vencidos, alumnos con plan activo,
+  distribución y seguimientos del mes) y últimos seguimientos. Todo filtra por `schoolId`.
+- **Acciones** (`src/app/actions/school-pie.ts`): crear/editar plan (solo activos y alumnos
+  activos), cerrar plan (fecha no futura, no anterior al inicio, con nota), declinar plan (fecha no
+  futura y motivo obligatorio) y crear/editar/borrar seguimientos (fecha entre el inicio del plan y
+  hoy, duración acotada); usan `requireSchoolContext("pie")` y permiso de escritura (DIRECTOR, UTP,
+  ADMIN, TEACHER).
+- **Pantallas**: `/colegios/pie` (tablero con alertas de vencimiento, distribución por sede, planes
+  activos y últimos seguimientos), `/colegios/pie/planes` (listado con filtros y alta) y
+  `/colegios/pie/planes/[id]` (ficha, edición, cierre, rechazo y seguimientos). Nueva sección `pie`
+  en `/colegios/layout.tsx`, permiso en `src/lib/school-permissions.ts` e ícono en el sidebar. El
+  libro de clases (`/colegios/libro`) marca el Libro PIE como cubierto y enlaza a `/colegios/pie`.
+- **Salida al EDE** (`src/lib/school-ede.ts`): `buildEdePayload` consulta los planes del colegio y
+  agrega la tabla `ServicePlan` dentro de `_ComunidadEducativa` (columnas del NDS Reference v7.1:
+  `ServicePlanId`, `OrganizationPersonRoleId` del rol del alumno en su matrícula activa —se omite el
+  plan si no hay matrícula vigente—, `SettingDescription`, `InclusiveSettingIndicator`,
+  `ExtendsOutsideSchoolYear`, `DeclinedServicesDate`, `ReasonForDeclinedServices`,
+  `RecordStartDateTime` y `RecordEndDateTime`).
+- **Verificado sin base local**: `pnpm exec prisma validate --config prisma7.config.ts`,
+  `pnpm db:generate`, `pnpm typecheck`, `eslint` de los archivos nuevos y tocados (0 errores),
+  `pnpm test` (125 tests, 10 nuevos de PIE), `pnpm check:tenant` en verde. **No se pudo aplicar la
+  migración** (no hay `.env`/base en este entorno): queda `pnpm db:deploy` al desplegar (junto con
+  `20261225000000_school_cobranza` y `20261225010000_school_administration`).
 
 ### Estado de C0 (20-10-2026): implementada y verificada
 
@@ -528,7 +641,8 @@ la firma del verificador de identidad).
 
 Lo que genera hoy: `K12School`, `Person`, `PersonIdentifier`, `PersonEmailAddress`, `PersonTelephone`,
 `OrganizationPersonRole` (la matrícula), `RoleAttendanceEvent` (la asistencia), `RoleAttendance` (el
-resumen con `AttendanceRate`), `K12Course` y `CourseSectionSchedule` (el horario).
+resumen con `AttendanceRate`), `K12Course`, `CourseSectionSchedule` (el horario) y `ServicePlan`
+(los planes de apoyo PIE, dentro de `_ComunidadEducativa`).
 
 Para validarlo en local hace falta Docker:
 
@@ -546,7 +660,6 @@ docker run -it --rm --name etl -v <carpeta>:/usr/src/ede -w /usr/src/ede \
 | Falta | Por qué |
 | --- | --- |
 | **Registro de convivencia** | Es la C6: anotaciones positivas, negativas y observaciones con su trazabilidad (Ley 21.809). |
-| **Libro PIE** | Planes de apoyo de los NEEP/NEET (`ServicePlan` del EDE). |
 | **Firma con el verificador de identidad** | El docente valida cada registro con su código dinámico (trámite en `tramites.mineduc.cl` con Clave Única). La plataforma debe guardar el resultado en `firmaRatificador`. |
 | **Calendario escolar** | La Circular N°30 exige que el registro esté al día durante todo el año, no el día de la visita. Es la tabla `_Calendarios` del EDE. |
 | **Códigos de referencia** | `RefSchoolLevelId`, `RefAttendanceStatusId` y compañía usan las tablas de referencia del MINEDUC; los valores que se usan hoy son los habituales, pero hay que confirmarlos contra el validador. |

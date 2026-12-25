@@ -101,6 +101,25 @@ export async function GET(
     });
   }
 
+  const aranceles = await db.fee.findMany({
+    where: { studentId: student.id, schoolId: ctx.school.id },
+    orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
+    include: {
+      payments: {
+        select: {
+          amountClp: true,
+          method: true,
+          status: true,
+          receiptNumber: true,
+          paidAt: true,
+          reference: true,
+          authorizationCode: true,
+        },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+
   const datos = {
     generado: new Date().toISOString(),
     colegio: {
@@ -149,6 +168,27 @@ export async function GET(
       justificativo: a.justificationType,
       observacion: a.justificationNote,
       registrado: a.recordedAt,
+    })),
+    // Aranceles y pagos del alumno (C5), en el mismo formato portable.
+    aranceles: aranceles.map((f) => ({
+      concepto: f.concept,
+      periodo: f.period,
+      moneda: f.currency,
+      monto: Number(f.amount),
+      valorUf: f.ufValue === null ? null : Number(f.ufValue),
+      montoClp: f.amountClp,
+      vencimiento: f.dueDate,
+      anulado: f.cancelledAt !== null,
+      motivoAnulacion: f.cancelReason,
+      pagos: f.payments.map((p) => ({
+        montoClp: p.amountClp,
+        medio: p.method,
+        estado: p.status,
+        recibo: p.receiptNumber,
+        pagadoEn: p.paidAt,
+        referencia: p.reference,
+        codigoAutorizacion: p.authorizationCode,
+      })),
     })),
     consentimientos: student.consents,
     documentos: student.documents,

@@ -33,6 +33,9 @@ const SECCIONES: { href: string; label: string; section: SchoolSection }[] = [
   { href: "/colegios/reuniones", label: "Reuniones", section: "reuniones" },
   { href: "/colegios/agenda", label: "Agenda", section: "agenda" },
   { href: "/colegios/calendario", label: "Calendario", section: "calendario" },
+  { href: "/colegios/cobranza", label: "Cobranza", section: "cobranza" },
+  { href: "/colegios/administracion", label: "Administración", section: "administracion" },
+  { href: "/colegios/pie", label: "PIE", section: "pie" },
 ];
 
 const ICON_POR_HREF: Record<string, string> = {
@@ -52,6 +55,9 @@ const ICON_POR_HREF: Record<string, string> = {
   "/colegios/reuniones": "equipo",
   "/colegios/agenda": "calendario",
   "/colegios/calendario": "calendario",
+  "/colegios/cobranza": "cuenta",
+  "/colegios/administracion": "administracion",
+  "/colegios/pie": "pie",
 };
 
 function gruposColegio(role: Parameters<typeof canAccessSchool>[0]): ModuleNavGroup[] {
@@ -61,9 +67,13 @@ function gruposColegio(role: Parameters<typeof canAccessSchool>[0]): ModuleNavGr
       .filter((s) => hrefs.includes(s.href))
       .map((s) => ({ href: s.href, label: s.label, icon: ICON_POR_HREF[s.href] ?? "panel" }));
   return [
-    { label: "Gestión académica", items: en(["/colegios/asistencia", "/colegios/calificaciones", "/colegios/promocion", "/colegios/promocion/art11", "/colegios/libro"]) },
+    { label: "Gestión académica", items: en(["/colegios/asistencia", "/colegios/calificaciones", "/colegios/promocion", "/colegios/promocion/art11", "/colegios/libro", "/colegios/pie"]) },
     { label: "Personas", items: en(["/colegios/estudiantes", "/colegios/apoderados", "/colegios/docentes", "/colegios/equipo"]) },
     { label: "Comunidad", items: en(["/colegios/comunicacion", "/colegios/convivencia", "/colegios/citas", "/colegios/reuniones", "/colegios/agenda", "/colegios/calendario"]) },
+    {
+      label: "Administración",
+      items: en(["/colegios/administracion", "/colegios/cobranza"]),
+    },
   ].filter((g) => g.items.length > 0);
 }
 

@@ -37,6 +37,12 @@ import {
   assessmentTypeDe,
   calendarEventTypeDe,
 } from "@/lib/school-ede-codes";
+import {
+  declinacionServicePlanEde,
+  descripcionServicePlanEde,
+  esAmbienteInclusivoEde,
+  finServicePlanEde,
+} from "@/lib/school-pie-math";
 import type { SchoolLevel } from "@/generated/prisma/client";
 
 /** Una fila del EDE: los valores de sus columnas. */
@@ -347,7 +353,7 @@ function categoriaDeAusencia(justificativo: string | null): number {
  *     calendario escolar.
  */
 export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
-  const [colegio, cursos, alumnos, apoderados, docentes, asignaturas, asignaciones, sesiones, matriculas, evaluacionesPrisma, periodos, firmas, eventosCalendario] =
+  const [colegio, cursos, alumnos, apoderados, docentes, asignaturas, asignaciones, sesiones, matriculas, evaluacionesPrisma, periodos, firmas, eventosCalendario, planesPie] =
     await Promise.all([
       db.school.findUnique({
         where: { id: schoolId },
@@ -486,6 +492,24 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
         orderBy: { date: "asc" },
         select: { id: true, date: true, type: true, name: true, description: true, isNonInstructional: true },
       }),
+      db.piePlan.findMany({
+        where: { schoolId },
+        orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          studentId: true,
+          needType: true,
+          diagnosis: true,
+          supportDescription: true,
+          setting: true,
+          startDate: true,
+          endDate: true,
+          status: true,
+          extendsOutsideSchoolYear: true,
+          declinedAt: true,
+          declinedReason: true,
+        },
+      }),
     ]);
 
   if (!colegio) throw new Error("El colegio no existe.");
@@ -518,6 +542,7 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
   const idCalendario = new Contador();
   const idSesionCalendario = new Contador();
   const idDiaCalendario = new Contador();
+  const idPlanServicio = new Contador();
 
   // --- Filas ---
   const organizaciones: EdeFila[] = [];
@@ -548,6 +573,7 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
   const calendarios: EdeFila[] = [];
   const sesionesCalendario: EdeFila[] = [];
   const diasCalendario: EdeFila[] = [];
+  const planesServicio: EdeFila[] = [];
 
   // --- La jerarquía ---
   const orgPorClave = new Map<string, number>();
@@ -1028,6 +1054,9 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
   const orgRolDocenteEnClase = new Map<string, number>();
   const orgRolDocenteEnColegio = new Map<string, number>();
   const orgRolApoderado = new Map<string, number>();
+  // El rol del alumno en su curso activo, por alumno: lo usa el PIE para
+  // colgar cada `ServicePlan` de la matrícula vigente.
+  const rolAlumnoActivo = new Map<string, number>();
 
   function agregarRol(organizacion: number, persona: number, rol: number, entrada: string, salida: string | null): number {
     const id = idRol.siguiente();
@@ -1055,6 +1084,7 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
     const salida = matricula.endedAt ? momentoChile(fechaLocal(matricula.endedAt), "13:00:00") : null;
     const idRol = agregarRol(orgCurso, personaId, ROLE.student, entrada, salida);
     orgRolAlumnoEnCurso.set(clave, idRol);
+    rolAlumnoActivo.set(matricula.studentId, idRol);
 
     const lista = numeroDeLista.get(clave);
     matriculasEde.push({
@@ -1405,6 +1435,29 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
     }
   }
 
+  // --- PIE: planes de apoyo (ServicePlan dentro de _ComunidadEducativa) ---
+  // El `OrganizationPersonRoleId` es el rol del alumno en su curso activo: sin
+  // matrícula vigente no hay a qué colgar el plan, y se omite.
+  for (const plan of planesPie) {
+    const idRol = rolAlumnoActivo.get(plan.studentId);
+    if (idRol === undefined) continue;
+
+    const declinacion = declinacionServicePlanEde(plan);
+    const fin = finServicePlanEde(plan);
+
+    planesServicio.push({
+      ServicePlanId: idPlanServicio.siguiente(),
+      OrganizationPersonRoleId: idRol,
+      SettingDescription: descripcionServicePlanEde(plan),
+      InclusiveSettingIndicator: esAmbienteInclusivoEde(plan.setting) ? 1 : 0,
+      ExtendsOutsideSchoolYear: plan.extendsOutsideSchoolYear ? 1 : 0,
+      DeclinedServicesDate: declinacion.fecha ? fechaLocal(declinacion.fecha) : null,
+      ReasonForDeclinedServices: declinacion.motivo,
+      RecordStartDateTime: momentoChile(fechaLocal(plan.startDate), "00:00:00"),
+      RecordEndDateTime: fin ? momentoChile(fechaLocal(fin), "23:59:59") : null,
+    });
+  }
+
   // --- El JSON ---
   return {
     _Organizaciones: [
@@ -1433,6 +1486,7 @@ export async function buildEdePayload(schoolId: string): Promise<EdePayload> {
         RoleAttendanceEvent: eventos,
         RoleAttendance: asistencias,
         K12StudentEnrollment: matriculasEde,
+        ServicePlan: planesServicio,
       },
     ],
     _Cursos: [

@@ -18,6 +18,7 @@ const ICONS: Record<string, string> = {
   calificaciones: "M4 19h16M7 16V9M12 16V5M17 16v-7",
   promocion: "M3 17l6-6 4 4 8-8M15 7h6v6",
   libro: "M4 3h14a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2zM8 8h8M8 12h8",
+  pie: "M3 12h4l2-5 4 10 2-5h6",
   estudiantes: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
   apoderados: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87",
   cursos: "M3 5h18v14H3zM3 9h18M8 13h3M14 13h3",

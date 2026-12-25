@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { requireSchoolContext, schoolCanWrite } from "@/lib/school-auth";
 import { db } from "@/lib/db";
 import { estadoDeFirmas } from "@/lib/school-signatures";
@@ -112,7 +114,16 @@ export default async function LibroPage() {
             positivas, negativas y observaciones, con su trazabilidad.
           </li>
           <li>
-            <span className="text-foreground">Libro PIE</span>: Planes de apoyo de los NEEP/NEET.
+            <span className="line-through text-muted-foreground/60">
+              <span className="text-foreground">Libro PIE</span>: planes de apoyo de los
+              NEEP/NEET con su seguimiento, exportados como <code>ServicePlan</code> en el EDE.
+            </span>{" "}
+            <Link
+              href="/colegios/pie"
+              className="text-primary underline underline-offset-2 hover:text-foreground"
+            >
+              Abrir PIE
+            </Link>
           </li>
           <li>
             <span className="text-foreground">Calendario escolar</span>: la Circular N°30 exige que

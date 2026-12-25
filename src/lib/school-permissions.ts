@@ -30,6 +30,7 @@ export const schoolSections = [
   "comunicacion",
   "cobranza",
   "administracion",
+  "pie",
   "citas",
   "reuniones",
   "agenda",
@@ -64,6 +65,9 @@ const ACCESS: Record<SchoolSection, readonly SchoolRole[]> = {
   comunicacion: ["DIRECTOR", "UTP", "ADMIN", "STAFF", "VIEWER"],
   cobranza: ["DIRECTOR", "ADMIN", "VIEWER"],
   administracion: ["DIRECTOR", "ADMIN"],
+  // PIE: lo trabaja el equipo pedagógico (dirección, UTP, docentes y
+  // administración); el resto lo consulta en lectura.
+  pie: ["DIRECTOR", "UTP", "ADMIN", "TEACHER", "VIEWER"],
   // Citas con familias dirigidas al docente: lo ve todo el equipo; el docente
   // responde las suyas, la dirección y la UTP supervisan.
   citas: ["DIRECTOR", "UTP", "ADMIN", "TEACHER", "STAFF", "VIEWER"],
@@ -97,6 +101,7 @@ const WRITE: Record<SchoolSection, readonly SchoolRole[]> = {
   comunicacion: ["DIRECTOR", "UTP", "ADMIN"],
   cobranza: ["DIRECTOR", "ADMIN"],
   administracion: ["DIRECTOR", "ADMIN"],
+  pie: ["DIRECTOR", "UTP", "ADMIN", "TEACHER"],
   citas: ["DIRECTOR", "UTP", "ADMIN"],
   reuniones: ["DIRECTOR", "UTP", "ADMIN"],
   agenda: [],

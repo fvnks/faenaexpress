@@ -455,6 +455,17 @@ model School {
   promotions    PromotionResolution[]
   signatures    SchoolSignature[]
   calendarEvents SchoolCalendarEvent[]
+  feePlans      FeePlan[]
+  fees          Fee[]
+  feePayments   FeePayment[]
+  staffContracts StaffContract[]
+  staffAttendances StaffAttendance[]
+  staffLeaves   StaffLeave[]
+  piePlans      PiePlan[]
+  pieFollowUps  PieFollowUp[]
+  // Correlativo de recibos de arancel del colegio (REC-0001, REC-0002...).
+  receiptSequence Int        @default(0)
+  paymentConfig SchoolPaymentConfig?
 
   @@index([organizationId])
 }
@@ -1105,6 +1116,8 @@ model Course {
   evaluations Evaluation[]
   circulars   Circular[]
   staffMeetings StaffMeeting[]
+  feePlans     FeePlan[]
+  fees         Fee[]
 
   @@index([schoolId, year])
 }
@@ -1138,6 +1151,8 @@ model Student {
   appointments  Appointment[]
   caseRoles       CaseParticipant[]
   promotions      PromotionResolution[]
+  fees          Fee[]
+  piePlans        PiePlan[]
 
   @@index([schoolId, lastName])
 }
@@ -1167,6 +1182,7 @@ model Guardian {
   circulars      Circular[]
   justifications JustificationRequest[]
   appointments   Appointment[]
+  feePayments    FeePayment[]
 
   @@index([schoolId, name])
 }
@@ -1250,10 +1266,14 @@ model Staff {
   // Jornada: COMPLETA, MEDIA, HORAS (si es por horas)
   journey   StaffJourney @default(COMPLETA)
   hireDate  DateTime?
+  active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
 
-  school    School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  school       School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  contracts    StaffContract[]
+  attendances  StaffAttendance[]
+  leaves       StaffLeave[]
 
   @@index([schoolId, name])
 }
@@ -1272,6 +1292,192 @@ enum StaffJourney {
   COMPLETA
   MEDIA
   HORAS
+}
+
+// ---------------------------------------------------------------------------
+// Administración escolar (C7): contratos, jornadas, asistencia y licencias
+// de los funcionarios. No incluye remuneraciones ni carrera docente.
+// ---------------------------------------------------------------------------
+
+enum StaffContractType {
+  INDEFINIDO
+  PLAZO_FIJO
+  REEMPLAZO
+  HONORARIOS
+  PRACTICA
+}
+
+enum StaffAttendanceStatus {
+  PRESENTE
+  AUSENTE
+  ATRASO
+  PERMISO
+  LICENCIA
+  RETIRO
+}
+
+enum StaffLeaveType {
+  LICENCIA_MEDICA
+  PERMISO
+  VACACIONES
+  CAPACITACION
+  OTRO
+}
+
+enum StaffLeaveStatus {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+  ANULADA
+}
+
+// Contrato o nombramiento de un funcionario. Solo uno activo por funcionario:
+// al guardar uno nuevo se desactiva el anterior en la misma transacción.
+model StaffContract {
+  id          String            @id @default(cuid())
+  schoolId    String
+  staffId     String
+  type        StaffContractType
+  position    String
+  startDate   DateTime
+  endDate     DateTime?
+  weeklyHours Int               @default(44)
+  salaryClp   Int?
+  active      Boolean           @default(true)
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, staffId])
+  @@index([schoolId, active])
+}
+
+// Asistencia diaria del funcionario: un registro por persona y día.
+model StaffAttendance {
+  id           String                @id @default(cuid())
+  schoolId     String
+  staffId      String
+  date         DateTime
+  status       StaffAttendanceStatus @default(PRESENTE)
+  checkIn      String?
+  checkOut     String?
+  note         String?
+  recordedById String
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, date])
+  @@index([schoolId, date])
+}
+
+// Solicitud de licencia, permiso o vacaciones. Al aprobarse no escribe la
+// asistencia por sí sola: la administración la aplica explícitamente en la
+// pantalla de asistencia diaria.
+model StaffLeave {
+  id             String           @id @default(cuid())
+  schoolId       String
+  staffId        String
+  type           StaffLeaveType
+  startDate      DateTime
+  endDate        DateTime
+  status         StaffLeaveStatus @default(PENDIENTE)
+  reason         String?
+  resolutionNote String?
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, staffId])
+  @@index([schoolId, status])
+}
+
+// ---------------------------------------------------------------------------
+// PIE (Programa de Integración Escolar): planes de apoyo y seguimiento.
+//
+// El Libro PIE de la Circular N°30 registra el plan de apoyo de cada alumno
+// con NEEP (necesidad educativa especial permanente) o NEET (transitoria), la
+// sede donde se entrega (aula común, aula de recursos o ambas), el profesional
+// responsable, la vigencia y, si la familia rechaza los servicios, la fecha y
+// el motivo. Cada seguimiento deja autor, fecha y avance. Al EDE va como
+// `ServicePlan` dentro de `_ComunidadEducativa`.
+// ---------------------------------------------------------------------------
+
+enum PieNeedType {
+  NEEP
+  NEET
+}
+
+enum PieSetting {
+  AULA_COMUN
+  AULA_RECURSOS
+  AMBOS
+}
+
+enum PiePlanStatus {
+  ACTIVO
+  CERRADO
+  DECLINADO
+}
+
+model PiePlan {
+  id                       String        @id @default(cuid())
+  schoolId                 String
+  studentId                String
+  needType                 PieNeedType
+  diagnosis                String
+  supportDescription       String?
+  setting                  PieSetting    @default(AULA_COMUN)
+  startDate                DateTime
+  endDate                  DateTime?
+  status                   PiePlanStatus @default(ACTIVO)
+  professionalName         String?
+  professionalRole         String?
+  extendsOutsideSchoolYear Boolean       @default(false)
+  declinedAt               DateTime?
+  declinedReason           String?
+  closureNote              String?
+  recordedById             String
+  createdAt                DateTime      @default(now())
+  updatedAt                DateTime      @updatedAt
+
+  school    School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student   Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  followUps PieFollowUp[]
+
+  @@index([schoolId, status])
+  @@index([schoolId, studentId])
+  @@index([schoolId, startDate])
+}
+
+model PieFollowUp {
+  id               String   @id @default(cuid())
+  schoolId         String
+  planId           String
+  date             DateTime
+  professionalName String
+  activity         String
+  progress         String?
+  durationMinutes  Int?
+  notes            String?
+  recordedById     String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  school School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  plan   PiePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, date])
+  @@index([planId, date])
 }
 
 model Subject {
@@ -3835,6 +4041,146 @@ model PlanActivity {
   plan ConvivenciaPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
 
   @@index([planId, dueAt])
+}
+
+// ---------------------------------------------------------------------------
+// Cobranza escolar: aranceles, pagos, UF, Webpay y recibos
+//
+// Los aranceles escolares en Chile se cobran en CLP o en UF (la UF se convierte
+// al valor del día de emisión/vencimiento) y están exentos de IVA (DL 825,
+// art. 12, letra E). El pago en línea es Webpay Plus de Transbank.
+// ---------------------------------------------------------------------------
+
+// Valor de la UF. Es nacional, no por colegio: un solo valor por día.
+// Se sincroniza desde mindicador.cl o se ingresa a mano si no hay red.
+model UfValue {
+  id        String   @id @default(cuid())
+  date      DateTime @unique
+  value     Decimal  @db.Decimal(10, 4)
+  source    String   @default("manual") // manual | mindicador
+  createdAt DateTime @default(now())
+}
+
+// Plan de arancel: lo que se cobra mes a mes a un curso (o a todo el colegio
+// si no tiene curso). De acá sale la emisión mensual de cargos.
+model FeePlan {
+  id        String      @id @default(cuid())
+  schoolId  String
+  courseId  String?
+  name      String
+  currency  FeeCurrency @default(CLP)
+  amount    Decimal     @db.Decimal(12, 4)
+  dueDay    Int         @default(10) // día del mes en que vence el cargo
+  active    Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  school School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  fees   Fee[]
+
+  @@index([schoolId, active])
+}
+
+// Un cargo (arancel) de un alumno por un período. En UF guarda el monto en UF
+// y el valor UF usado al emitir; en CLP el monto ya es CLP. `amountClp` es lo
+// que se cobra y no cambia después de emitido.
+model Fee {
+  id           String      @id @default(cuid())
+  schoolId     String
+  studentId    String
+  courseId     String?
+  planId       String?
+  concept      String // "Mensualidad", "Matrícula", "Materiales"...
+  period       String // "2026-03"
+  currency     FeeCurrency @default(CLP)
+  amount       Decimal     @db.Decimal(12, 4)
+  ufValue      Decimal?    @db.Decimal(10, 4)
+  amountClp    Int
+  dueDate      DateTime
+  issuedAt     DateTime    @default(now())
+  issuedById   String?
+  cancelledAt  DateTime?
+  cancelReason String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  school   School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student  Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course   Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  plan     FeePlan?      @relation(fields: [planId], references: [id], onDelete: SetNull)
+  payments FeePayment[]
+
+  @@unique([studentId, period, concept])
+  @@index([schoolId, dueDate])
+  @@index([schoolId, studentId])
+}
+
+// Un pago de un arancel. Webpay queda PENDING hasta que Transbank confirma; lo
+// registrado a mano por la administración nace PAID. `receiptNumber` es
+// correlativo por colegio y se asigna solo al quedar pagado.
+model FeePayment {
+  id                String           @id @default(cuid())
+  schoolId          String
+  feeId             String
+  guardianId        String?
+  amountClp         Int
+  method            FeePaymentMethod @default(WEBPAY)
+  status            FeePaymentStatus @default(PENDING)
+  reference         String?
+  receiptNumber     Int?
+  buyOrder          String?          @unique
+  tokenWs           String?
+  authorizationCode String?
+  responseCode      Int?
+  paidAt            DateTime?
+  recordedById      String?
+  cancelledAt       DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  school   School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  fee      Fee       @relation(fields: [feeId], references: [id], onDelete: Cascade)
+  guardian Guardian? @relation(fields: [guardianId], references: [id], onDelete: SetNull)
+
+  @@unique([schoolId, receiptNumber])
+  @@index([schoolId, status])
+  @@index([feeId])
+}
+
+// Credenciales de Transbank Webpay Plus del colegio. Cifradas con
+// SII_SECRET_KEY (mismo esquema que la config TPV del POS).
+model SchoolPaymentConfig {
+  id           String   @id @default(cuid())
+  schoolId     String   @unique
+  commerceCode String?
+  apiKey       String?
+  environment  String   @default("integracion") // integracion | produccion
+  enabled      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+enum FeeCurrency {
+  UF
+  CLP
+}
+
+enum FeePaymentMethod {
+  WEBPAY
+  TRANSFER
+  CASH
+  CHECK
+  OTHER
+}
+
+enum FeePaymentStatus {
+  PENDING
+  PAID
+  REJECTED
+  CANCELLED
 }
 
 // ---------------------------------------------------------------------------

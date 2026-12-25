@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { portalLogout } from "@/app/actions/portal";
+import { PortalFees, type CargoPortalVista } from "@/app/apoderado/portal-fees";
 import { PortalForm } from "@/app/apoderado/portal-form";
 import { SolicitarReunion } from "@/app/apoderado/SolicitarReunion";
 import {
@@ -16,6 +17,7 @@ import {
   inasistenciasPorJustificar,
 } from "@/lib/school-communication";
 import { courseReport } from "@/lib/school-grades";
+import { cargosDeAlumno, pagoEnLineaHabilitado } from "@/lib/school-fees";
 import { apoderadoActual } from "@/lib/school-portal";
 import { cardClass } from "@/lib/ui";
 
@@ -30,7 +32,13 @@ import { cardClass } from "@/lib/ui";
  * 85% (Decreto 67) y las notas con la situación de promoción. No hay dos
  * versiones de la verdad.
  */
-export default async function PortalPage() {
+export default async function PortalPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const pago = typeof sp.pago === "string" ? sp.pago : "";
   const sesion = await apoderadoActual();
 
   if (!sesion) {
@@ -105,7 +113,7 @@ export default async function PortalPage() {
   });
 
   // Lo que la familia tiene pendiente de mirar o de responder.
-  const [circulares, inasistencias, citas] = await Promise.all([
+  const [circulares, inasistencias, citas, pagoEnLinea] = await Promise.all([
     circularesParaApoderado(apoderado.id),
     inasistenciasPorJustificar(apoderado.schoolId, apoderado.id),
     db.appointment.findMany({
@@ -119,7 +127,31 @@ export default async function PortalPage() {
       orderBy: { scheduledAt: "desc" },
       take: 20,
     }),
+    pagoEnLineaHabilitado(apoderado.schoolId),
   ]);
+
+  const avisoPago =
+    pago === "rechazado"
+      ? {
+          texto: "Webpay rechazó el pago. No se cobró nada; puedes intentarlo de nuevo con otra tarjeta o coordinar el pago en el colegio.",
+          clase: "border-danger/40 bg-danger/5 text-danger",
+        }
+      : pago === "cancelado"
+        ? {
+            texto: "El pago se canceló antes de completarse. Puedes intentarlo de nuevo cuando quieras.",
+            clase: "border-border bg-background text-muted-foreground",
+          }
+        : pago === "confirmado"
+          ? {
+              texto: "El pago ya quedó confirmado. Si el recibo no aparece, entra de nuevo al portal.",
+              clase: "border-success/40 bg-success/5 text-success",
+            }
+          : pago === "error"
+            ? {
+                texto: "No se pudo confirmar el pago con Transbank en este momento. El cargo sigue pendiente; vuelve a intentarlo en unos minutos.",
+                clase: "border-accent/40 bg-accent/5 text-accent",
+              }
+            : null;
 
   return (
     <div className="min-h-dvh">
@@ -144,6 +176,12 @@ export default async function PortalPage() {
       </header>
 
       <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6">
+        {avisoPago ? (
+          <div role="status" className={`rounded-control border px-4 py-3 text-sm ${avisoPago.clase}`}>
+            {avisoPago.texto}
+          </div>
+        ) : null}
+
         <section className={cardClass + " p-5"}>
           <h2 className="font-semibold">Comunicados</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
@@ -213,6 +251,23 @@ export default async function PortalPage() {
               include: { session: { include: { subject: { select: { name: true } } } } },
             });
 
+            const cargos = await cargosDeAlumno(hijo.id);
+            const cargosVista: CargoPortalVista[] = cargos.map((c) => ({
+              id: c.id,
+              concept: c.concept,
+              period: c.period,
+              currency: c.currency,
+              amount: c.amount,
+              ufValue: c.ufValue,
+              amountClp: c.amountClp,
+              dueDate: c.dueDate,
+              pagado: c.pagado,
+              saldo: c.saldo,
+              estado: c.estado,
+              diasMora: c.diasMora,
+              recibos: c.recibos,
+            }));
+
             return (
               <div key={hijo.id} className="flex flex-col gap-4">
                 <section className={cardClass + " p-5"}>
@@ -224,6 +279,14 @@ export default async function PortalPage() {
                       "sin curso asignado"}
                   </p>
                 </section>
+
+                {cargosVista.length > 0 ? (
+                  <PortalFees
+                    nombre={hijo.firstName}
+                    cargos={cargosVista}
+                    pagoEnLinea={pagoEnLinea}
+                  />
+                ) : null}
 
                 {asistencias.map(({ curso, resumen }) => (
                   <section key={curso.id} className={cardClass + " p-5"}>
