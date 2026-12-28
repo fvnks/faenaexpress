@@ -193,7 +193,12 @@ entrypoint del contenedor), y `DATABASE_URL` + credenciales del admin como varia
   `<nombre_con_guiones_bajos>-<revision>/<carpeta>/<binario>` (ojo: `chromium-headless-shell` de
   `browsers.json` va como `chromium_headless_shell-1248`, si no el login headless no encuentra el
   ejecutable). El entrypoint vuelve a correr el script en cada arranque por si un volumen montado
-  sobre `/ms-playwright` tapa los enlaces del build. Ojo:
+  sobre `/ms-playwright` tapa los enlaces del build. Además, el login del SII
+  (`AppPortalDriver.credentialLogin` en `src/lib/sii/runtime.ts`) y el PDF de facturas
+  (`src/lib/sii/pdf.ts`) lanzan Chromium con `executablePath` explícito (`binarioSistemaChromium()`
+  en `src/lib/sii/playwright-browser.ts`, que prueba `CHROMIUM_PATH`, `OB_CHROME_PATH` y
+  `/usr/bin/chromium`), sin depender del registry `/ms-playwright`; solo si no hay binario del
+  sistema se usa el layout enlazado (`ensurePlaywrightChromium()`). Ojo:
   **no vuelvas a meter `playwright install` en el Dockerfile** y, si cambias la versión de Playwright,
   el script sigue funcionando porque lee la revisión de `playwright-core/browsers.json`. El scraper
   del banco usa el mismo Chromium vía `OB_CHROME_PATH` (lo fija la imagen).

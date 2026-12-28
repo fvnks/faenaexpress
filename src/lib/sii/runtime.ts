@@ -3,6 +3,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import {
+  HOSTS,
+  LoginFailedError,
   NotAuthenticatedError,
   type AuditSink,
   type Clock,
@@ -12,6 +14,9 @@ import {
   type PortalSession,
   type Runtime,
 } from "@albertomarturelo/sii-core";
+import type { Browser, BrowserContext, Page } from "playwright";
+
+import { binarioSistemaChromium, ensurePlaywrightChromium } from "./playwright-browser";
 
 /**
  * Integración de lectura con el SII vía @albertomarturelo/sii-core.
@@ -198,14 +203,131 @@ class FetchPortalSession implements PortalSession {
 }
 
 /**
+ * Sesión viva del navegador tras el login headless. Los reads posteriores
+ * del login (identidad, empresas autorizadas) van por la página o por fetch
+ * con las cookies de este contexto.
+ */
+class PlaywrightLoginSession implements PortalSession {
+  private fetchSession: FetchPortalSession | null = null;
+
+  constructor(
+    private readonly browser: Browser,
+    private readonly context: BrowserContext,
+    private readonly page: Page,
+  ) {}
+
+  async goto(url: string): Promise<string> {
+    await this.page.goto(url, { waitUntil: "domcontentloaded" });
+    return this.page.url();
+  }
+
+  async evaluate<T>(expression: string): Promise<T> {
+    return (await this.page.evaluate(expression)) as T;
+  }
+
+  private async fetch(): Promise<FetchPortalSession> {
+    if (!this.fetchSession) {
+      const state = await this.context.storageState();
+      this.fetchSession = new FetchPortalSession({ cookies: state.cookies });
+    }
+    return this.fetchSession;
+  }
+
+  async requestJson(
+    url: string,
+    options: { method?: "GET" | "POST"; headers?: Record<string, string>; body?: unknown } = {},
+  ): Promise<unknown> {
+    return (await this.fetch()).requestJson(url, options);
+  }
+
+  async requestForm(
+    url: string,
+    options: { method?: "GET" | "POST"; headers?: Record<string, string>; form?: Record<string, string> } = {},
+  ): Promise<TextResponse> {
+    return (await this.fetch()).requestForm(url, options);
+  }
+
+  async requestText(
+    url: string,
+    options: { method?: "GET" | "POST"; headers?: Record<string, string>; body?: string } = {},
+  ): Promise<TextResponse> {
+    return (await this.fetch()).requestText(url, options);
+  }
+
+  async requestBinary(
+    url: string,
+    options: { method?: "GET" | "POST"; headers?: Record<string, string>; body?: string } = {},
+  ): Promise<{ status: number; contentType: string | null; bytes: Uint8Array }> {
+    return (await this.fetch()).requestBinary(url, options);
+  }
+
+  async cookie(url: string, name: string): Promise<string | null> {
+    return (await this.fetch()).cookie(url, name);
+  }
+
+  async storageState(): Promise<unknown> {
+    const state = await this.context.storageState();
+    return { cookies: state.cookies };
+  }
+
+  async close(): Promise<void> {
+    await this.browser.close();
+  }
+}
+
+/** Mismo criterio que el parser del core para la página de error del SII. */
+function parseLoginError(bodyText: string): string | null {
+  const lines = bodyText.split("\n").map((line) => line.trim()).filter(Boolean);
+  const index = lines.findIndex((line) => /El c[oó]digo de este mensaje/i.test(line));
+  return index > 0 ? `${lines[index - 1]} (${lines[index]})` : null;
+}
+
+/**
  * Driver híbrido: lecturas por fetch (restore), login por Playwright headless
- * (el del core, que llena el formulario real del SII y descarta la Clave).
- * Playwright se carga lazy: solo se necesita durante el login.
+ * (llena el formulario real del SII y descarta la Clave). En el contenedor se
+ * lanza el Chromium de Debian con `executablePath` explícito para no depender
+ * del registry `/ms-playwright`; si no hay binario del sistema (dev Windows),
+ * se usa el Chromium que haya instalado Playwright.
  */
 class AppPortalDriver implements PortalDriver {
   async credentialLogin(options: CredentialLoginOptions): Promise<PortalSession> {
-    const { PlaywrightPortalDriver } = await import("@albertomarturelo/sii-core/node");
-    return new PlaywrightPortalDriver().credentialLogin(options);
+    const executablePath = binarioSistemaChromium();
+    if (!executablePath) await ensurePlaywrightChromium();
+
+    const { chromium } = await import("playwright");
+    const browser = await chromium.launch({
+      headless: true,
+      ...(executablePath ? { executablePath } : {}),
+    });
+
+    try {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await page.goto(`${HOSTS.login}${HOSTS.loginPath}?${options.destination}`, {
+        waitUntil: "domcontentloaded",
+      });
+      await page.fill("#rutcntr", options.rut);
+      await page.fill("#clave", options.clave);
+      await Promise.all([
+        page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: options.timeoutMs }),
+        page.click("#bt_ingresar"),
+      ]);
+      if (new URL(page.url()).hostname === LOGIN_HOST_HINT) {
+        const body = await page.evaluate("(document.body && document.body.innerText) || ''");
+        const causa = parseLoginError(typeof body === "string" ? body : "");
+        throw new LoginFailedError(
+          causa ??
+            "El SII rechazó el login (Clave incorrecta o cuenta bloqueada). No reintentes a ciegas: verifica la Clave Tributaria.",
+        );
+      }
+      return new PlaywrightLoginSession(browser, context, page);
+    } catch (error) {
+      await browser.close();
+      if (error instanceof LoginFailedError) throw error;
+      throw new LoginFailedError(
+        "Login con Clave por consola no completado (el formulario del SII no respondió o cambió). No reintentes; usa el login manual en Importar.",
+      );
+    }
   }
 
   async restore(storageState: unknown): Promise<PortalSession> {

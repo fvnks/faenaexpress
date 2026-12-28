@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { destinosChromium } from "../src/lib/sii/playwright-browser";
 import { resultadoParaEmpresa, type AutoLoginEstado } from "../src/lib/sii/auto-login-status";
 
 const estado: AutoLoginEstado = {
@@ -68,6 +69,26 @@ test("el enlace de Chromium usa el nombre de directorio de Playwright (guiones b
   } finally {
     rmSync(raiz, { recursive: true, force: true });
   }
+});
+
+test("el driver directo resuelve los destinos de Chromium con guiones bajos", () => {
+  const destinos = destinosChromium(
+    [
+      { name: "chromium", revision: "1248" },
+      { name: "chromium-headless-shell", revision: "1248" },
+      { name: "firefox", revision: "1555" },
+    ],
+    "/ms-playwright",
+  );
+  assert.deepEqual(
+    destinos.map((destino) => destino.nombreDirectorio),
+    ["chromium-1248", "chromium_headless_shell-1248"],
+  );
+  assert.ok(
+    destinos[1].enlace.endsWith(
+      join("chromium_headless_shell-1248", "chrome-headless-shell-linux64", "chrome-headless-shell"),
+    ),
+  );
 });
 
 test("Importar muestra el aviso de fallo del login automático", () => {

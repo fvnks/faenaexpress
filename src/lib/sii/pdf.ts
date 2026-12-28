@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 
 import type { FacturaPdfData } from "./pdf-template";
 import { renderFacturaHtml } from "./pdf-template";
+import { binarioSistemaChromium, ensurePlaywrightChromium } from "./playwright-browser";
 
 /**
  * Genera un PDF de factura renderizando una plantilla HTML en Chromium
@@ -11,7 +12,12 @@ import { renderFacturaHtml } from "./pdf-template";
 export async function generateFacturaPdf(data: FacturaPdfData): Promise<Uint8Array> {
   const html = await renderFacturaHtml(data);
 
-  const browser = await chromium.launch({ headless: true });
+  const executablePath = binarioSistemaChromium();
+  if (!executablePath) await ensurePlaywrightChromium();
+  const browser = await chromium.launch({
+    headless: true,
+    ...(executablePath ? { executablePath } : {}),
+  });
   try {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "networkidle" });
