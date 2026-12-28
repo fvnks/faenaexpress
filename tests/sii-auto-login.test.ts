@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { resultadoParaEmpresa, type AutoLoginEstado } from "../src/lib/sii/auto-login-status";
 
@@ -23,8 +27,47 @@ test("el entrypoint dispara el login automático sin tumbar el deploy", () => {
   const entrypoint = readFileSync(new URL("../scripts/docker-entrypoint.sh", import.meta.url), "utf8");
   assert.ok(entrypoint.includes("sii:auto-login"));
   assert.ok(entrypoint.includes("|| true"));
+  assert.ok(entrypoint.indexOf("link-system-chromium.mjs") < entrypoint.indexOf("sii:auto-login"));
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   assert.ok(pkg.scripts["sii:auto-login"]);
+});
+
+test("el enlace de Chromium usa el nombre de directorio de Playwright (guiones bajos)", () => {
+  const raiz = mkdtempSync(join(tmpdir(), "sii-chromium-"));
+  try {
+    const moduloPlaywright = join(raiz, "node_modules", "playwright");
+    const moduloCore = join(raiz, "node_modules", "playwright-core");
+    mkdirSync(moduloPlaywright, { recursive: true });
+    mkdirSync(moduloCore, { recursive: true });
+    writeFileSync(join(moduloPlaywright, "index.js"), "");
+    writeFileSync(
+      join(moduloCore, "browsers.json"),
+      JSON.stringify({
+        browsers: [
+          { name: "chromium", revision: "1248" },
+          { name: "chromium-headless-shell", revision: "1248" },
+        ],
+      }),
+    );
+    const binario = join(raiz, "chromium");
+    writeFileSync(binario, "");
+
+    const salida = execFileSync(
+      process.execPath,
+      [fileURLToPath(new URL("../scripts/link-system-chromium.mjs", import.meta.url)), binario, "--dry-run"],
+      {
+        cwd: raiz,
+        env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: join(raiz, "browsers") },
+        encoding: "utf8",
+      },
+    );
+
+    assert.match(salida, /chromium-1248/);
+    assert.match(salida, /chromium_headless_shell-1248[\\/]chrome-headless-shell-linux64[\\/]chrome-headless-shell/);
+    assert.doesNotMatch(salida, /chromium-headless-shell-1248/);
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
+  }
 });
 
 test("Importar muestra el aviso de fallo del login automático", () => {

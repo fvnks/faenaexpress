@@ -48,6 +48,12 @@ node scripts/prisma-run.mjs migrate deploy
 echo "🌱 Ejecutando seed (empresa + admin)..."
 pnpm exec tsx prisma/seed.ts
 
+# Registrar el Chromium del sistema en el layout de Playwright en CADA arranque:
+# un volumen montado sobre /ms-playwright puede ocultar los enlaces creados en
+# el build, y el login del SII (Playwright) buscaría el headless shell en vano.
+export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/ms-playwright}"
+node scripts/link-system-chromium.mjs || true
+
 # Iniciar sesion del SII con las credenciales guardadas (si las hay).
 # Si el SII cambia su formulario o no hay SII_SECRET_KEY, solo avisa: el deploy sigue.
 echo "Login automatico del SII..."

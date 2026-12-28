@@ -9,7 +9,11 @@
 // 156.0.8078.4), así que no hace falta descargar nada.
 //
 // El registry de Playwright busca el ejecutable en
-//   <PLAYWRIGHT_BROWSERS_PATH>/<nombre>-<revision>/<carpeta>/<binario>
+//   <PLAYWRIGHT_BROWSERS_PATH>/<nombre_con_guiones_bajos>-<revision>/<carpeta>/<binario>
+// Ojo: `browsers.json` nombra al headless shell "chromium-headless-shell", pero
+// Playwright convierte los guiones a guiones bajos en el nombre del directorio
+// (`chromium_headless_shell-1248`). Si se usa el nombre literal, `chromium.launch()`
+// no encuentra el ejecutable y falla con "Executable doesn't exist at ...".
 // Este script crea ese layout apuntando por symlink al binario del sistema. Con
 // eso los dos consumidores usan el mismo Chromium: el login del SII (playwright,
 // vía @albertomarturelo/sii-core) y el scraper del banco (puppeteer-core con
@@ -17,7 +21,8 @@
 //
 // Uso:
 //   node scripts/link-system-chromium.mjs [ruta-del-binario]
-//   node scripts/link-system-chromium.mjs --list   (qué encontró)
+//   node scripts/link-system-chromium.mjs --list     (qué encontró)
+//   node scripts/link-system-chromium.mjs --dry-run  (sin crear enlaces)
 //
 // Sin argumento busca /usr/bin/chromium y /usr/bin/chromium-browser.
 
@@ -53,18 +58,34 @@ function binarioDelSistema(arg) {
 /** Ruta a `browsers.json` de playwright-core, resuelto desde este proyecto. */
 function rutaBrowsersJson() {
   const require = createRequire(`${process.cwd()}/index.js`);
-  const desde = dirname(realpathSync(require.resolve("playwright")));
+  let desde = null;
+  try {
+    desde = dirname(realpathSync(require.resolve("playwright")));
+  } catch {
+    // Sin paquete `playwright` (p. ej. solo playwright-core): se buscan las rutas fijas.
+  }
   const candidatos = [
-    join(desde, "..", "playwright-core", "browsers.json"),
-    join(desde, "node_modules", "playwright-core", "browsers.json"),
+    ...(desde
+      ? [
+          join(desde, "..", "playwright-core", "browsers.json"),
+          join(desde, "node_modules", "playwright-core", "browsers.json"),
+        ]
+      : []),
     resolve("node_modules", "playwright-core", "browsers.json"),
   ];
+  try {
+    candidatos.unshift(realpathSync(require.resolve("playwright-core/browsers.json")));
+  } catch {
+    // No instalado en este cwd; se prueban los demás candidatos.
+  }
   return candidatos.find((candidato) => existsSync(candidato)) ?? null;
 }
 
 function main() {
-  const args = process.argv.slice(2).filter((arg) => arg !== "--list");
-  const listado = process.argv.includes("--list");
+  const flags = new Set(["--list", "--dry-run"]);
+  const args = process.argv.slice(2).filter((arg) => !flags.has(arg));
+  const listado = flags.has("--list");
+  const seco = flags.has("--dry-run");
 
   const binario = binarioDelSistema(args[0]);
   if (!binario) {
@@ -92,20 +113,22 @@ function main() {
 
   for (const browser of objetivos) {
     const [carpeta, nombreBinario] = ESPERADO[browser.name];
-    const dirEjecutable = join(directorio, `${browser.name}-${browser.revision}`, carpeta);
+    const nombreDirectorio = `${browser.name.replace(/-/g, "_")}-${browser.revision}`;
+    const dirEjecutable = join(directorio, nombreDirectorio, carpeta);
     const enlace = join(dirEjecutable, nombreBinario);
 
-    mkdirSync(dirEjecutable, { recursive: true });
-    // Reemplaza lo que hubiera (un enlace viejo o un ejecutable a medias).
-    try {
-      if (lstatSync(enlace)) unlinkSync(enlace);
-    } catch {
-      // No existía: no hay nada que limpiar.
+    if (!seco) {
+      mkdirSync(dirEjecutable, { recursive: true });
+      // Reemplaza lo que hubiera (un enlace viejo o un ejecutable a medias).
+      try {
+        if (lstatSync(enlace)) unlinkSync(enlace);
+      } catch {
+        // No existía: no hay nada que limpiar.
+      }
+      symlinkSync(binario, enlace);
     }
-    symlinkSync(binario, enlace);
     console.log(
-      `[chromium] ${browser.name}-${browser.revision} → ${binario} ` +
-        `(enlace en ${enlace})`,
+      `[chromium] ${nombreDirectorio} → ${binario} (enlace en ${enlace})`,
     );
   }
 

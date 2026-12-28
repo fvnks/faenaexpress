@@ -190,7 +190,10 @@ entrypoint del contenedor), y `DATABASE_URL` + credenciales del admin como varia
   geolocalización** desde el VPS («this service is not available in your location»). El Dockerfile
   ahora hace `apt-get install chromium xvfb` y `scripts/link-system-chromium.mjs` deja ese binario en
   el layout que espera el registry de Playwright (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`,
-  `<nombre>-<revision>/<carpeta>/<binario>`); la versión coincide (Chrome for Testing 156). Ojo:
+  `<nombre_con_guiones_bajos>-<revision>/<carpeta>/<binario>` (ojo: `chromium-headless-shell` de
+  `browsers.json` va como `chromium_headless_shell-1248`, si no el login headless no encuentra el
+  ejecutable). El entrypoint vuelve a correr el script en cada arranque por si un volumen montado
+  sobre `/ms-playwright` tapa los enlaces del build. Ojo:
   **no vuelvas a meter `playwright install` en el Dockerfile** y, si cambias la versión de Playwright,
   el script sigue funcionando porque lee la revisión de `playwright-core/browsers.json`. El scraper
   del banco usa el mismo Chromium vía `OB_CHROME_PATH` (lo fija la imagen).
