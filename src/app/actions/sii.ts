@@ -283,9 +283,9 @@ function avisoCotejo(cotejo: RcvCotejo | undefined): string | null {
 
 // --- Sesión (login desde la web) ------------------------------------------------
 //
-// La Clave Tributaria viaja una sola vez por HTTPS a esta acción, se usa con
-// el login headless del core (llena el formulario real del SII y la descarta
-// con el frame) y aquí NUNCA se guarda, loguea ni audita. El SII bloquea cuentas
+// La Clave Tributaria viaja una sola vez por HTTPS a esta acción, se usa en el
+// POST HTTP del login del SII (ver src/lib/sii/http-sii.ts) y se descarta con
+// el request; aquí NUNCA se guarda, loguea ni audita. El SII bloquea cuentas
 // tras intentos fallidos, así que limitamos intentos por usuario.
 //
 // Si el usuario eligió guardar credenciales para el login automático, van por

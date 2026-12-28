@@ -215,7 +215,7 @@ CONTEXTO.md               # Este documento
 | `defontana/client.ts` | Cliente HTTP del ERP Defontana (login, GraphQL de compras/ventas, descarga de XML) |
 | `defontana/credentials.ts` | Credenciales por empresa (cifradas): `getStoredDefontanaCredentials`, `hasStoredDefontanaCredentials`, `withDefontanaSession` |
 | `sii-client.ts` | Cliente para enviar DTE al SII y consultar estado por TrackID. Entorno configurable vía BD o `SII_ENVIRONMENT` |
-| `sii/runtime.ts` | Integración SII por **@albertomarturelo/sii-core**: lecturas por fetch (sin Chromium), login headless con Playwright desde la web, sesión en `~/.sii/session.json` |
+| `sii/runtime.ts` | Integración SII por **@albertomarturelo/sii-core**: lecturas y login por HTTP puro (sin Chromium) con cookie jar propio (`sii/http-sii.ts`), sesión en `~/.sii/session.json` |
 | `sii/rcv.ts` | Consultas RCV: `fetchRcvRows` (compras/ventas oficiales) + estado de sesión |
 | `import.ts` | Importador Excel/CSV (ver §9) |
 | `csv.ts` | Exportación CSV de reportes |
@@ -424,13 +424,13 @@ Lectura de las facturas de **compra y venta** registradas oficialmente en el RCV
 
 **Login desde la propia web** (diseñado para VPS Coolify/Ubuntu): en Importar, el admin
 ingresa RUT + Clave Tributaria; la Clave viaja una sola vez por HTTPS a la Server Action,
-se usa con el login headless del core (llena el formulario real del SII y la descarta con
-el frame — ADR-010 de la librería) y **nunca se guarda ni se audita**. Solo queda el cookie
-jar en `SII_HOME` (default `~/.sii`, **montar volumen en Coolify** para sobrevivir redeploys).
+se usa en el POST HTTP del login del SII (`http-sii.ts`, mismo POST que hace el formulario
+real) y **nunca se guarda ni se audita**. Solo queda el cookie jar en `SII_HOME` (default
+`~/.sii`, **montar volumen en Coolify** para sobrevivir redeploys).
 Límite propio: 3 intentos fallidos por usuario cada 5 min (el SII bloquea cuentas).
-Arquitectura del runtime (`src/lib/sii/runtime.ts`): lecturas por **fetch puro** (driver
-propio, sin Chromium); solo el login usa Playwright (lazy, subpath `/node`); store con el
-mismo formato de la CLI (`~/.sii/session.json` — ambas conviven).
+Arquitectura del runtime (`src/lib/sii/runtime.ts`): lecturas y login por **HTTP puro**
+(fetch + cookie jar propio, sin Chromium); store con el mismo formato de la CLI
+(`~/.sii/session.json` — ambas conviven).
 
 **Cuentas empresa**: el RCV se lee como RUT propio de la sesión; si la sesión es una persona
 que representa empresas, se pasa el RUT de la activa como override (las cuentas empresa

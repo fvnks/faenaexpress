@@ -185,23 +185,33 @@ entrypoint del contenedor), y `DATABASE_URL` + credenciales del admin como varia
   Cloudflare. El plan para reemplazarlo está en `DEPLOY.md`.
 - La consola de operador (`/admin`) está en `erp.faenaexpress.cl/admin` por ahora. Cuando exista el
   despliegue con perfil `saas`, se publica como `admin.yellow-erp.cl` (ver `PLAN-ADMIN.md` §6b).
+- **Login del SII por HTTP puro (sin navegador) desde 28-12-2026.** `AppPortalDriver.credentialLogin`
+  (`src/lib/sii/runtime.ts`) delega en `loginSiiPorClave` (`src/lib/sii/http-sii.ts`): GET de
+  calentamiento a la página de login para las cookies del WAF (`TS*`), POST a
+  `https://zeusr.sii.cl/cgi_AUT2000/CAutInicio.cgi` con los cinco campos que arma el JS del SII
+  (`rut`, `dv`, `referencia`, `411`, `rutcntr`, `clave`) y cookie jar propio compatible con el
+  `storageState` de Playwright. El POST responde 200 tanto si acepta como si rechaza; el rechazo se
+  detecta por el texto `El código de este mensaje es ...` y ahora su mensaje real llega a la UI (los
+  errores de red dicen host + causa). Sigue siendo **un solo intento, sin reintentos**. `goto` y
+  `evaluate` de la sesión HTTP existen para que `consoleLogin` del core verifique Mi SII y lea
+  `DatosCntrNow` desde el HTML. Si el HTML de Mi SII viene sin `DatosCntrNow` o cambia el POST, el
+  login falla con un mensaje concreto en vez del genérico.
 - **Chromium en el contenedor: el de Debian, no el de Playwright.** El build en Coolify falló con
   `playwright install --with-deps chromium` porque `cdn.playwright.dev` devuelve **403 por
   geolocalización** desde el VPS («this service is not available in your location»). El Dockerfile
   ahora hace `apt-get install chromium xvfb` y `scripts/link-system-chromium.mjs` deja ese binario en
   el layout que espera el registry de Playwright (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`,
   `<nombre_con_guiones_bajos>-<revision>/<carpeta>/<binario>` (ojo: `chromium-headless-shell` de
-  `browsers.json` va como `chromium_headless_shell-1248`, si no el login headless no encuentra el
-  ejecutable). El entrypoint vuelve a correr el script en cada arranque por si un volumen montado
-  sobre `/ms-playwright` tapa los enlaces del build. Además, el login del SII
-  (`AppPortalDriver.credentialLogin` en `src/lib/sii/runtime.ts`) y el PDF de facturas
-  (`src/lib/sii/pdf.ts`) lanzan Chromium con `executablePath` explícito (`binarioSistemaChromium()`
-  en `src/lib/sii/playwright-browser.ts`, que prueba `CHROMIUM_PATH`, `OB_CHROME_PATH` y
-  `/usr/bin/chromium`), sin depender del registry `/ms-playwright`; solo si no hay binario del
-  sistema se usa el layout enlazado (`ensurePlaywrightChromium()`). Ojo:
-  **no vuelvas a meter `playwright install` en el Dockerfile** y, si cambias la versión de Playwright,
-  el script sigue funcionando porque lee la revisión de `playwright-core/browsers.json`. El scraper
-  del banco usa el mismo Chromium vía `OB_CHROME_PATH` (lo fija la imagen).
+  `browsers.json` va como `chromium_headless_shell-1248`). El entrypoint vuelve a correr el script
+  en cada arranque por si un volumen montado sobre `/ms-playwright` tapa los enlaces del build. El
+  PDF de facturas (`src/lib/sii/pdf.ts`) lanza Chromium con `executablePath` explícito
+  (`binarioSistemaChromium()` en `src/lib/sii/playwright-browser.ts`, que prueba `CHROMIUM_PATH`,
+  `OB_CHROME_PATH` y `/usr/bin/chromium`), sin depender del registry `/ms-playwright`; solo si no
+  hay binario del sistema se usa el layout enlazado (`ensurePlaywrightChromium()`). El login del
+  SII **ya no usa Chromium**. Ojo: **no vuelvas a meter `playwright install` en el Dockerfile** y,
+  si cambias la versión de Playwright, el script sigue funcionando porque lee la revisión de
+  `playwright-core/browsers.json`. El scraper del banco usa el mismo Chromium vía `OB_CHROME_PATH`
+  (lo fija la imagen).
 - La base de producción está en el puerto **5432 del VPS, sin TLS** (la CLI de Prisma en Windows no
   puede conectar: hay que apuntar `DATABASE_URL` y `PRISMA_DATABASE_URL` a ella y llamar
   `node node_modules/prisma/build/index.js <comando>`; el puente TLS de `scripts/prisma-run.mjs` no sirve

@@ -2,7 +2,7 @@
 //
 // Corre DESPUÉS de `db:deploy` y del seed (ver scripts/docker-entrypoint.sh).
 // Para cada empresa con credenciales guardadas cifradas, abre sesión con el
-// mismo login headless que usa la web y guarda un estado para que Importar
+// mismo login HTTP que usa la web y guarda un estado para que Importar
 // avise si algo falló. Nunca tumba el deploy: el SII cambia su formulario y la
 // app debe seguir levantando; la persona puede loguear a mano.
 
