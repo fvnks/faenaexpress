@@ -32,6 +32,14 @@ const META: Record<string, { category: string; icon: string }> = {
     category: "VENTAS",
     icon: "M4 2h16v20H4zM8 6h8v4H8zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01",
   },
+  obras: {
+    category: "OPERACIÓN",
+    icon: "M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5",
+  },
+  rrhh: {
+    category: "PERSONAS",
+    icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  },
 };
 
 /** Módulo con número de dos dígitos según su orden en la lista visible. */
