@@ -181,10 +181,10 @@ export async function requireContext(section?: Section): Promise<AuthContext> {
     // tiene contratado el módulo que la agrupa. Los dos se aplican.
     //
     // RRHH además queda fuera durante una impersonación: es el dato más
-    // sensible del cliente (sueldos, remuneraciones, documentos del
-    // trabajador). Todas las páginas y rutas de RRHH pasan por acá.
+    // sensible del cliente (contratos, sueldos, documentos del trabajador).
+    // Todas las páginas y rutas de RRHH pasan por acá.
     if (section === "rrhh" && (await isImpersonating())) {
-      redirect("/facturas?bloqueo=rrhh");
+      redirect("/rrhh?bloqueo=impersonacion");
     }
     const organizationId = user.orgMembership?.organizationId ?? null;
     if (!(await isSectionEnabled(organizationId, section))) {

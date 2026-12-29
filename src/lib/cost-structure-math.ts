@@ -76,7 +76,7 @@ export function utilidadObra(facturado: number, costo: number): number {
   return Math.round(facturado - costo);
 }
 
-/** El KPI de costo total incluye la mano de obra, que además se detalla aparte. */
-export function costoTotalConManoDeObra(costos: number, manoDeObra: number): number {
-  return Math.round(costos + manoDeObra);
+/** KPI de costo total del mes (compras, gastos y costos fijos). */
+export function costoTotal(costos: number): number {
+  return Math.round(costos);
 }

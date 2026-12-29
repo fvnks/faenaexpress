@@ -250,7 +250,83 @@ const obras: AppModule = {
   },
 };
  
-const ALL_MODULES: AppModule[] = [facturas, colegios, billing, pos, obras];
+const rrhh: AppModule = {
+  code: "rrhh",
+  name: "RRHH",
+  description: "Trabajadores, contratos, renovaciones, documentos y alertas laborales.",
+  href: "/rrhh",
+  hasAccess: async (userId) => {
+    const user = await getCurrentUser();
+    if (!user || user.id !== userId) return false;
+    const { getActiveMembership } = await import("@/lib/auth");
+    const active = await getActiveMembership();
+    if (!active) return false;
+    const { canAccessSection } = await import("@/lib/permissions");
+    return canAccessSection(active.role, "rrhh", active);
+  },
+  pendings: async (userId) => {
+    const user = await getCurrentUser();
+    if (!user || user.id !== userId) return [];
+    const { getActiveMembership } = await import("@/lib/auth");
+    const active = await getActiveMembership();
+    if (!active) return [];
+    const companyId = active.company.id;
+    const { todayDate } = await import("@/lib/money");
+    const hoy = todayDate();
+    const en30 = new Date(hoy.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const { resumenContrato } = await import("@/lib/rrhh/contratos");
+    const [contratos, documentosVencidos, documentosFaltantes] = await Promise.all([
+      db.contrato.findMany({
+        where: {
+          companyId,
+          estado: { in: ["VIGENTE", "POR_VENCER", "VENCIDO"] },
+          fechaTermino: { not: null },
+        },
+        select: {
+          tipo: true,
+          cargo: true,
+          fechaInicio: true,
+          fechaTermino: true,
+          estado: true,
+          decision: true,
+          nRenovacion: true,
+        },
+      }),
+      db.documentoTrabajador.count({
+        where: { companyId, estado: "VENCIDO" },
+      }),
+      db.documentoTrabajador.count({
+        where: { companyId, estado: "FALTANTE", obligatorio: true },
+      }),
+    ]);
+    const activos = contratos.filter((c) => c.fechaTermino && c.fechaTermino >= hoy);
+    const criticos = contratos.filter((c) => c.fechaTermino && c.fechaTermino < hoy).length;
+    const porVencer = activos.filter((c) => c.fechaTermino! <= en30).length;
+    const decisiones = contratos.filter(
+      (c) =>
+        c.fechaTermino &&
+        c.fechaTermino <= en30 &&
+        c.decision === "PENDIENTE" &&
+        resumenContrato({
+          tipo: c.tipo,
+          cargo: c.cargo,
+          fechaInicio: c.fechaInicio,
+          fechaTermino: c.fechaTermino,
+          estado: c.estado,
+          decision: c.decision,
+          nRenovacion: c.nRenovacion,
+        }, hoy).requiereDecision,
+    ).length;
+    return [
+      { label: "Contratos por vencer (30d)", value: String(porVencer) },
+      { label: "Contratos vencidos", value: String(criticos) },
+      { label: "Decisiones pendientes", value: String(decisiones) },
+      { label: "Documentos", value: `${documentosVencidos} vencidos / ${documentosFaltantes} faltantes` },
+    ];
+  },
+};
+
+const ALL_MODULES: AppModule[] = [facturas, colegios, billing, pos, obras, rrhh];
 
 /**
  * Módulos a los que el usuario puede entrar: los del registry a los que tiene
@@ -329,6 +405,7 @@ const TAGLINES: Record<string, string> = {
   billing: "Facturas de la plataforma, planes y métodos de pago.",
   pos: "Ventas rápidas, control de caja e impresión de tickets.",
   obras: "Presupuesto por partidas, avance y control de costos de obra.",
+  rrhh: "Trabajadores, contratos, renovaciones y control documental laboral.",
 };
 
 export const PRODUCTOS_PUBLICOS: ProductoPublico[] = ALL_MODULES.map((m) => ({

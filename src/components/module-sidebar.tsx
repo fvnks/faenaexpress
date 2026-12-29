@@ -41,12 +41,16 @@ const ICONS: Record<string, string> = {
   cocina: "M5 3h14v6a7 7 0 0 1-14 0zM12 16v5M8 21h8",
   administracion: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 15a7 7 0 0 0 0-6M5 9a7 7 0 0 0 0 6",
   notificaciones: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
+  rrhh: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  documentos: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5",
+  contratos: "M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9l-6-6zM8 12h8M8 16h5",
 };
 
-const BRAND_ICONS: Record<string, string> = {
+const BRAND_ICONS = {
   school: "M3 9l9-5 9 5-9 5zM6 11v5c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5v-5M21 9v6",
   pos: "M4 3h16v18H4zM8 7h8M8 11h3v3H8zM14 11h3v3h-3zM8 17h8",
-};
+  rrhh: "M12 3 2 8l10 5 10-5zM6 11v5c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5v-5",
+} as const;
 
 function Icon({ name, className = "h-4 w-4 shrink-0" }: { name?: string; className?: string }) {
   return (

@@ -6,144 +6,16 @@ import { redirect } from "next/navigation";
 import { recordAudit } from "@/lib/audit";
 import { canWrite, requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { remunerationTypeLabel } from "@/lib/labels";
+import { setFlash } from "@/lib/flash";
 import { formatCLP } from "@/lib/money";
 import { sincronizarCostoNomina } from "@/lib/obra-costo-rrhh";
 import { obraEsImputable } from "@/lib/obra-imputacion";
-import { normalizeRut } from "@/lib/rut";
-import { setFlash } from "@/lib/flash";
-import { partnerRutExists } from "@/lib/rrhh";
-import { remunerationSchema, rrhhAbsenceSchema, rrhhWorkerSchema } from "@/lib/validation";
+import { registrarBitacora } from "@/lib/rrhh/bitacora";
+import { TIPOS_DOCUMENTO } from "@/lib/rrhh/constants";
+import { remunerationTypeLabel } from "@/lib/rrhh/labels";
+import { remunerationSchema, rrhhAbsenceSchema } from "@/lib/rrhh/validation";
 
 export type RrhhFormState = { error?: string; ok?: boolean } | undefined;
-
-// --- Trabajadores -----------------------------------------------------------
-
-export async function createRrhhWorker(_prev: RrhhFormState, formData: FormData): Promise<RrhhFormState> {
-  const ctx = await requireContext("rrhh");
-  if (!canWrite(ctx, "rrhh")) return { error: "No tienes permiso para gestionar RRHH." };
-
-  const parsed = rrhhWorkerSchema.safeParse({
-    name: formData.get("name"),
-    rut: formData.get("rut"),
-    active: formData.get("active") ?? "on",
-  });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos." };
-
-  const rut = parsed.data.rut ? normalizeRut(parsed.data.rut) : null;
-  if (rut) {
-    const clash = await db.worker.findFirst({ where: { companyId: ctx.company.id, rut } });
-    if (clash) return { error: "Ya existe un trabajador con ese RUT." };
-    // Un cliente o proveedor no se convierte en trabajador: mantén los RUT
-    // separados entre Terceros y RRHH.
-    if (await partnerRutExists(ctx.company.id, rut)) {
-      return { error: "Ese RUT ya está registrado como cliente o proveedor. Los trabajadores llevan RUT propios, separados de Terceros." };
-    }
-  }
-  const clashName = await db.worker.findFirst({
-    where: { companyId: ctx.company.id, name: parsed.data.name },
-  });
-  if (clashName) return { error: "Ya existe un trabajador con ese nombre." };
-
-  const worker = await db.worker.create({
-    data: {
-      companyId: ctx.company.id,
-      name: parsed.data.name,
-      rut,
-      active: parsed.data.active,
-      position: parsed.data.position ?? null,
-      areaId: parsed.data.areaId ?? null,
-      email: parsed.data.email ?? null,
-      phone: parsed.data.phone ?? null,
-      address: parsed.data.address ?? null,
-      city: parsed.data.city ?? null,
-      birthDate: parsed.data.birthDate ?? null,
-      hireDate: parsed.data.hireDate ?? null,
-      terminationDate: parsed.data.terminationDate ?? null,
-      contractType: parsed.data.contractType ?? null,
-      status: parsed.data.status ?? null,
-      baseAmount: parsed.data.baseAmount ?? null,
-      bankName: parsed.data.bankName ?? null,
-      bankAccount: parsed.data.bankAccount ?? null,
-      afp: parsed.data.afp ?? null,
-      healthPlan: parsed.data.healthPlan ?? null,
-      notes: parsed.data.notes ?? null,
-    },
-  });
-  await recordAudit(ctx, {
-    action: "CREATE",
-    entityType: "Worker",
-    entityId: worker.id,
-    summary: `Creó al trabajador «${worker.name}»${worker.rut ? ` (${worker.rut})` : ""}.`,
-  });
-
-  revalidatePath("/facturas/rrhh");
-  return { ok: true };
-}
-
-export async function updateRrhhWorker(
-  id: string,
-  _prev: RrhhFormState,
-  formData: FormData,
-): Promise<RrhhFormState> {
-  const ctx = await requireContext("rrhh");
-  if (!canWrite(ctx, "rrhh")) return { error: "No tienes permiso para gestionar RRHH." };
-
-  const parsed = rrhhWorkerSchema.safeParse({
-    name: formData.get("name"),
-    rut: formData.get("rut"),
-    active: formData.get("active") ?? "on",
-  });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos." };
-
-  const rut = parsed.data.rut ? normalizeRut(parsed.data.rut) : null;
-  if (rut) {
-    const clash = await db.worker.findFirst({ where: { companyId: ctx.company.id, rut } });
-    if (clash && clash.id !== id) return { error: "Ya existe otro trabajador con ese RUT." };
-    if (await partnerRutExists(ctx.company.id, rut)) {
-      return { error: "Ese RUT ya está registrado como cliente o proveedor. Los trabajadores llevan RUT propios, separados de Terceros." };
-    }
-  }
-  const clashName = await db.worker.findFirst({
-    where: { companyId: ctx.company.id, name: parsed.data.name },
-  });
-  if (clashName && clashName.id !== id) return { error: "Ya existe otro trabajador con ese nombre." };
-
-  await db.worker.update({
-    where: { id, companyId: ctx.company.id },
-    data: {
-      name: parsed.data.name,
-      rut,
-      active: parsed.data.active,
-      position: parsed.data.position ?? null,
-      areaId: parsed.data.areaId ?? null,
-      email: parsed.data.email ?? null,
-      phone: parsed.data.phone ?? null,
-      address: parsed.data.address ?? null,
-      city: parsed.data.city ?? null,
-      birthDate: parsed.data.birthDate ?? null,
-      hireDate: parsed.data.hireDate ?? null,
-      terminationDate: parsed.data.terminationDate ?? null,
-      contractType: parsed.data.contractType ?? null,
-      status: parsed.data.status ?? null,
-      baseAmount: parsed.data.baseAmount ?? null,
-      bankName: parsed.data.bankName ?? null,
-      bankAccount: parsed.data.bankAccount ?? null,
-      afp: parsed.data.afp ?? null,
-      healthPlan: parsed.data.healthPlan ?? null,
-      notes: parsed.data.notes ?? null,
-    },
-  });
-  await recordAudit(ctx, {
-    action: "UPDATE",
-    entityType: "Worker",
-    entityId: id,
-    summary: `Editó al trabajador «${parsed.data.name}».`,
-  });
-
-  revalidatePath("/facturas/rrhh");
-  return { ok: true };
-}
 
 // --- Remuneraciones ---------------------------------------------------------
 
@@ -202,7 +74,7 @@ export async function createRemuneration(
     select: { id: true },
   });
 
-  const { expense, remuneration } = await db.$transaction(async (tx) => {
+  const { remuneration } = await db.$transaction(async (tx) => {
     const expense = await tx.expense.create({
       data: {
         companyId: ctx.company.id,
@@ -246,7 +118,14 @@ export async function createRemuneration(
       });
     }
 
-    return { expense, remuneration };
+    await registrarBitacora(
+      ctx,
+      { entidad: "Remuneration", entidadId: remuneration.id, accion: "CREATE" },
+      undefined,
+      remuneration,
+      tx,
+    );
+    return { remuneration };
   });
 
   await recordAudit(ctx, {
@@ -256,7 +135,7 @@ export async function createRemuneration(
     summary: `Registró ${description.toLowerCase()} por ${formatCLP(parsed.data.amount)} (genera gasto automático).`,
   });
 
-  revalidatePath("/facturas/rrhh");
+  revalidatePath("/rrhh");
   revalidatePath("/facturas/gastos");
   revalidatePath("/facturas");
   if (parsed.data.obraId) {
@@ -270,7 +149,7 @@ export async function deleteRemuneration(formData: FormData): Promise<void> {
   const ctx = await requireContext("rrhh");
   if (!canWrite(ctx, "rrhh")) {
     await setFlash("error", "No se pudo eliminar el pago", "No tienes permiso para gestionar RRHH.");
-    redirect("/facturas/rrhh");
+    redirect("/rrhh");
   }
 
   const id = String(formData.get("id") ?? "");
@@ -278,7 +157,7 @@ export async function deleteRemuneration(formData: FormData): Promise<void> {
     where: { id, companyId: ctx.company.id },
     include: { worker: { select: { name: true } } },
   });
-  if (!remuneration) redirect("/facturas/rrhh");
+  if (!remuneration) redirect("/rrhh");
 
   // Borra primero la remuneración (referencia al gasto) y luego el gasto.
   await db.$transaction(async (tx) => {
@@ -287,6 +166,13 @@ export async function deleteRemuneration(formData: FormData): Promise<void> {
     if (remuneration.expenseId) {
       await tx.expense.deleteMany({ where: { id: remuneration.expenseId, companyId: ctx.company.id } });
     }
+    await registrarBitacora(
+      ctx,
+      { entidad: "Remuneration", entidadId: id, accion: "DELETE" },
+      remuneration,
+      undefined,
+      tx,
+    );
   });
 
   await recordAudit(ctx, {
@@ -300,9 +186,9 @@ export async function deleteRemuneration(formData: FormData): Promise<void> {
     for (const ruta of ["/obras", "/obras/presupuesto", "/obras/reportes"]) revalidatePath(ruta);
   }
   await setFlash("success", "Pago eliminado", remuneration.worker.name);
-  revalidatePath("/facturas/rrhh");
+  revalidatePath("/rrhh");
   revalidatePath("/facturas/gastos");
-  redirect("/facturas/rrhh");
+  redirect("/rrhh");
 }
 
 // --- Pagos por lote ----------------------------------------------------------
@@ -408,6 +294,13 @@ export async function createBulkRemuneration(
           createdById: ctx.user.id,
         },
       });
+      await registrarBitacora(
+        ctx,
+        { entidad: "Remuneration", entidadId: remuneration.id, accion: "CREATE" },
+        undefined,
+        remuneration,
+        tx,
+      );
       if (common.data.obraId) {
         await sincronizarCostoNomina(tx, {
           sourceId: remuneration.id,
@@ -429,7 +322,7 @@ export async function createBulkRemuneration(
     summary: `Registró pago por lote: ${entries.length} trabajador(es), total ${formatCLP(total)}.`,
   });
 
-  revalidatePath("/facturas/rrhh");
+  revalidatePath("/rrhh");
   revalidatePath("/facturas/gastos");
   revalidatePath("/facturas");
   if (common.data.obraId) {
@@ -477,14 +370,20 @@ export async function createAbsence(
       approvedById: (parsed.data.status === "APPROVED" || parsed.data.status === "REJECTED") ? ctx.user.id : null,
     },
   });
+  await registrarBitacora(
+    ctx,
+    { entidad: "Absence", entidadId: absence.id, accion: "CREATE" },
+    undefined,
+    absence,
+  );
   await recordAudit(ctx, {
     action: "CREATE",
     entityType: "Absence",
     entityId: absence.id,
     summary: `Registró ${parsed.data.type} para ${worker.name}.`,
   });
-  revalidatePath("/facturas/rrhh");
-  revalidatePath(`/facturas/rrhh/trabajadores/${worker.id}`);
+  revalidatePath("/rrhh");
+  revalidatePath(`/rrhh/trabajadores/${worker.id}`);
   return { ok: true };
 }
 
@@ -497,25 +396,37 @@ export async function deleteAbsence(formData: FormData): Promise<void> {
   const ctx = await requireContext("rrhh");
   if (!canWrite(ctx, "rrhh")) {
     await setFlash("error", "No se pudo eliminar la ausencia", "Sin permiso.");
-    redirect("/facturas/rrhh");
+    redirect("/rrhh");
   }
   const id = String(formData.get("id") ?? "");
   const absence = await db.absence.findFirst({ where: { id, companyId: ctx.company.id }, include: { worker: { select: { name: true } } } });
-  if (!absence) redirect("/facturas/rrhh");
+  if (!absence) redirect("/rrhh");
   await db.absence.delete({ where: { id, companyId: ctx.company.id } });
+  await registrarBitacora(
+    ctx,
+    { entidad: "Absence", entidadId: id, accion: "DELETE" },
+    absence,
+    undefined,
+  );
   await recordAudit(ctx, {
     action: "DELETE",
     entityType: "Absence",
     entityId: id,
     summary: `Eliminó una ausencia de ${absence.worker.name}.`,
   });
-  revalidatePath(`/facturas/rrhh/trabajadores/${absence.workerId}`);
-  redirect(`/facturas/rrhh/trabajadores/${absence.workerId}`);
+  revalidatePath(`/rrhh/trabajadores/${absence.workerId}`);
+  redirect(`/rrhh/trabajadores/${absence.workerId}`);
 }
 
 // --- Documentos adjuntos ------------------------------------------------------
 
-const workerDocumentTypeValues = ["CONTRACT", "ANNEX", "CERTIFICATE", "OTHER"] as const;
+// Los formularios migrados pueden enviar claves legacy; se traducen al catálogo
+// actual de DocumentoTrabajador.
+const LEGACY_TIPO_DOCUMENTO: Record<string, string> = {
+  CONTRACT: "CONTRATO",
+  ANNEX: "ANEXO_CONTRATO",
+  CERTIFICATE: "CERTIFICADO",
+};
 
 export async function uploadWorkerDocument(
   _prev: RrhhFormState,
@@ -525,13 +436,15 @@ export async function uploadWorkerDocument(
   if (!canWrite(ctx, "rrhh")) return { error: "No tienes permiso para gestionar RRHH." };
 
   const workerId = String(formData.get("workerId") ?? "");
-  const title = String(formData.get("title") ?? "").trim();
-  const type = (formData.get("type") ?? "OTHER") as (typeof workerDocumentTypeValues)[number];
+  const titulo = String(formData.get("title") ?? "").trim();
+  const tipoRaw = String(formData.get("type") ?? "OTRO");
+  const tipo = LEGACY_TIPO_DOCUMENTO[tipoRaw] ?? tipoRaw;
   const descriptionRaw = formData.get("description");
   const file = formData.get("file");
 
   if (!workerId) return { error: "Trabajador requerido." };
-  if (title.length < 1 || title.length > 120) return { error: "Ingresa un título (1-120)." };
+  if (titulo.length < 1 || titulo.length > 160) return { error: "Ingresa un título (1-160)." };
+  if (!(TIPOS_DOCUMENTO as readonly string[]).includes(tipo)) return { error: "Tipo de documento inválido." };
   if (!(file instanceof File) || file.size === 0) return { error: "Selecciona un archivo." };
   if (file.size > 5 * 1024 * 1024) return { error: "El archivo supera 5 MB." };
 
@@ -539,12 +452,13 @@ export async function uploadWorkerDocument(
   if (!worker) return { error: "Trabajador no encontrado." };
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const doc = await db.workerDocument.create({
+  const doc = await db.documentoTrabajador.create({
     data: {
       companyId: ctx.company.id,
       workerId,
-      title,
-      type,
+      titulo,
+      tipo,
+      estado: "RECIBIDO",
       description: descriptionRaw ? String(descriptionRaw).trim().slice(0, 500) : null,
       fileName: file.name,
       mimeType: file.type || "application/octet-stream",
@@ -553,13 +467,19 @@ export async function uploadWorkerDocument(
       uploadedById: ctx.user.id,
     },
   });
+  await registrarBitacora(
+    ctx,
+    { entidad: "DocumentoTrabajador", entidadId: doc.id, accion: "DOCUMENTO" },
+    undefined,
+    { ...doc, fileData: undefined },
+  );
   await recordAudit(ctx, {
     action: "CREATE",
-    entityType: "WorkerDocument",
+    entityType: "DocumentoTrabajador",
     entityId: doc.id,
-    summary: `Adjuntó «${title}» a ${worker.name}.`,
+    summary: `Adjuntó «${titulo}» a ${worker.name}.`,
   });
-  revalidatePath(`/facturas/rrhh/trabajadores/${workerId}`);
+  revalidatePath(`/rrhh/trabajadores/${workerId}`);
   return { ok: true };
 }
 
@@ -567,21 +487,27 @@ export async function deleteWorkerDocument(formData: FormData): Promise<void> {
   const ctx = await requireContext("rrhh");
   if (!canWrite(ctx, "rrhh")) {
     await setFlash("error", "No se pudo eliminar el documento", "Sin permiso.");
-    redirect("/facturas/rrhh");
+    redirect("/rrhh");
   }
   const id = String(formData.get("id") ?? "");
   const workerId = String(formData.get("workerId") ?? "");
-  const doc = await db.workerDocument.findFirst({ where: { id, companyId: ctx.company.id } });
-  if (!doc) redirect("/facturas/rrhh");
-  await db.workerDocument.delete({ where: { id, companyId: ctx.company.id } });
+  const doc = await db.documentoTrabajador.findFirst({ where: { id, companyId: ctx.company.id } });
+  if (!doc) redirect("/rrhh");
+  await db.documentoTrabajador.delete({ where: { id, companyId: ctx.company.id } });
+  await registrarBitacora(
+    ctx,
+    { entidad: "DocumentoTrabajador", entidadId: id, accion: "DELETE" },
+    { ...doc, fileData: undefined },
+    undefined,
+  );
   await recordAudit(ctx, {
     action: "DELETE",
-    entityType: "WorkerDocument",
+    entityType: "DocumentoTrabajador",
     entityId: id,
     summary: `Eliminó un documento adjunto.`,
   });
-  revalidatePath(`/facturas/rrhh/trabajadores/${workerId}`);
-  redirect(`/facturas/rrhh/trabajadores/${workerId}`);
+  revalidatePath(`/rrhh/trabajadores/${workerId}`);
+  redirect(`/rrhh/trabajadores/${workerId}`);
 }
 
 // --- Descarga de documentos --------------------------------------------------

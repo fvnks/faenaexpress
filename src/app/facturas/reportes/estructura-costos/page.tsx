@@ -3,7 +3,7 @@ import { FixedCostsPanel } from "@/components/fixed-costs-panel";
 import { WeeklyCostBars } from "@/components/charts";
 import { canWrite, requireContext } from "@/lib/auth";
 import { calificadorColumna } from "@/lib/amount-basis";
-import { costoTotalConManoDeObra } from "@/lib/cost-structure-math";
+import { costoTotal } from "@/lib/cost-structure-math";
 import { cargarEstructuraCostos } from "@/lib/cost-structure";
 import { currentPeriod, formatCLP, formatPeriod, monthRange } from "@/lib/money";
 import { cardClass } from "@/lib/ui";
@@ -24,10 +24,9 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
     { label: `Vendido al día de consulta${calificadorColumna("total")}`, nota: "", value: formatCLP(datos.ventas.acumuladoHoy) },
     {
       label: `Costo total del mes${calificadorColumna("mixta")}`,
-      nota: "(compras y gastos con IVA; fijos y nómina sin IVA)",
-      value: formatCLP(costoTotalConManoDeObra(datos.costos.total, datos.manoDeObra.total)),
+      nota: "(compras y gastos con IVA; fijos sin IVA)",
+      value: formatCLP(costoTotal(datos.costos.total)),
     },
-    { label: `Mano de obra${calificadorColumna("remuneracion")}`, nota: "", value: formatCLP(datos.manoDeObra.total) },
   ];
 
   return (
@@ -43,7 +42,7 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
         <div className="mt-2">
           <AmountBasis
             base="mixta"
-            nota="Compras y gastos: total con IVA. Costos fijos y mano de obra: sin IVA. Obras: importes del dominio Obras."
+            nota="Compras y gastos: total con IVA. Costos fijos: sin IVA. Obras: importes del dominio Obras."
           />
         </div>
       </div>
@@ -113,33 +112,6 @@ export default async function EstructuraCostosPage(props: PageProps<"/facturas/r
               <td className="tabular px-4 py-2 text-right">{formatCLP(datos.costos.total)}</td>
               <td className="px-4 py-2" />
             </tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section className={`${cardClass} overflow-x-auto`}>
-        <div className="border-b border-border px-4 py-3">
-          <h2 className="font-semibold">Mano de obra por trabajador</h2>
-          <p className="text-xs text-muted-foreground">Liquidaciones y remuneraciones del período.</p>
-        </div>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border text-xs text-muted-foreground">
-              <th scope="col" className="px-4 py-2 text-left font-medium">Trabajador</th>
-              <th scope="col" className="px-4 py-2 text-right font-medium">Total{calificadorColumna("remuneracion")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {datos.manoDeObra.porTrabajador.length === 0 ? (
-              <tr><td colSpan={2} className="px-4 py-3 text-muted-foreground">Sin mano de obra en el período.</td></tr>
-            ) : (
-              datos.manoDeObra.porTrabajador.map((row) => (
-                <tr key={row.workerId} className="border-b border-border last:border-0">
-                  <td className="px-4 py-2">{row.name}</td>
-                  <td className="tabular px-4 py-2 text-right">{formatCLP(row.total)}</td>
-                </tr>
-              ))
-            )}
           </tbody>
         </table>
       </section>

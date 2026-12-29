@@ -14,7 +14,6 @@ export async function GET(request: Request) {
     q: get("q"),
     categoria: get("categoria"),
     pagador: get("pagador"),
-    trabajador: get("trabajador"),
     reembolso: get("reembolso"),
     desde: get("desde"),
     hasta: get("hasta"),

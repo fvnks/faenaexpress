@@ -574,7 +574,6 @@ function expenseFiltrosWhere(filtros: FiltrosGastos): Prisma.ExpenseWhereInput {
   const where: Prisma.ExpenseWhereInput = {};
   if (filtros.areaId) where.areaId = filtros.areaId;
   if (filtros.categoriaId) where.categoryId = filtros.categoriaId;
-  if (filtros.trabajadorId) where.workerId = filtros.trabajadorId;
   if (filtros.q) {
     where.OR = [
       { description: { contains: filtros.q, mode: "insensitive" } },
@@ -600,7 +599,6 @@ export async function expensesBreakdown(
       totalAmount: true,
       category: { select: { id: true, name: true } },
       area: { select: { id: true, name: true } },
-      worker: { select: { id: true, name: true } },
     },
   });
 
@@ -620,20 +618,9 @@ export async function expensesBreakdown(
     })),
   );
 
-  // Solo los gastos con trabajador asociado (sueldos, aguinaldos, etc.).
-  const conTrabajador = expenses.filter((expense) => expense.worker);
-  const byWorker = groupBy(
-    conTrabajador.map((expense) => ({
-      totalAmount: expense.totalAmount,
-      key: expense.worker!.id,
-      name: expense.worker!.name,
-    })),
-  );
-
   const total = expenses.reduce((acc, expense) => acc + expense.totalAmount, 0);
-  const totalPersonal = conTrabajador.reduce((acc, expense) => acc + expense.totalAmount, 0);
 
-  return { total, byCategory, byArea, byWorker, totalPersonal };
+  return { total, byCategory, byArea };
 }
 
 // --- Compras por categoría (centro de costo) ---------------------------------

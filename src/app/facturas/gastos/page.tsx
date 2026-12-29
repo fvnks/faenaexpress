@@ -10,7 +10,7 @@ import { ReimbursementBadge } from "@/components/reimbursement-badge";
 import { SavedViewsMenu } from "@/components/saved-views-menu";
 import { SortableHeader } from "@/components/sortable-header";
 import { canWrite, requireContext } from "@/lib/auth";
-import { listCategories, listPayers, listWorkers } from "@/lib/catalogs";
+import { listCategories, listPayers } from "@/lib/catalogs";
 import { listExpenses, parseExpenseFilters } from "@/lib/expenses";
 import { paymentMethodLabel } from "@/lib/labels";
 import { formatCLP, formatDate } from "@/lib/money";
@@ -27,7 +27,6 @@ export default async function ExpensesPage(props: PageProps<"/facturas/gastos">)
     q: one(searchParams.q),
     categoria: one(searchParams.categoria),
     pagador: one(searchParams.pagador),
-    trabajador: one(searchParams.trabajador),
     reembolso: one(searchParams.reembolso),
     desde: one(searchParams.desde),
     hasta: one(searchParams.hasta),
@@ -44,16 +43,15 @@ export default async function ExpensesPage(props: PageProps<"/facturas/gastos">)
   const reembolsoSort = sortHref("/facturas/gastos", searchParams, "reembolso", sortKey, sortDir);
   const totalSort = sortHref("/facturas/gastos", searchParams, "total", sortKey, sortDir);
 
-  const [{ items, totals, page, pageCount }, categories, payers, workers, savedViews] = await Promise.all([
+  const [{ items, totals, page, pageCount }, categories, payers, savedViews] = await Promise.all([
     listExpenses(ctx.company.id, filters),
     listCategories(ctx.company.id),
     listPayers(ctx.company.id),
-    listWorkers(ctx.company.id),
     listSavedViews("gastos"),
   ]);
 
   const hasFilters = Boolean(
-    raw.q || raw.categoria || raw.pagador || raw.trabajador || raw.reembolso || raw.desde || raw.hasta,
+    raw.q || raw.categoria || raw.pagador || raw.reembolso || raw.desde || raw.hasta,
   );
   const writable = canWrite(ctx, "gastos");
 
@@ -85,14 +83,6 @@ export default async function ExpensesPage(props: PageProps<"/facturas/gastos">)
       emptyLabel: "Todos",
       width: "w-full sm:w-44",
       options: payers.map((payer) => ({ value: payer.id, label: payer.name })),
-    },
-    {
-      kind: "select",
-      name: "trabajador",
-      label: "Trabajador",
-      emptyLabel: "Todos",
-      width: "w-full sm:w-44",
-      options: workers.map((worker) => ({ value: worker.id, label: worker.name })),
     },
     {
       kind: "select",
@@ -215,7 +205,6 @@ export default async function ExpensesPage(props: PageProps<"/facturas/gastos">)
                           expense.category?.name,
                           expense.area?.name,
                           expense.documentNumber,
-                          expense.worker?.name,
                         ]
                           .filter(Boolean)
                           .join(" · ") || "—"}

@@ -36,9 +36,9 @@ export default async function ObraGastosPage() {
         where: {
           companyId,
           id: { notIn: [...ids] },
-          // Los gastos de nómina ya entran como PAYROLL: ofrecerlos aquí duplicaría el costo.
-          remunerations: { none: {} },
-          payrollEntries: { none: {} },
+          // Los gastos generados por RRHH (workerId != null) ya entran como
+          // PAYROLL: ofrecerlos aquí duplicaría el costo. Referencia escalar mínima.
+          workerId: null,
         },
         select: { id: true, date: true, description: true, totalAmount: true },
         orderBy: { date: "desc" },

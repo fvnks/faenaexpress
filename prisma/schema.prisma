@@ -1718,6 +1718,8 @@ model StudentAbsence {
 enum Role {
   ADMIN // acceso total dentro de la empresa, gestiona usuarios y configuración
   ACCOUNTANT // contabilidad: compras, ventas, gastos y reportes
+  RRHH // RRHH: gestiona trabajadores, contratos, documentos y nómina
+  JEFATURA // jefatura: lectura limitada de RRHH sin datos sensibles
   SALES // ventas y clientes
   VIEWER // solo lectura
 }
@@ -1760,7 +1762,11 @@ model User {
   createdRemunerations Remuneration[] @relation("RemunerationCreatedBy")
   createdPayrollPeriods PayrollPeriod[] @relation("PayrollPeriodCreatedBy")
   approvedAbsences Absence[] @relation("AbsenceApprovedBy")
-  uploadedWorkerDocuments WorkerDocument[] @relation("WorkerDocumentUploadedBy")
+  uploadedWorkerDocuments DocumentoTrabajador[] @relation("WorkerDocumentUploadedBy")
+  decisionesContrato       Contrato[]        @relation("ContratoDecisionResponsable")
+  creadosAnexos            ContratoAnexo[]   @relation("ContratoAnexoCreadoPor")
+  documentosRrhhResponsable DocumentoTrabajador[] @relation("DocumentoTrabajadorResponsable")
+  bitacoraRrhh             BitacoraRrhh[]    @relation("BitacoraRrhhUsuario")
   createdStockMovements StockMovement[] @relation("StockMovementCreatedBy")
   createdProductLots    ProductLot[]    @relation("ProductLotCreatedBy")
   createdStockCounts    StockCount[]    @relation("StockCountCreatedBy")
@@ -1959,6 +1965,8 @@ model Company {
   healthRate       Int    @default(7)
   unemploymentRate Int    @default(1)
   anualBonusRate   Int    @default(0)
+  // Días de anticipación para alertar vencimientos documentales de RRHH.
+  rrhhDocumentAlertDays Int @default(30)
   // Login automático del SII. `siiClaveEnc` guarda la Clave Tributaria CIFRADA
   // con AES-256-GCM (llave SII_SECRET_KEY); nunca en claro. Ver src/lib/sii-credentials.ts.
   siiRut       String?
@@ -2009,7 +2017,10 @@ model Company {
   dispatchGuides         DispatchGuide[]
   payrollPeriods         PayrollPeriod[]
   absences              Absence[]
-  workerDocuments       WorkerDocument[]
+  workerDocuments       DocumentoTrabajador[]
+  contratos             Contrato[]
+  contratoAnexos        ContratoAnexo[]
+  bitacoraRrhh          BitacoraRrhh[]
   productLots           ProductLot[]
   bankAccounts          BankAccount[]
   bankMovements         BankMovement[]
@@ -2158,6 +2169,7 @@ model CentroCosto {
   categorias Category[]
   gastos     Expense[]
   ordenesCompra PurchaseOrder[]
+  trabajadores Worker[]
 
   @@unique([companyId, codigo])
   @@index([companyId, active])
@@ -2236,30 +2248,49 @@ model Payer {
   @@index([companyId])
 }
 
-// Trabajador de la empresa: permite asociar gastos de personal (sueldos,
-// aguinaldos, adelantos) a una persona y analizarlos en reportes.
+// Trabajador del módulo RRHH (dominio independiente de Factura).
+// El RUT se valida y es único por empresa; los datos bancarios son sensibles y
+// solo se muestran a roles con acceso RRHH completo.
 model Worker {
   id        String   @id @default(cuid())
   companyId String
   name      String
-  rut       String?
-  active    Boolean  @default(true)
-  // Ficha laboral básica.
-  position        String?
+  rut       String? // RUT chileno validado (normalizado); único por empresa
+  active    Boolean  @default(true) // legacy: equivalente a estado ACTIVO
+  // Datos personales y contacto
+  position        String? // cargo
   areaId          String?
   email           String?
   phone           String?
   address         String?
   city            String?
+  commune         String?
   birthDate       DateTime? @db.Date
-  hireDate        DateTime? @db.Date
-  terminationDate DateTime? @db.Date
-  contractType    String?
-  baseAmount      Int?
-  bankName        String?
-  bankAccount     String?
+  nationality     String?
+  // Contactos de emergencia (máximo 2: { nombre, relacion, telefono })
+  emergencyContacts Json?
+  // Previsión y datos bancarios (sensibles)
   afp             String?
   healthPlan      String?
+  bankName        String?
+  bankAccountType String?
+  bankAccount     String?
+  // Ingreso, jefatura, centro de costo y modalidad
+  hireDate        DateTime? @db.Date
+  terminationDate DateTime? @db.Date
+  terminationCause String? // causal de egreso
+  managerId       String?
+  centroCostoId   String?
+  sucursal        String?
+  jornada         String?
+  horario         String?
+  modalidad       String?
+  lugarTrabajo    String?
+  legajo          String? // número de legajo interno
+  estado          String    @default("ACTIVO") // ACTIVO, SUSPENDIDO, EGRESADO
+  // Campos legacy conservados para no romper datos históricos migrados.
+  contractType    String?
+  baseAmount      Int?
   status          String?
   notes           String?
   createdAt DateTime @default(now())
@@ -2267,17 +2298,24 @@ model Worker {
 
   company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
   area          Area?          @relation(fields: [areaId], references: [id], onDelete: SetNull)
-  expenses      Expense[]
+  manager       Worker?        @relation("WorkerJefatura", fields: [managerId], references: [id], onDelete: SetNull)
+  subordinados  Worker[]       @relation("WorkerJefatura")
+  centroCosto   CentroCosto?   @relation(fields: [centroCostoId], references: [id], onDelete: SetNull)
   remunerations Remuneration[]
   absences      Absence[]
-  documents       WorkerDocument[]
+  documents       DocumentoTrabajador[]
   payrollEntries  PayrollEntry[]
+  contratos       Contrato[]
 
   @@unique([companyId, name])
   @@unique([companyId, rut])
+  @@unique([companyId, legajo])
   @@index([companyId])
   @@index([companyId, areaId])
   @@index([companyId, active])
+  @@index([companyId, estado])
+  @@index([companyId, managerId])
+  @@index([companyId, centroCostoId])
 }
 
 // Ausencias o licencias de un trabajador. Registro laboral, independiente del pago.
@@ -2319,33 +2357,177 @@ model Absence {
   @@index([companyId, type])
 }
 
-// Documento adjunto a un trabajador (contrato, anexo, certificado, etc.).
-enum WorkerDocumentType {
-  CONTRACT
-  ANNEX
-  CERTIFICATE
-  OTHER
+// ---------------------------------------------------------------------------
+// RRHH: contratos, anexos, documentación y bitácora
+// ---------------------------------------------------------------------------
+
+enum TipoContrato {
+  INDEFINIDO
+  PLAZO_FIJO
+  OBRA_FAENA
+  TRANSITORIO
+  PRACTICA
 }
 
-model WorkerDocument {
-  id            String @id @default(cuid())
-  companyId     String
-  workerId      String
-  title         String
-  type          WorkerDocumentType @default(OTHER)
-  description   String?
-  fileName      String
-  mimeType      String
-  sizeBytes     Int
-  fileData      Bytes
-  uploadedById  String
-  createdAt     DateTime @default(now())
+enum EstadoContrato {
+  BORRADOR
+  VIGENTE
+  POR_VENCER
+  VENCIDO
+  RENOVADO
+  TERMINADO
+  CONVERTIDO_INDEFINIDO
+  CANCELADO
+}
 
-  company    Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  worker     Worker  @relation(fields: [workerId], references: [id], onDelete: Cascade)
-  uploadedBy User    @relation("WorkerDocumentUploadedBy", fields: [uploadedById], references: [id])
+enum DecisionContrato {
+  PENDIENTE
+  RENOVAR
+  NO_RENOVAR
+  CONVERTIR_INDEFINIDO
+  EVALUAR
+}
+
+enum EstadoDocumentoTrabajador {
+  FALTANTE
+  VIGENTE
+  POR_VENCER
+  VENCIDO
+  RECIBIDO
+}
+
+// Contrato individual de un trabajador. `nRenovacion` = 0 para el contrato
+// original; 1 para la primera renovación; 2 para la segunda (3er contrato
+// sucesivo, que en Chile dispara conversión a indefinido).
+model Contrato {
+  id              String         @id @default(cuid())
+  companyId       String
+  trabajadorId    String
+  tipo            TipoContrato
+  causalLegal     String? // obligatoria en plazo fijo y transitorio/reemplazo
+  fechaFirma      DateTime?      @db.Date
+  fechaInicio     DateTime       @db.Date
+  fechaTermino    DateTime?      @db.Date // null en indefinido y obra/faena
+  nRenovacion     Int            @default(0)
+  contratoOrigenId String?
+  estado          EstadoContrato @default(VIGENTE)
+  // Control legal: plazo máximo excedido, conversión por renovación N°2 o
+  // por más de 30 días después del vencimiento con conocimiento del empleador.
+  excedeMaximoLegal Boolean      @default(false)
+  conversionIndefinido Boolean   @default(false)
+  conversionMotivo String?
+  decision        DecisionContrato @default(PENDIENTE)
+  decisionResponsableId String?
+  decisionFecha   DateTime?      @db.Date
+  decisionNota    String?
+  // Remuneración y condiciones contractuales
+  sueldoBase      Int?
+  gratificacion   Int?
+  asignaciones    Json? // [{ nombre, monto }]
+  cargo           String?
+  jornada         String?
+  clausulasCriticas Json? // [{ clave, detalle }]
+  escrito         Boolean        @default(true)
+  firmado         Boolean        @default(false)
+  archivoNombre   String?
+  archivoMime     String?
+  archivoData     Bytes?
+  observaciones   String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  company             Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  trabajador          Worker          @relation(fields: [trabajadorId], references: [id], onDelete: Cascade)
+  contratoOrigen      Contrato?       @relation("ContratoRenovacion", fields: [contratoOrigenId], references: [id], onDelete: SetNull)
+  renovaciones        Contrato[]      @relation("ContratoRenovacion")
+  decisionResponsable User?           @relation("ContratoDecisionResponsable", fields: [decisionResponsableId], references: [id], onDelete: SetNull)
+  anexos              ContratoAnexo[]
+
+  @@index([companyId, trabajadorId])
+  @@index([companyId, estado])
+  @@index([companyId, tipo])
+  @@index([companyId, fechaTermino])
+  @@index([companyId, decision])
+}
+
+model ContratoAnexo {
+  id            String   @id @default(cuid())
+  companyId     String
+  contratoId    String
+  fecha         DateTime @db.Date
+  motivo        String
+  cambios       Json? // { campo: { antes, despues } }
+  archivoNombre String?
+  archivoMime   String?
+  archivoData   Bytes?
+  firmado       Boolean  @default(false)
+  createdById   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contrato  Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  createdBy User     @relation("ContratoAnexoCreadoPor", fields: [createdById], references: [id])
+
+  @@index([companyId, contratoId])
+  @@index([companyId, fecha])
+}
+
+// Documento del legajo de un trabajador (mantiene la tabla WorkerDocument para
+// conservar los archivos ya cargados). `tipo` es texto con lista validada en
+// src/lib/rrhh/documentos.ts para poder ampliar catálogos sin migración.
+model DocumentoTrabajador {
+  id               String                     @id @default(cuid())
+  companyId        String
+  workerId         String
+  titulo           String                     @map("title")
+  tipo             String                     @default("OTRO") @map("type")
+  obligatorio      Boolean                    @default(false)
+  fechaEmision     DateTime?                  @db.Date
+  fechaVencimiento DateTime?                  @db.Date
+  estado           EstadoDocumentoTrabajador  @default(FALTANTE)
+  responsableId    String?
+  description      String?
+  fileName         String
+  mimeType         String
+  sizeBytes        Int
+  fileData         Bytes
+  observaciones    String?
+  uploadedById     String
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  worker      Worker  @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  responsable User?   @relation("DocumentoTrabajadorResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
+  uploadedBy  User    @relation("WorkerDocumentUploadedBy", fields: [uploadedById], references: [id])
 
   @@index([companyId, workerId])
+  @@index([companyId, tipo])
+  @@index([companyId, estado])
+  @@index([companyId, fechaVencimiento])
+  @@map("WorkerDocument")
+}
+
+// Bitácora de toda modificación del dominio RRHH (trabajadores, contratos,
+// anexos, documentos, decisiones, egresos).
+model BitacoraRrhh {
+  id            String   @id @default(cuid())
+  companyId     String
+  entidad       String // Worker, Contrato, ContratoAnexo, DocumentoTrabajador
+  entidadId     String
+  usuarioId     String?
+  usuarioNombre String
+  accion        String // CREATE, UPDATE, DELETE, RENOVAR, CONVERTIR, DECISION, EGRESO
+  antesJson     Json?
+  despuesJson   Json?
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  usuario User?   @relation("BitacoraRrhhUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+  @@index([companyId, entidad, entidadId])
 }
 
 // Pago de remuneración registrado en RRHH: sueldos, aguinaldos, bonos o
@@ -2377,7 +2559,7 @@ model Remuneration {
   company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   worker    Worker    @relation(fields: [workerId], references: [id])
   paidBy    Payer     @relation(fields: [paidById], references: [id])
-  expense   Expense?  @relation(fields: [expenseId], references: [id])
+  // Referencia escalar al gasto generado en Factura (sin relación Prisma).
   obra      Obra?     @relation(fields: [obraId], references: [id], onDelete: SetNull)
   createdBy User      @relation("RemunerationCreatedBy", fields: [createdById], references: [id])
 
@@ -3085,6 +3267,10 @@ model Expense {
   // Centro imputado automáticamente (categoría) o elegido a mano en el gasto.
   centroCostoId  String?
   areaId         String?
+  // Referencia escalar mínima a RRHH: solo la escribe el módulo RRHH cuando
+  // genera un gasto de remuneración. Factura NO relaciona entidades RRHH ni
+  // muestra filtros de trabajador; el campo existe únicamente para que RRHH
+  // pueda marcar el origen de su gasto sin duplicar nómina en Factura.
   workerId       String?
   documentNumber String?
   netAmount      Int
@@ -3106,12 +3292,9 @@ model Expense {
   category    Category?    @relation(fields: [categoryId], references: [id])
   centroCosto CentroCosto? @relation(fields: [centroCostoId], references: [id], onDelete: SetNull)
   area        Area?        @relation(fields: [areaId], references: [id])
-  worker    Worker?   @relation(fields: [workerId], references: [id])
   paidBy    Payer     @relation(fields: [paidById], references: [id])
   createdBy User      @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
   obra      Obra?     @relation(fields: [obraId], references: [id], onDelete: SetNull)
-  remunerations   Remuneration[]
-  payrollEntries  PayrollEntry[]
   // El movimiento bancario con que se cerró: es el reembolso a quien pagó.
   bankReconciliations Reconciliation[]
 
@@ -3277,7 +3460,7 @@ model PayrollEntry {
 
   period   PayrollPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
   worker   Worker        @relation(fields: [workerId], references: [id])
-  expense  Expense?      @relation(fields: [expenseId], references: [id])
+  // Referencia escalar al gasto generado en Factura (sin relación Prisma).
   obra     Obra?         @relation(fields: [obraId], references: [id], onDelete: SetNull)
 
   @@unique([periodId, workerId])

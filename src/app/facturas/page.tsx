@@ -90,13 +90,7 @@ export default async function DashboardPage(props: PageProps<"/facturas">) {
   // tiene que saber POR QUÉ no puede seguir, no solo que no puede.
   const rawBloqueo = typeof searchParams.bloqueo === "string" ? searchParams.bloqueo : "";
   const bloqueo =
-    rawBloqueo === "rrhh"
-      ? {
-          titulo: "RRHH no se puede ver en una sesión de soporte",
-          detalle:
-            "Los sueldos y remuneraciones del cliente no se abren desde una impersonación: es el dato más sensible de la cuenta y requiere la sesión del cliente.",
-        }
-      : rawBloqueo === "modulo"
+    rawBloqueo === "modulo"
         ? {
             titulo: "Esta sección no está habilitada en tu cuenta",
             detalle:

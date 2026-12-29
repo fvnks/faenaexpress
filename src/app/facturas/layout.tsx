@@ -115,7 +115,6 @@ export default async function FacturasLayout({ children }: LayoutProps<"/factura
           pendingBank={pendingBank}
           isOrgManager={isOrgManager(user)}
           isPlatformStaff={isPlatformStaff}
-          hiddenSections={impersonation ? ["rrhh"] : undefined}
           disabledModuleSections={disabledModuleSections}
           sectionAccess={active?.sectionAccess}
           logout={logout}

@@ -1,7 +1,7 @@
 import { requireContext } from "@/lib/auth";
 import { formatCLP, formatPeriod, currentPeriod, monthRange } from "@/lib/money";
 import { expensesBreakdown, expensesMonthlyByCategory, purchasesBreakdown } from "@/lib/reports";
-import { listAreasForFilter, listCategoriesForFilter, listWorkersForFilter } from "@/lib/catalogs";
+import { listAreasForFilter, listCategoriesForFilter } from "@/lib/catalogs";
 import {
   filtrosGastosToQuery,
   hayFiltrosGastos,
@@ -37,13 +37,12 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
 
   const filtros = parseFiltrosGastos(params);
 
-  const [data, compras, mensual, areas, categorias, trabajadores] = await Promise.all([
+  const [data, compras, mensual, areas, categorias] = await Promise.all([
     expensesBreakdown(ctx.company.id, range, filtros),
     purchasesBreakdown(ctx.company.id, range, filtros),
     expensesMonthlyByCategory(ctx.company.id, 12, filtros, period),
     listAreasForFilter(ctx.company.id),
     listCategoriesForFilter(ctx.company.id),
-    listWorkersForFilter(ctx.company.id),
   ]);
 
   const filterFields: FilterField[] = [
@@ -73,16 +72,6 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
         label: categoria.active ? categoria.name : `${categoria.name} (desactivada)`,
       })),
       emptyLabel: "Todas",
-    },
-    {
-      kind: "select",
-      name: "trabajador",
-      label: "Trabajador",
-      options: trabajadores.map((trabajador) => ({
-        value: trabajador.id,
-        label: trabajador.active ? trabajador.name : `${trabajador.name} (desactivado)`,
-      })),
-      emptyLabel: "Todos",
     },
   ];
 
@@ -151,14 +140,6 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
             ) : null}
           </div>
           <dl className="flex flex-wrap gap-x-8 gap-y-3">
-            <div>
-              <dt className="text-[11px] font-medium tracking-tight text-muted-foreground uppercase">
-                Gasto del personal{calificadorColumna("total")}
-              </dt>
-              <dd className="mt-0.5 text-lg font-semibold tabular">
-                {formatCLP(data.totalPersonal)}
-              </dd>
-            </div>
             <div>
               <dt className="text-[11px] font-medium tracking-tight text-muted-foreground uppercase">
                 Compras{calificadorColumna("total")}
@@ -245,33 +226,6 @@ export default async function ExpensesReportPage(props: PageProps<"/facturas/rep
         </div>
       </section>
 
-      {/* ---------------- Gasto por trabajador ---------------- */}
-      <section className={cardClass + " overflow-hidden"}>
-        <div className="border-b border-border px-4 py-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-semibold">Gasto por trabajador</h2>
-          <span className="text-xs text-muted-foreground tabular">
-            Gasto del personal{calificadorColumna("total")}: {formatCLP(data.totalPersonal)}
-          </span>
-        </div>
-        {data.byWorker.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-muted-foreground">
-            Ningún gasto de este período tiene trabajador asociado. Al registrar sueldos o
-            aguinaldos, elige el trabajador en el formulario de gasto.
-          </p>
-        ) : (
-          <ShareRankingBars
-            rows={data.byWorker.map((row) => ({
-              id: row.id,
-              name: row.name,
-              total: row.total,
-              count: row.count,
-            }))}
-            total={data.totalPersonal}
-            etiqueta="Trabajador"
-            columnaConteo={`Gastos${calificadorColumna("total")}`}
-          />
-        )}
-      </section>
     </div>
   );
 }

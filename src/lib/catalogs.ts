@@ -34,14 +34,6 @@ export async function listPayers(companyId: string) {
   });
 }
 
-export async function listWorkers(companyId: string) {
-  return db.worker.findMany({
-    where: { companyId, active: true },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true },
-  });
-}
-
 // Listas completas para la pantalla de administración de catálogos.
 export async function listAreasAdmin(companyId: string) {
   return db.area.findMany({ where: { companyId }, orderBy: [{ active: "desc" }, { name: "asc" }] });
@@ -92,14 +84,6 @@ export async function listCategoriesForFilter(companyId: string) {
 
 export async function listSalespeopleForFilter(companyId: string) {
   return db.salesperson.findMany({
-    where: { companyId },
-    orderBy: [{ active: "desc" }, { name: "asc" }],
-    select: { id: true, name: true, active: true },
-  });
-}
-
-export async function listWorkersForFilter(companyId: string) {
-  return db.worker.findMany({
     where: { companyId },
     orderBy: [{ active: "desc" }, { name: "asc" }],
     select: { id: true, name: true, active: true },

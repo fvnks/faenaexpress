@@ -26,6 +26,8 @@ export function subscriptionStatusLabel(status: SubscriptionStatus): string {
 const roleLabels: Record<Role, string> = {
   ADMIN: "Administrador",
   ACCOUNTANT: "Contabilidad",
+  RRHH: "Recursos Humanos",
+  JEFATURA: "Jefatura (lectura)",
   SALES: "Ventas",
   VIEWER: "Solo lectura",
 };
@@ -80,17 +82,6 @@ const partnerTypeLabels: Record<PartnerType, string> = {
   SUPPLIER: "Proveedor",
   BOTH: "Cliente y proveedor",
 };
-
-// Tipos de remuneración del módulo RRHH.
-export function remunerationTypeLabel(type: string): string {
-  switch (type) {
-    case "SUELDO": return "Sueldo";
-    case "AGUINALDO": return "Aguinaldo";
-    case "BONO": return "Bono";
-    case "ADELANTO": return "Adelanto";
-    default: return "Otro";
-  }
-}
 
 const documentTypeLabels: Record<DocumentType, string> = {
   INVOICE: "Factura",
@@ -152,6 +143,10 @@ export const entityTypeLabels: Record<string, string> = {
   StockMovement: "Movimiento de inventario",
   StockCount: "Conteo de inventario",
   Worker: "Trabajador",
+  Contrato: "Contrato",
+  ContratoAnexo: "Anexo de contrato",
+  DocumentoTrabajador: "Documento de trabajador",
+  BitacoraRrhh: "Bitácora RRHH",
   Remuneration: "Remuneración",
   Company: "Empresa",
   Membership: "Usuario de empresa",

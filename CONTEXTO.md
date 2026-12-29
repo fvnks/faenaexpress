@@ -20,13 +20,15 @@ Funcionalidades principales:
 - **Ventas**: facturas emitidas a clientes, con estado de cobro, vendedor, orden de compra, guía
   de despacho, N° HES y retención de honorarios.
 - **Gastos**: gastos operacionales con **quién pagó** (pagador) y si ya fue **reembolsado**.
-- **RRHH** (`/facturas/rrhh`): trabajadores (nombre + RUT) y sus pagos — sueldos, aguinaldos,
-  bonos, adelantos — con registros libres (tipo + período opcional + **monto líquido**). Cada
-  pago genera **automáticamente el gasto** (sin IVA, con trabajador y pagador asociados) que
-  fluye a Gastos, al reporte IVA y al desglose "Por trabajador". Solo ADMIN y ACCOUNTANT.
-  **Guardas de RUT**: un trabajador no puede llevar el RUT de un cliente/proveedor ni
-  viceversa (`workerRutExists`/`partnerRutExists` en `lib/rrhh.ts`, aplicadas en partners,
-  RRHH y el importador XML: un DTE cuyo receptor sea trabajador se marca error).
+- **RRHH** (`/rrhh`, módulo independiente de Facturas): trabajadores con RUT validado y único,
+  contratos (indefinido, plazo fijo, obra/faena, transitorio, práctica) con renovaciones,
+  alertas a 45/30/15/7 días, conversión a indefinido en renovación N°2 o tras >30 días,
+  decisiones previas, anexos, legajo documental con vencimientos configurables, dashboard,
+  bandejas, nómina, ausencias y bitácora (`BitacoraRrhh`). Editan RRHH, ADMIN y ACCOUNTANT;
+  JEFATURA lee sin datos sensibles. Factura solo conserva `Expense.workerId` como referencia
+  escalar mínima escrita por RRHH; ya no muestra trabajadores en gastos ni reportes.
+  **Guarda de RUT**: `partnerRutExists` en `lib/rrhh.ts` impide que un trabajador tome el RUT
+  de un cliente o proveedor.
 - **Terceros**: clientes y proveedores (un mismo registro puede ser ambos, `PartnerType.BOTH`).
   Las listas de Clientes y Proveedores tienen **buscador por nombre o RUT**, filtro de estado
   (Activos / Inactivos / Todos) y paginación.

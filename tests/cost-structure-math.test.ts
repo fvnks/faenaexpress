@@ -5,7 +5,7 @@ import {
   acumuladoHasta,
   agruparCostosPorRubro,
   claveSemana,
-  costoTotalConManoDeObra,
+  costoTotal,
   semanasDelMes,
   utilidadObra,
 } from "../src/lib/cost-structure-math";
@@ -62,7 +62,7 @@ test("la utilidad de una obra sin ingresos es negativa, no cero", () => {
   assert.equal(utilidadObra(0, 70), -70);
 });
 
-test("el costo total del mes incluye la mano de obra, que se muestra aparte", () => {
-  assert.equal(costoTotalConManoDeObra(500, 200), 700);
-  assert.equal(costoTotalConManoDeObra(0, 0), 0);
+test("el costo total del mes redondea los rubros de Factura (sin nómina)", () => {
+  assert.equal(costoTotal(500), 500);
+  assert.equal(costoTotal(0), 0);
 });

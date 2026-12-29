@@ -9,7 +9,6 @@ import { db } from "@/lib/db";
 import { setFlash } from "@/lib/flash";
 import type { Section } from "@/lib/permissions";
 import { normalizeRut } from "@/lib/rut";
-import { workerRutExists } from "@/lib/rrhh";
 import { partnerSchema } from "@/lib/validation";
 import { searchPartners, listPartners } from "@/lib/partners";
 
@@ -137,11 +136,6 @@ export async function checkRut(
     return "Ya existe un tercero con ese RUT.";
   }
 
-  // Un trabajador no se registra como cliente o proveedor: su RUT no debe
-  // entrar a los libros de compra/venta.
-  if (await workerRutExists(companyId, normalized)) {
-    return "Ese RUT pertenece a un trabajador de RRHH. Los trabajadores no se registran como clientes o proveedores.";
-  }
   return undefined;
 }
 

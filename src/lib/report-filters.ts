@@ -124,8 +124,6 @@ export type FiltrosGastos = {
   areaId: string | null;
   /** Categoría (id). */
   categoriaId: string | null;
-  /** Trabajador (id). */
-  trabajadorId: string | null;
   /** Búsqueda libre: descripción, nota o folio. */
   q: string;
 };
@@ -134,7 +132,6 @@ export function parseFiltrosGastos(params: URLSearchParams): FiltrosGastos {
   return {
     areaId: params.get("area") || null,
     categoriaId: params.get("categoria") || null,
-    trabajadorId: params.get("trabajador") || null,
     q: (params.get("q") ?? "").trim(),
   };
 }
@@ -143,7 +140,6 @@ export function hayFiltrosGastos(filtros: FiltrosGastos): boolean {
   return (
     filtros.areaId !== null ||
     filtros.categoriaId !== null ||
-    filtros.trabajadorId !== null ||
     filtros.q.length > 0
   );
 }
@@ -152,7 +148,6 @@ export function filtrosGastosToQuery(filtros: FiltrosGastos): string {
   const params = new URLSearchParams();
   if (filtros.areaId) params.set("area", filtros.areaId);
   if (filtros.categoriaId) params.set("categoria", filtros.categoriaId);
-  if (filtros.trabajadorId) params.set("trabajador", filtros.trabajadorId);
   if (filtros.q) params.set("q", filtros.q);
   return params.toString();
 }

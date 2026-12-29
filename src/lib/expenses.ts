@@ -6,7 +6,6 @@ export type ExpenseFilters = {
   q: string;
   categoryId?: string;
   paidById?: string;
-  workerId?: string;
   reimbursed: "ALL" | "yes" | "no";
   from?: Date;
   to?: Date;
@@ -22,7 +21,6 @@ export function parseExpenseFilters(searchParams: {
   q?: string;
   categoria?: string;
   pagador?: string;
-  trabajador?: string;
   reembolso?: string;
   desde?: string;
   hasta?: string;
@@ -37,7 +35,6 @@ export function parseExpenseFilters(searchParams: {
     q: (searchParams.q ?? "").trim(),
     categoryId: searchParams.categoria || undefined,
     paidById: searchParams.pagador || undefined,
-    workerId: searchParams.trabajador || undefined,
     reimbursed,
     from: searchParams.desde ? new Date(`${searchParams.desde}T00:00:00.000Z`) : undefined,
     to: searchParams.hasta ? new Date(`${searchParams.hasta}T23:59:59.999Z`) : undefined,
@@ -52,7 +49,6 @@ function buildWhere(companyId: string, filters: ExpenseFilters): Prisma.ExpenseW
 
   if (filters.categoryId) where.categoryId = filters.categoryId;
   if (filters.paidById) where.paidById = filters.paidById;
-  if (filters.workerId) where.workerId = filters.workerId;
   if (filters.reimbursed !== "ALL") where.reimbursed = filters.reimbursed === "yes";
 
   if (filters.q) {
@@ -90,7 +86,7 @@ export async function listExpenses(companyId: string, filters: ExpenseFilters) {
   const [items, grouped, totalCount] = await Promise.all([
     db.expense.findMany({
       where,
-      include: { category: true, centroCosto: true, area: true, paidBy: true, worker: true },
+      include: { category: true, centroCosto: true, area: true, paidBy: true },
       orderBy,
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
@@ -125,7 +121,7 @@ export async function listAllExpenses(companyId: string, filters: ExpenseFilters
   const where = buildWhere(companyId, filters);
   return db.expense.findMany({
     where,
-    include: { category: true, centroCosto: true, area: true, paidBy: true, worker: true },
+    include: { category: true, centroCosto: true, area: true, paidBy: true },
     orderBy: filters.sort === "total" ? { totalAmount: filters.dir ?? "desc" } : { date: "desc" },
   });
 }
@@ -138,7 +134,6 @@ export async function getExpense(companyId: string, id: string) {
       centroCosto: true,
       area: true,
       paidBy: true,
-      worker: true,
       createdBy: true,
       // De dónde salió el reembolso: el movimiento bancario con que se concilió.
       bankReconciliations: {
@@ -157,7 +152,6 @@ export type ExpenseForForm = {
   categoryId: string;
   centroCostoId: string;
   areaId: string;
-  workerId: string;
   documentNumber: string;
   paymentMethod: string;
   netAmount: number;
@@ -176,7 +170,6 @@ export function serializeExpense(expense: {
   categoryId: string | null;
   centroCostoId: string | null;
   areaId: string | null;
-  workerId: string | null;
   documentNumber: string | null;
   paymentMethod: string;
   netAmount: { toString(): string };
@@ -194,7 +187,6 @@ export function serializeExpense(expense: {
     categoryId: expense.categoryId ?? "",
     centroCostoId: expense.centroCostoId ?? "",
     areaId: expense.areaId ?? "",
-    workerId: expense.workerId ?? "",
     documentNumber: expense.documentNumber ?? "",
     paymentMethod: expense.paymentMethod,
     netAmount: Number(expense.netAmount.toString()),

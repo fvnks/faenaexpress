@@ -153,7 +153,6 @@ export const expenseSchema = z.object({
   categoryId: z.preprocess(emptyToUndefined, z.string().optional()),
   centroCostoId: z.preprocess(emptyToUndefined, z.string().optional()),
   areaId: z.preprocess(emptyToUndefined, z.string().optional()),
-  workerId: z.preprocess(emptyToUndefined, z.string().optional()),
   documentNumber: optionalText(50),
   paymentMethod: formaDePago,
   netAmount: amount,
@@ -244,7 +243,7 @@ export const categorySchema = z.object({
   ),
 });
 
-export const roleValues = ["ADMIN", "ACCOUNTANT", "SALES", "VIEWER"] as const;
+export const roleValues = ["ADMIN", "ACCOUNTANT", "RRHH", "JEFATURA", "SALES", "VIEWER"] as const;
 
 // Rol dentro de la organización (Nivel 1). Solo OWNER y ADMIN administran la cuenta.
 export const orgRoleValues = ["OWNER", "SUPER_ADMIN", "ADMIN", "MEMBER"] as const;
@@ -258,72 +257,6 @@ export const stockMovementTypeValues = [
   "INITIAL",
   "TRANSFER",
 ] as const;
-
-export const remunerationTypeValues = ["SUELDO", "AGUINALDO", "BONO", "ADELANTO", "OTRO"] as const;
-
-// Trabajador del módulo RRHH: nombre + RUT (validado módulo 11 si viene).
-export const rrhhWorkerSchema = z.object({
-  name: z.string().trim().min(1, { error: "Ingresa el nombre." }).max(120),
-  rut: optionalRut,
-  active: z.preprocess(
-    (value) => value === "on" || value === "true" || value === true,
-    z.boolean(),
-  ),
-  position: optionalText(120),
-  areaId: z.preprocess(emptyToUndefined, z.string().optional()),
-  email: z.preprocess(emptyToUndefined, z.email({ error: "Ingresa un correo válido." }).trim().optional()),
-  phone: optionalText(40),
-  address: optionalText(180),
-  city: optionalText(80),
-  birthDate: optionalDate,
-  hireDate: optionalDate,
-  terminationDate: optionalDate,
-  contractType: optionalText(80),
-  status: z.preprocess(emptyToUndefined, z.string().trim().max(40).optional()),
-  baseAmount: z.preprocess(emptyToUndefined, amount.optional()),
-  bankName: optionalText(80),
-  bankAccount: optionalText(80),
-  afp: optionalText(80),
-  healthPlan: optionalText(80),
-  notes: optionalText(500),
-});
-
-// Pago de remuneración: registros libres (tipo + período opcional + monto líquido).
-export const remunerationSchema = z.object({
-  workerId: z.string().min(1, { error: "Selecciona el trabajador." }),
-  type: z.enum(remunerationTypeValues, { error: "Selecciona el tipo de pago." }),
-  period: z.preprocess(
-    (value) => {
-      const text = String(value ?? "").trim();
-      return text === "" ? undefined : text;
-    },
-    z.string().regex(/^\d{4}-\d{2}$/, { error: "El período debe ser AAAA-MM." }).optional(),
-  ),
-  date: z.coerce.date({ error: "Ingresa la fecha de pago." }),
-  amount: amount,
-  paidById: z.string().min(1, { error: "Selecciona quién pagó." }),
-  paymentMethod: z.preprocess(
-    (value) => (value === undefined || value === null || value === "" ? "Efectivo" : value),
-    formaDePago,
-  ),
-  obraId: z.preprocess(emptyToUndefined, z.string().optional()),
-  notes: optionalText(500),
-});
-
-export const absenceTypeValues = ["SICK", "VACATION", "PERSONAL", "UNPAID", "OTHER"] as const;
-export const absenceStatusValues = ["PENDING", "APPROVED", "REJECTED"] as const;
-
-export const rrhhAbsenceSchema = z.object({
-  workerId: z.string().min(1, { error: "Selecciona el trabajador." }),
-  type: z.enum(absenceTypeValues, { error: "Selecciona el tipo de ausencia." }),
-  status: z.enum(absenceStatusValues, { error: "Selecciona el estado." }).default("PENDING"),
-  startDate: z.coerce.date({ error: "Ingresa la fecha de inicio." }),
-  endDate: z.coerce.date({ error: "Ingresa la fecha de término." }),
-  paid: z.preprocess((value) => value === "on" || value === "true" || value === true, z.boolean()),
-  reason: optionalText(200),
-  notes: optionalText(500),
-});
-export type RemunerationInput = z.infer<typeof remunerationSchema>;
 
 export const companySchema = z.object({
   name: z.string().trim().min(1, { error: "Ingresa el nombre de la empresa." }).max(120),

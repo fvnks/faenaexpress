@@ -42,7 +42,6 @@ import {
   siiSecretKeyConfigured,
   type StoredSiiCredentials,
 } from "@/lib/sii-credentials";
-import { workerRutExists } from "@/lib/rrhh";
 
 export type RcvSyncState = {
   error?: string;
@@ -550,16 +549,6 @@ export async function previewRcvSync(_prev: RcvSyncState, formData: FormData): P
     };
   }
 
-  // RUT de trabajadores: nunca se registran como terceros.
-  const ruts = rows.map((row) => row.rut).filter(Boolean);
-  const trabajadores = ruts.length
-    ? await db.worker.findMany({
-        where: { companyId: ctx.company.id, rut: { not: null } },
-        select: { rut: true },
-      })
-    : [];
-  const rutsTrabajadores = new Set(trabajadores.map((worker) => normalizeRut(worker.rut!)));
-
   // Duplicados: cada folio se compara solo contra su propia familia (ventas
   // contra ventas, compras contra compras por RUT de proveedor, guías contra
   // guías). Antes se mezclaban los tres y se perdían documentos legítimos.
@@ -573,14 +562,6 @@ export async function previewRcvSync(_prev: RcvSyncState, formData: FormData): P
         ...row,
         estado: "omitida" as const,
         mensaje: MOTIVOS_OMISION[row.tipoDoc] ?? `Tipo de documento ${row.tipoDoc} no importable`,
-        tipoDocLabel: dteTipoLabel(row.tipoDoc),
-      };
-    }
-    if (row.rut && rutsTrabajadores.has(normalizeRut(row.rut))) {
-      return {
-        ...row,
-        estado: "error" as const,
-        mensaje: "El tercero es un trabajador de RRHH; los trabajadores no se registran como clientes o proveedores.",
         tipoDocLabel: dteTipoLabel(row.tipoDoc),
       };
     }
@@ -696,16 +677,9 @@ export async function quickSyncRcv(formData: FormData): Promise<void> {
   const folios = rows.map((row) => row.folio).filter(Boolean);
   const foliosExistentes = await cargarFoliosExistentes(ctx.company.id, folios);
 
-  const trabajadores = await db.worker.findMany({
-    where: { companyId: ctx.company.id, rut: { not: null } },
-    select: { rut: true },
-  });
-  const rutsTrabajadores = new Set(trabajadores.map((worker) => normalizeRut(worker.rut!)));
-
   const fallos: string[] = [];
   const nuevas = rows.filter((row) => {
     if (!TIPOS_IMPORTABLES[row.tipoDoc]) return false;
-    if (row.rut && rutsTrabajadores.has(normalizeRut(row.rut))) return false;
     if (!fechaDocumento(row, periodo)) {
       fallos.push(`Folio ${row.folio}: fecha de emisión inválida (${row.fecha || "vacía"}).`);
       return false;
@@ -793,7 +767,6 @@ export async function quickSyncRcv(formData: FormData): Promise<void> {
       const rut = String(row.rut ?? "").trim();
       const nombre = String(row.nombre ?? "").trim() || "(sin razón social)";
       const rutNormalizado = rut ? normalizeRut(rut) : "";
-      if (rutNormalizado && (await workerRutExists(ctx.company.id, rutNormalizado))) continue;
 
       const rol: "SUPPLIER" | "CUSTOMER" = side === "COMPRA" ? "SUPPLIER" : "CUSTOMER";
       const partnerInfo = rutNormalizado ? partnerPorRut.get(rutNormalizado) : undefined;
@@ -974,10 +947,6 @@ export async function confirmRcvSync(_prev: RcvConfirmState, formData: FormData)
       const rut = String(row.rut ?? "").trim();
       const nombre = String(row.nombre ?? "").trim() || "(sin razón social)";
       const rutNormalizado = rut ? normalizeRut(rut) : "";
-      if (rutNormalizado && (await workerRutExists(ctx.company.id, rutNormalizado))) {
-        errores.push(`Folio ${folio}: el tercero es un trabajador de RRHH; no se registra como tercero.`);
-        continue;
-      }
       const rol: "SUPPLIER" | "CUSTOMER" = side === "COMPRA" ? "SUPPLIER" : "CUSTOMER";
       const partnerInfo = rutNormalizado ? partnerPorRut.get(rutNormalizado) : undefined;
       const partner = partnerInfo ?? partnerPorNombre.get(nombre.toLowerCase());

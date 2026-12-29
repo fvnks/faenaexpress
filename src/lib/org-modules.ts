@@ -42,8 +42,8 @@ export const ORG_MODULES: OrgModule[] = [
   },
   {
     code: "rrhh",
-    name: "RRHH y nómina",
-    description: "Trabajadores, remuneraciones, liquidaciones y ausencias.",
+    name: "RRHH",
+    description: "Trabajadores, contratos, renovaciones, documentos y alertas laborales.",
     sections: ["rrhh"],
     core: false,
   },

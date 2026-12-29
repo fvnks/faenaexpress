@@ -2,11 +2,7 @@ import { requireContext } from "@/lib/auth";
 import { currentPeriod, formatPeriod, monthRange } from "@/lib/money";
 import { expensesBreakdown, purchasesBreakdown } from "@/lib/reports";
 import { parseFiltrosGastos } from "@/lib/report-filters";
-import {
-  listAreasForFilter,
-  listCategoriesForFilter,
-  listWorkersForFilter,
-} from "@/lib/catalogs";
+import { listAreasForFilter, listCategoriesForFilter } from "@/lib/catalogs";
 import { createWorkbook, addStyledSheet, xlsxResponse } from "@/lib/xlsx";
 import { calificadorColumna } from "@/lib/amount-basis";
 
@@ -25,12 +21,11 @@ export async function GET(request: Request) {
   // gráficos es exactamente lo que baja el archivo.
   const filtros = parseFiltrosGastos(params);
 
-  const [data, compras, areas, categorias, trabajadores] = await Promise.all([
+  const [data, compras, areas, categorias] = await Promise.all([
     expensesBreakdown(ctx.company.id, range, filtros),
     purchasesBreakdown(ctx.company.id, range, filtros),
     listAreasForFilter(ctx.company.id),
     listCategoriesForFilter(ctx.company.id),
-    listWorkersForFilter(ctx.company.id),
   ]);
 
   // El subtítulo del archivo dice con qué filtros se armó: el Excel se puede
@@ -43,11 +38,6 @@ export async function GET(request: Request) {
   if (filtros.categoriaId) {
     detalle.push(
       `Categoría: ${categorias.find((categoria) => categoria.id === filtros.categoriaId)?.name ?? "—"}`,
-    );
-  }
-  if (filtros.trabajadorId) {
-    detalle.push(
-      `Trabajador: ${trabajadores.find((trabajador) => trabajador.id === filtros.trabajadorId)?.name ?? "—"}`,
     );
   }
   const subtitulo = [formatPeriod(period), ...detalle].join(" · ");
@@ -63,7 +53,6 @@ export async function GET(request: Request) {
     ],
     rows: [
       [`Total gastos${calificadorColumna("total")}`, data.total],
-      ["Personal", data.totalPersonal],
       [`Total compras (centro de costo)${calificadorColumna("total")}`, compras.total],
       ["Documentos compras", compras.count],
     ],
@@ -93,19 +82,6 @@ export async function GET(request: Request) {
     ],
     rows: breakdownRows(data.byArea, data.total),
     totalRow: ["Total", data.byArea.reduce((a, b) => a + b.count, 0), data.total, 100],
-  });
-
-  addStyledSheet(workbook, "Gastos trabajador", {
-    title: "Gastos por trabajador",
-    subtitle: subtitulo,
-    columns: [
-      { header: "Trabajador", width: 34, style: "text" },
-      { header: "N°", width: 10, style: "number" },
-      { header: `Total${calificadorColumna("total")}`, width: 18, style: "currency" },
-      { header: "Participación %", width: 16, style: "number" },
-    ],
-    rows: breakdownRows(data.byWorker, data.totalPersonal),
-    totalRow: ["Total", data.byWorker.reduce((a, b) => a + b.count, 0), data.totalPersonal, 100],
   });
 
   addStyledSheet(workbook, "Compras categoría", {

@@ -98,10 +98,6 @@ export default async function ExpenseDetailPage(props: PageProps<"/facturas/gast
               <dd>{expense.area?.name ?? "Sin área"}</dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">Trabajador</dt>
-              <dd>{expense.worker?.name ?? "—"}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">N° documento</dt>
               <dd>{expense.documentNumber ?? "—"}</dd>
             </div>

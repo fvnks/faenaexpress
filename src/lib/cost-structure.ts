@@ -26,10 +26,6 @@ export type EstructuraCostos = {
     porVendedor: SalesByDimension[];
   };
   costos: { rubros: RubroCosto[]; total: number };
-  manoDeObra: {
-    total: number;
-    porTrabajador: Array<{ workerId: string; name: string; total: number }>;
-  };
   obras: Array<{
     obraId: string;
     nombre: string;
@@ -50,8 +46,8 @@ export type EstructuraCostos = {
 /**
  * Una sola fuente para la pantalla de estructura de costos. Ventas y compras
  * vienen de los libros (mismas reglas de anulaciones y notas de crédito);
- * los gastos excluyen los que ya generaron remuneración o liquidación, para
- * no contar dos veces la mano de obra.
+ * los gastos excluyen los generados por RRHH (`workerId != null`) para no
+ * mezclar nómina en Factura (la nómina vive en /rrhh/nomina).
  */
 export async function cargarEstructuraCostos(
   companyId: string,
@@ -61,10 +57,9 @@ export async function cargarEstructuraCostos(
   const range = monthRange(periodo);
   if (!range) throw new Error("Período inválido");
   const semanas = semanasDelMes(periodo);
-  const [anio, mes] = periodo.split("-").map(Number);
   const inicioMes = toDateOnly(`${periodo}-01`);
 
-  const [ventas, compras, clientes, vendedores, gastos, fijos, liquidaciones, remuneraciones, obras] =
+  const [ventas, compras, clientes, vendedores, gastos, fijos, obras] =
     await Promise.all([
       libroVentas(companyId, range),
       libroCompras(companyId, range),
@@ -74,8 +69,7 @@ export async function cargarEstructuraCostos(
         where: {
           companyId,
           date: { gte: range.from, lt: range.to },
-          remunerations: { none: {} },
-          payrollEntries: { none: {} },
+          workerId: null,
         },
         select: { totalAmount: true, date: true, category: { select: { name: true } } },
       }),
@@ -83,14 +77,6 @@ export async function cargarEstructuraCostos(
         where: { companyId },
         select: { id: true, descripcion: true, monto: true, frecuencia: true, activo: true },
         orderBy: { descripcion: "asc" },
-      }),
-      db.payrollEntry.findMany({
-        where: { period: { companyId, year: anio, month: mes } },
-        select: { workerId: true, netAmount: true, worker: { select: { name: true } } },
-      }),
-      db.remuneration.findMany({
-        where: { companyId, date: { gte: range.from, lt: range.to } },
-        select: { workerId: true, amount: true, worker: { select: { name: true } } },
       }),
       db.obra.findMany({
         where: organizationId ? { organizationId } : { id: "__ninguna__" },
@@ -122,18 +108,6 @@ export async function cargarEstructuraCostos(
   ];
   const rubros = agruparCostosPorRubro(filas, semanas);
 
-  const porTrabajador = new Map<string, { workerId: string; name: string; total: number }>();
-  const sumarTrabajador = (worker: { name: string }, monto: number, workerId: string) => {
-    const actual = porTrabajador.get(workerId) ?? { workerId, name: worker.name, total: 0 };
-    actual.total += monto;
-    porTrabajador.set(workerId, actual);
-  };
-  for (const entry of liquidaciones) sumarTrabajador(entry.worker, entry.netAmount, entry.workerId);
-  for (const rem of remuneraciones) sumarTrabajador(rem.worker, rem.amount, rem.workerId);
-  const detalleTrabajadores = [...porTrabajador.values()]
-    .map((row) => ({ ...row, total: Math.round(row.total) }))
-    .sort((a, b) => b.total - a.total);
-
   const obrasDetalle = obras.map((obra) => {
     const costoMes = obra.costos
       .filter((c) => c.fecha >= range.from && c.fecha < range.to)
@@ -164,10 +138,6 @@ export async function cargarEstructuraCostos(
     costos: {
       rubros,
       total: rubros.reduce((acc, r) => acc + r.total, 0),
-    },
-    manoDeObra: {
-      total: detalleTrabajadores.reduce((acc, r) => acc + r.total, 0),
-      porTrabajador: detalleTrabajadores,
     },
     obras: obrasDetalle,
     fijos,

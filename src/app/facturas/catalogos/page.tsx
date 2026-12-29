@@ -53,8 +53,6 @@ export default async function CatalogsPage() {
         <h1 className="text-2xl font-bold tracking-tight">Catálogos</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Áreas, categorías, vendedores, pagadores y medios de pago que se eligen al registrar movimientos.
-          Los trabajadores se gestionan en{" "}
-          <a href="/facturas/rrhh" className="text-primary underline-offset-2 hover:underline">RRHH</a>.
         </p>
       </div>
 

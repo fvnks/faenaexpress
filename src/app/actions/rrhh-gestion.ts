@@ -1,0 +1,664 @@
+"use server";
+
+import { Prisma } from "@/generated/prisma/client";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { recordAudit } from "@/lib/audit";
+import { canWrite, requireContext, type AuthContext } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { setFlash } from "@/lib/flash";
+import { todayDate, toDateOnly } from "@/lib/money";
+import { partnerRutExists } from "@/lib/rrhh";
+import { aJson, registrarBitacora } from "@/lib/rrhh/bitacora";
+import {
+  DECISION_CONTRATO_LABEL,
+  type DecisionContrato,
+  type TipoContrato,
+} from "@/lib/rrhh/constants";
+import {
+  estadoAutomaticoContrato,
+  esRenovacionQueConvierte,
+  excedeMaximoLegal,
+  validarContrato,
+} from "@/lib/rrhh/contratos";
+import { estadoAutomaticoDocumento } from "@/lib/rrhh/documentos";
+import { formatRut, normalizeRut } from "@/lib/rut";
+import { contratoAnexoSchema, contratoSchema, documentoTrabajadorSchema, rrhhWorkerSchema } from "@/lib/rrhh/validation";
+
+export type RrhhGestionState = { error?: string; ok?: boolean } | undefined;
+
+const MAX_ARCHIVO = 8 * 1024 * 1024;
+
+function revalidar() {
+  revalidatePath("/rrhh", "layout");
+}
+
+type ArchivoLeido =
+  | { ok: true; vacio: true; nombre?: never; mime?: never; buffer?: never }
+  | { ok: true; vacio: false; nombre: string; mime: string; buffer: Uint8Array<ArrayBuffer> }
+  | { ok: false; error: string };
+
+async function leerArchivo(formData: FormData): Promise<ArchivoLeido> {
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: true, vacio: true };
+  if (file.size > MAX_ARCHIVO) return { ok: false, error: "El archivo supera 8 MB." };
+  return {
+    ok: true,
+    vacio: false,
+    nombre: file.name.slice(0, 200),
+    mime: file.type || "application/octet-stream",
+    buffer: new Uint8Array(await file.arrayBuffer()),
+  };
+}
+
+function clonarFormData(formData: FormData): FormData {
+  const copia = new FormData();
+  for (const [clave, valor] of formData.entries()) copia.append(clave, valor);
+  return copia;
+}
+
+function jsonDeCampo(valor: unknown) {
+  if (valor == null) return undefined;
+  if (typeof valor === "string") {
+    try {
+      return JSON.parse(valor) as object;
+    } catch {
+      return undefined;
+    }
+  }
+  return valor as object;
+}
+
+function texto(value: FormDataEntryValue | null): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+// --- Trabajador -------------------------------------------------------------
+
+export async function crearTrabajador(
+  _prev: RrhhGestionState,
+  formData: FormData,
+): Promise<RrhhGestionState> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) return { error: "No tienes permiso para gestionar RRHH." };
+
+  const parsed = rrhhWorkerSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos." };
+  const d = parsed.data;
+  const rut = normalizeRut(d.rut);
+  const companyId = ctx.company.id;
+
+  const [clashRut, clashNombre, clashLegajo, esTercero] = await Promise.all([
+    db.worker.findFirst({ where: { companyId, rut } }),
+    db.worker.findFirst({ where: { companyId, name: d.name } }),
+    d.legajo
+      ? db.worker.findFirst({ where: { companyId, legajo: d.legajo } })
+      : Promise.resolve(null),
+    partnerRutExists(companyId, rut),
+  ]);
+  if (clashRut) return { error: "Ya existe un trabajador con ese RUT." };
+  if (clashNombre) return { error: "Ya existe un trabajador con ese nombre." };
+  if (clashLegajo) return { error: "Ya existe otro trabajador con ese legajo." };
+  if (esTercero) {
+    return { error: "Ese RUT ya está registrado como cliente o proveedor de Factura." };
+  }
+
+  const contactos = Array.isArray(d.emergencyContacts) ? d.emergencyContacts : [];
+  if (contactos.length > 2) return { error: "Se pueden registrar hasta 2 contactos de emergencia." };
+
+  const datos = {
+    companyId,
+    name: d.name,
+    rut: formatRut(rut),
+    active: d.estado === "ACTIVO",
+    estado: d.estado,
+    position: d.position ?? null,
+    areaId: d.areaId ?? null,
+    managerId: d.managerId ?? null,
+    centroCostoId: d.centroCostoId ?? null,
+    email: d.email ?? null,
+    phone: d.phone ?? null,
+    address: d.address ?? null,
+    city: d.city ?? null,
+    commune: d.commune ?? null,
+    birthDate: d.birthDate ?? null,
+    nationality: d.nationality ?? null,
+    emergencyContacts: contactos.length ? aJson(contactos) : undefined,
+    afp: d.afp ?? null,
+    healthPlan: d.healthPlan ?? null,
+    bankName: d.bankName ?? null,
+    bankAccountType: d.bankAccountType ?? null,
+    bankAccount: d.bankAccount ?? null,
+    hireDate: d.hireDate ?? null,
+    terminationDate: d.terminationDate ?? null,
+    terminationCause: d.terminationCause ?? null,
+    sucursal: d.sucursal ?? null,
+    jornada: d.jornada ?? null,
+    horario: d.horario ?? null,
+    modalidad: d.modalidad ?? null,
+    lugarTrabajo: d.lugarTrabajo ?? null,
+    legajo: d.legajo ?? null,
+    contractType: d.contractType ?? null,
+    status: d.status ?? null,
+    baseAmount: d.baseAmount ?? null,
+    notes: d.notes ?? null,
+  };
+
+  const worker = await db.$transaction(async (tx) => {
+    const w = await tx.worker.create({ data: datos });
+    await registrarBitacora(ctx, { entidad: "Worker", entidadId: w.id, accion: "CREATE" }, undefined, datos, tx);
+    return w;
+  });
+
+  await recordAudit(ctx, {
+    action: "CREATE",
+    entityType: "Worker",
+    entityId: worker.id,
+    summary: `Creó al trabajador «${worker.name}» (${formatRut(rut)}).`,
+  });
+  revalidar();
+  redirect(`/rrhh/trabajadores/${worker.id}`);
+}
+
+export async function actualizarTrabajador(
+  id: string,
+  _prev: RrhhGestionState,
+  formData: FormData,
+): Promise<RrhhGestionState> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) return { error: "No tienes permiso para gestionar RRHH." };
+
+  const anterior = await db.worker.findFirst({ where: { id, companyId: ctx.company.id } });
+  if (!anterior) return { error: "Trabajador no encontrado." };
+
+  const parsed = rrhhWorkerSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos." };
+  const d = parsed.data;
+  const rut = formatRut(normalizeRut(d.rut));
+  const companyId = ctx.company.id;
+
+  const [clashRut, clashNombre, clashLegajo, esTercero] = await Promise.all([
+    db.worker.findFirst({ where: { companyId, rut, NOT: { id } } }),
+    db.worker.findFirst({ where: { companyId, name: d.name, NOT: { id } } }),
+    d.legajo ? db.worker.findFirst({ where: { companyId, legajo: d.legajo, NOT: { id } } }) : Promise.resolve(null),
+    partnerRutExists(companyId, normalizeRut(d.rut)),
+  ]);
+  if (clashRut) return { error: "Ya existe otro trabajador con ese RUT." };
+  if (clashNombre) return { error: "Ya existe otro trabajador con ese nombre." };
+  if (clashLegajo) return { error: "Ya existe otro trabajador con ese legajo." };
+  if (esTercero) return { error: "Ese RUT pertenece a un cliente o proveedor de Factura." };
+
+  const contactos = Array.isArray(d.emergencyContacts) ? d.emergencyContacts : [];
+  if (contactos.length > 2) return { error: "Se pueden registrar hasta 2 contactos de emergencia." };
+
+  const datos = {
+    name: d.name,
+    rut,
+    active: d.estado === "ACTIVO",
+    estado: d.estado,
+    position: d.position ?? null,
+    areaId: d.areaId ?? null,
+    managerId: d.managerId === id ? null : (d.managerId ?? null),
+    centroCostoId: d.centroCostoId ?? null,
+    email: d.email ?? null,
+    phone: d.phone ?? null,
+    address: d.address ?? null,
+    city: d.city ?? null,
+    commune: d.commune ?? null,
+    birthDate: d.birthDate ?? null,
+    nationality: d.nationality ?? null,
+    emergencyContacts: contactos.length ? aJson(contactos) : Prisma.DbNull,
+    afp: d.afp ?? null,
+    healthPlan: d.healthPlan ?? null,
+    bankName: d.bankName ?? null,
+    bankAccountType: d.bankAccountType ?? null,
+    bankAccount: d.bankAccount ?? null,
+    hireDate: d.hireDate ?? null,
+    terminationDate: d.terminationDate ?? null,
+    terminationCause: d.terminationCause ?? null,
+    sucursal: d.sucursal ?? null,
+    jornada: d.jornada ?? null,
+    horario: d.horario ?? null,
+    modalidad: d.modalidad ?? null,
+    lugarTrabajo: d.lugarTrabajo ?? null,
+    legajo: d.legajo ?? null,
+    contractType: d.contractType ?? null,
+    status: d.status ?? null,
+    baseAmount: d.baseAmount ?? null,
+    notes: d.notes ?? null,
+  };
+
+  await db.$transaction(async (tx) => {
+    await tx.worker.update({ where: { id, companyId }, data: datos });
+    await registrarBitacora(ctx, { entidad: "Worker", entidadId: id, accion: "UPDATE" }, anterior, datos, tx);
+  });
+  await recordAudit(ctx, {
+    action: "UPDATE",
+    entityType: "Worker",
+    entityId: id,
+    summary: `Actualizó la ficha de «${d.name}».`,
+  });
+  revalidar();
+  return { ok: true };
+}
+
+/** Registra finiquito / egreso del trabajador y cierra sus contratos vigentes. */
+export async function registrarEgreso(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+
+  const id = texto(formData.get("workerId"));
+  const fecha = texto(formData.get("fecha"));
+  const causal = texto(formData.get("causal"));
+  const nota = texto(formData.get("nota"));
+  if (!id || !fecha || !causal) redirect(`/rrhh/trabajadores/${id}?error=datos`);
+
+  const anterior = await db.worker.findFirst({ where: { id, companyId: ctx.company.id } });
+  if (!anterior) redirect("/rrhh?error=no-encontrado");
+
+  const fechaEgreso = toDateOnly(fecha);
+  const datos = {
+    estado: "EGRESADO",
+    active: false,
+    terminationDate: fechaEgreso,
+    terminationCause: causal,
+    notes: nota ? `${anterior.notes ? `${anterior.notes}\n` : ""}Egreso: ${nota}` : anterior.notes,
+  };
+
+  await db.$transaction(async (tx) => {
+    await tx.worker.update({ where: { id, companyId: ctx.company.id }, data: datos });
+    await tx.contrato.updateMany({
+      where: { companyId: ctx.company.id, trabajadorId: id, estado: { in: ["VIGENTE", "POR_VENCER", "VENCIDO"] } },
+      data: { estado: "TERMINADO", decision: "NO_RENOVAR", decisionFecha: fechaEgreso, decisionResponsableId: ctx.user.id },
+    });
+    await registrarBitacora(ctx, { entidad: "Worker", entidadId: id, accion: "EGRESO" }, anterior, datos, tx);
+  });
+  await recordAudit(ctx, {
+    action: "UPDATE",
+    entityType: "Worker",
+    entityId: id,
+    summary: `Registró el egreso de «${anterior.name}» (${causal}).`,
+  });
+  setFlash("success", "Egreso registrado", anterior.name);
+  revalidar();
+  redirect(`/rrhh/trabajadores/${id}`);
+}
+
+// --- Contrato ---------------------------------------------------------------
+
+async function validarContratoEnDb(
+  ctx: AuthContext,
+  d: ReturnType<typeof contratoSchema.parse> & { esRenovacion?: boolean },
+) {
+  const trabajador = await db.worker.findFirst({
+    where: { id: d.trabajadorId, companyId: ctx.company.id },
+    select: { id: true, name: true, position: true, contratos: { select: { tipo: true, nRenovacion: true, estado: true } } },
+  });
+  if (!trabajador) return { error: "Trabajador no encontrado en esta empresa." };
+  if (d.contratoOrigenId) {
+    const origen = await db.contrato.findFirst({
+      where: { id: d.contratoOrigenId, companyId: ctx.company.id, trabajadorId: d.trabajadorId },
+    });
+    if (!origen) return { error: "El contrato origen no pertenece a este trabajador." };
+  }
+  const errores = validarContrato({
+    tipo: d.tipo as TipoContrato,
+    cargo: d.cargo ?? trabajador.position,
+    causalLegal: d.causalLegal,
+    fechaInicio: d.fechaInicio,
+    fechaTermino: d.fechaTermino,
+    fechaFirma: d.fechaFirma,
+    nRenovacion: d.nRenovacion,
+    decididoConversion: d.confirmarConversion || d.decision === "CONVERTIR_INDEFINIDO",
+    escrito: d.escrito,
+    firmado: d.firmado,
+  });
+  if (errores.length) return { error: errores.join(" ") };
+  return { trabajador };
+}
+
+export async function crearContrato(
+  _prev: RrhhGestionState,
+  formData: FormData,
+): Promise<RrhhGestionState> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) return { error: "No tienes permiso para gestionar RRHH." };
+
+  const parsed = contratoSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos del contrato." };
+  const d = parsed.data;
+  const check = await validarContratoEnDb(ctx, d);
+  if ("error" in check) return check;
+
+  const convierte = esRenovacionQueConvierte(d.nRenovacion, d.tipo as TipoContrato);
+  const archivo = await leerArchivo(formData);
+  if (!archivo.ok) return { error: archivo.error };
+
+  const estado = estadoAutomaticoContrato({
+    tipo: d.tipo as TipoContrato,
+    fechaInicio: d.fechaInicio,
+    fechaTermino: d.fechaTermino,
+  });
+  const datos = {
+    companyId: ctx.company.id,
+    trabajadorId: d.trabajadorId,
+    tipo: d.tipo as TipoContrato,
+    causalLegal: d.causalLegal ?? null,
+    fechaFirma: d.fechaFirma ?? null,
+    fechaInicio: d.fechaInicio,
+    fechaTermino: d.fechaTermino ?? null,
+    nRenovacion: d.nRenovacion,
+    contratoOrigenId: d.contratoOrigenId ?? null,
+    estado,
+    excedeMaximoLegal: excedeMaximoLegal({
+      tipo: d.tipo as TipoContrato,
+      cargo: d.cargo ?? check.trabajador!.position,
+      fechaInicio: d.fechaInicio,
+      fechaTermino: d.fechaTermino,
+    }),
+    conversionIndefinido: convierte,
+    conversionMotivo: convierte ? "Tercer contrato sucesivo a plazo fijo (art. 159 CT)." : null,
+    decision: d.decision,
+    decisionResponsableId: d.decisionResponsableId ?? (d.decision !== "PENDIENTE" ? ctx.user.id : null),
+    decisionFecha: d.decisionFecha ?? (d.decision !== "PENDIENTE" ? todayDate() : null),
+    decisionNota: d.decisionNota ?? null,
+    sueldoBase: d.sueldoBase ?? null,
+    gratificacion: d.gratificacion ?? null,
+    asignaciones: aJson(jsonDeCampo(d.asignaciones)),
+    cargo: d.cargo ?? null,
+    jornada: d.jornada ?? null,
+    clausulasCriticas: aJson(jsonDeCampo(d.clausulasCriticas)),
+    escrito: d.escrito,
+    firmado: d.firmado,
+    archivoNombre: !archivo.vacio ? archivo.nombre : null,
+    archivoMime: !archivo.vacio ? archivo.mime : null,
+    archivoData: !archivo.vacio ? archivo.buffer : null,
+    observaciones: d.observaciones ?? null,
+  };
+
+  const contrato = await db.$transaction(async (tx) => {
+    const creado = await tx.contrato.create({ data: datos });
+    if (d.contratoOrigenId) {
+      await tx.contrato.update({
+        where: { id: d.contratoOrigenId, companyId: ctx.company.id },
+        data: { estado: convierte ? "CONVERTIDO_INDEFINIDO" : "RENOVADO" },
+      });
+    }
+    await registrarBitacora(ctx, { entidad: "Contrato", entidadId: creado.id, accion: "CREATE" }, undefined, datos, tx);
+    return creado;
+  });
+  await recordAudit(ctx, {
+    action: "CREATE",
+    entityType: "Contrato",
+    entityId: contrato.id,
+    summary: `Creó contrato ${d.tipo} para «${check.trabajador!.name}».`,
+  });
+  revalidar();
+  redirect(`/rrhh/contratos/${contrato.id}`);
+}
+
+/** Renovación vinculada al contrato anterior: hereda trabajador y tipo. */
+export async function renovarContrato(
+  contratoId: string,
+  _prev: RrhhGestionState,
+  formData: FormData,
+): Promise<RrhhGestionState> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) return { error: "No tienes permiso para gestionar RRHH." };
+
+  const origen = await db.contrato.findFirst({ where: { id: contratoId, companyId: ctx.company.id } });
+  if (!origen) return { error: "Contrato origen no encontrado." };
+  if (!["PLAZO_FIJO", "TRANSITORIO", "PRACTICA"].includes(origen.tipo)) {
+    return { error: "Este tipo de contrato no se renueva por plazo." };
+  }
+
+  const fd = clonarFormData(formData);
+  fd.set("trabajadorId", origen.trabajadorId);
+  fd.set("contratoOrigenId", origen.id);
+  fd.set("tipo", origen.tipo);
+  fd.set("nRenovacion", String(origen.nRenovacion + 1));
+  if (!fd.get("cargo")) fd.set("cargo", origen.cargo ?? "");
+  if (!fd.get("jornada")) fd.set("jornada", origen.jornada ?? "");
+  if (!fd.get("sueldoBase")) fd.set("sueldoBase", origen.sueldoBase ? String(origen.sueldoBase) : "");
+  if (!fd.get("fechaInicio") && origen.fechaTermino) {
+    const siguiente = new Date(origen.fechaTermino.getTime() + 24 * 60 * 60 * 1000);
+    fd.set("fechaInicio", siguiente.toISOString().slice(0, 10));
+  }
+
+  const parsed = contratoSchema.safeParse(Object.fromEntries(fd.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos de la renovación." };
+  const d = parsed.data;
+  const check = await validarContratoEnDb(ctx, d);
+  if ("error" in check) return check;
+
+  const convierte = esRenovacionQueConvierte(d.nRenovacion, d.tipo as TipoContrato);
+  const archivo = await leerArchivo(formData);
+  if (!archivo.ok) return { error: archivo.error };
+
+  const datos = {
+    companyId: ctx.company.id,
+    trabajadorId: origen.trabajadorId,
+    tipo: d.tipo as TipoContrato,
+    causalLegal: d.causalLegal ?? null,
+    fechaFirma: d.fechaFirma ?? null,
+    fechaInicio: d.fechaInicio,
+    fechaTermino: d.fechaTermino ?? null,
+    nRenovacion: d.nRenovacion,
+    contratoOrigenId: origen.id,
+    estado: estadoAutomaticoContrato({
+      tipo: d.tipo as TipoContrato,
+      fechaInicio: d.fechaInicio,
+      fechaTermino: d.fechaTermino,
+    }),
+    excedeMaximoLegal: excedeMaximoLegal({
+      tipo: d.tipo as TipoContrato,
+      cargo: d.cargo ?? check.trabajador!.position,
+      fechaInicio: d.fechaInicio,
+      fechaTermino: d.fechaTermino,
+    }),
+    conversionIndefinido: convierte,
+    conversionMotivo: convierte ? "Renovación N°2: tercer contrato sucesivo (art. 159 CT)." : null,
+    decision: convierte ? ("CONVERTIR_INDEFINIDO" as DecisionContrato) : d.decision,
+    decisionResponsableId: ctx.user.id,
+    decisionFecha: todayDate(),
+    decisionNota: d.decisionNota ?? null,
+    sueldoBase: d.sueldoBase ?? null,
+    gratificacion: d.gratificacion ?? null,
+    asignaciones: aJson(jsonDeCampo(d.asignaciones)),
+    cargo: d.cargo ?? null,
+    jornada: d.jornada ?? null,
+    clausulasCriticas: aJson(jsonDeCampo(d.clausulasCriticas)),
+    escrito: d.escrito,
+    firmado: d.firmado,
+    archivoNombre: !archivo.vacio ? archivo.nombre : null,
+    archivoMime: !archivo.vacio ? archivo.mime : null,
+    archivoData: !archivo.vacio ? archivo.buffer : null,
+    observaciones: d.observaciones ?? null,
+  };
+
+  const creado = await db.$transaction(async (tx) => {
+    const r = await tx.contrato.create({ data: datos });
+    await tx.contrato.update({
+      where: { id: origen.id, companyId: ctx.company.id },
+      data: { estado: convierte ? "CONVERTIDO_INDEFINIDO" : "RENOVADO" },
+    });
+    await registrarBitacora(
+      ctx,
+      { entidad: "Contrato", entidadId: r.id, accion: convierte ? "CONVERTIR" : "RENOVAR" },
+      aJson(origen),
+      datos,
+      tx,
+    );
+    return r;
+  });
+  await recordAudit(ctx, {
+    action: "CREATE",
+    entityType: "Contrato",
+    entityId: creado.id,
+    summary: `Renovó el contrato de «${check.trabajador!.name}» (N°${d.nRenovacion}).`,
+  });
+  setFlash("success", convierte ? "Contrato renovado y convertido a indefinido" : "Contrato renovado");
+  revalidar();
+  redirect(`/rrhh/contratos/${creado.id}`);
+}
+
+export async function registrarDecisionContrato(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+
+  const id = texto(formData.get("contratoId"));
+  const decision = texto(formData.get("decision")) as DecisionContrato;
+  const nota = texto(formData.get("nota"));
+  const anterior = await db.contrato.findFirst({ where: { id, companyId: ctx.company.id } });
+  if (!anterior) redirect("/rrhh?error=no-encontrado");
+
+  const datos: Record<string, unknown> = {
+    decision,
+    decisionResponsableId: ctx.user.id,
+    decisionFecha: todayDate(),
+    decisionNota: nota || null,
+  };
+  if (decision === "CONVERTIR_INDEFINIDO") {
+    datos.estado = "CONVERTIDO_INDEFINIDO";
+    datos.conversionIndefinido = true;
+    datos.conversionMotivo = `Decisión registrada por ${ctx.user.name}: ${nota || "conversión a indefinido"}`;
+  } else if (decision === "NO_RENOVAR") {
+    datos.estado = "TERMINADO";
+  }
+
+  await db.$transaction(async (tx) => {
+    await tx.contrato.update({ where: { id, companyId: ctx.company.id }, data: datos });
+    await registrarBitacora(ctx, { entidad: "Contrato", entidadId: id, accion: "DECISION" }, anterior, datos, tx);
+  });
+  setFlash("success", `Decisión registrada: ${DECISION_CONTRATO_LABEL[decision] ?? decision}`);
+  revalidar();
+  redirect(`/rrhh/contratos/${id}`);
+}
+
+// --- Anexo ------------------------------------------------------------------
+
+export async function registrarAnexo(
+  contratoId: string,
+  _prev: RrhhGestionState,
+  formData: FormData,
+): Promise<RrhhGestionState> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) return { error: "No tienes permiso para gestionar RRHH." };
+
+  const contrato = await db.contrato.findFirst({ where: { id: contratoId, companyId: ctx.company.id } });
+  if (!contrato) return { error: "Contrato no encontrado." };
+
+  const fd = clonarFormData(formData);
+  fd.set("contratoId", contratoId);
+  const parsed = contratoAnexoSchema.safeParse(Object.fromEntries(fd.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa el anexo." };
+  const d = parsed.data;
+  const archivo = await leerArchivo(formData);
+  if (!archivo.ok) return { error: archivo.error };
+
+  const datos = {
+    companyId: ctx.company.id,
+    contratoId,
+    fecha: d.fecha,
+    motivo: d.motivo,
+    cambios: aJson(jsonDeCampo(d.cambios)),
+    archivoNombre: !archivo.vacio ? archivo.nombre : null,
+    archivoMime: !archivo.vacio ? archivo.mime : null,
+    archivoData: !archivo.vacio ? archivo.buffer : null,
+    firmado: d.firmado,
+    createdById: ctx.user.id,
+  };
+  await db.$transaction(async (tx) => {
+    const creado = await tx.contratoAnexo.create({ data: datos });
+    await registrarBitacora(ctx, { entidad: "ContratoAnexo", entidadId: creado.id, accion: "CREATE" }, undefined, datos, tx);
+  });
+  setFlash("success", "Anexo registrado");
+  revalidar();
+  redirect(`/rrhh/contratos/${contratoId}#anexos`);
+}
+
+// --- Documentos -------------------------------------------------------------
+
+export async function cargarDocumento(
+  _prev: RrhhGestionState,
+  formData: FormData,
+): Promise<RrhhGestionState> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) return { error: "No tienes permiso para gestionar RRHH." };
+
+  const parsed = documentoTrabajadorSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos del documento." };
+  const d = parsed.data;
+  const worker = await db.worker.findFirst({ where: { id: d.workerId, companyId: ctx.company.id } });
+  if (!worker) return { error: "Trabajador no encontrado." };
+
+  const archivo = await leerArchivo(formData);
+  if (!archivo.ok) return { error: archivo.error };
+  if (archivo.vacio) return { error: "Selecciona un archivo para cargar." };
+
+  const alertDays = ctx.company.rrhhDocumentAlertDays ?? 30;
+  const estado = estadoAutomaticoDocumento(
+    {
+      tipo: d.tipo,
+      obligatorio: d.obligatorio,
+      fechaEmision: d.fechaEmision,
+      fechaVencimiento: d.fechaVencimiento,
+      tieneArchivo: true,
+      vencimientoAlertDays: alertDays,
+    },
+    todayDate(),
+  );
+  const datos = {
+    companyId: ctx.company.id,
+    workerId: d.workerId,
+    titulo: d.titulo,
+    tipo: d.tipo,
+    obligatorio: d.obligatorio,
+    fechaEmision: d.fechaEmision ?? null,
+    fechaVencimiento: d.fechaVencimiento ?? null,
+    estado,
+    responsableId: d.responsableId ?? ctx.user.id,
+    description: null,
+    fileName: archivo.nombre,
+    mimeType: archivo.mime,
+    sizeBytes: archivo.buffer.length,
+    fileData: archivo.buffer,
+    observaciones: d.observaciones ?? null,
+    uploadedById: ctx.user.id,
+  };
+  await db.$transaction(async (tx) => {
+    const creado = await tx.documentoTrabajador.create({ data: datos });
+    await registrarBitacora(ctx, { entidad: "DocumentoTrabajador", entidadId: creado.id, accion: "DOCUMENTO" }, undefined, { ...datos, fileData: undefined }, tx);
+  });
+  setFlash("success", "Documento cargado");
+  revalidar();
+  redirect(`/rrhh/trabajadores/${d.workerId}#legajo`);
+}
+
+export async function eliminarDocumento(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+  const id = texto(formData.get("docId"));
+  const workerId = texto(formData.get("workerId"));
+  const anterior = await db.documentoTrabajador.findFirst({ where: { id, companyId: ctx.company.id } });
+  if (!anterior) redirect("/rrhh?error=no-encontrado");
+  await db.$transaction(async (tx) => {
+    await tx.documentoTrabajador.delete({ where: { id, companyId: ctx.company.id } });
+    await registrarBitacora(ctx, { entidad: "DocumentoTrabajador", entidadId: id, accion: "DELETE" }, { ...anterior, fileData: undefined }, undefined, tx);
+  });
+  setFlash("success", "Documento eliminado");
+  revalidar();
+  redirect(workerId ? `/rrhh/trabajadores/${workerId}#legajo` : "/rrhh/documentos");
+}
+
+export async function configurarAlertaDocumental(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+  const dias = Number(formData.get("dias"));
+  if (!Number.isInteger(dias) || dias < 1 || dias > 365) redirect("/rrhh?error=dias");
+  await db.company.update({ where: { id: ctx.company.id }, data: { rrhhDocumentAlertDays: dias } });
+  setFlash("success", "Alerta documental actualizada");
+  revalidar();
+  redirect("/rrhh/documentos");
+}

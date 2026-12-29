@@ -1124,7 +1124,7 @@ export async function createUserFromAdmin(
   // La pertenencia a la organización NO basta para entrar: `getActiveMembership`
   // necesita un Membership en una empresa. Sin esto la persona logueaba y veía
   // "no tienes empresa asignada" aunque su OrgMember existiera.
-  const companyRoles = ["ADMIN", "ACCOUNTANT", "SALES", "VIEWER"] as const;
+  const companyRoles = ["ADMIN", "ACCOUNTANT", "RRHH", "JEFATURA", "SALES", "VIEWER"] as const;
   const companyRole = (companyRoles as readonly string[]).includes(companyRoleRaw)
     ? (companyRoleRaw as (typeof companyRoles)[number])
     : orgRole === "OWNER" || orgRole === "ADMIN"
@@ -1197,7 +1197,7 @@ export async function assignPlatformUserToCompany(
   const roleRaw = String(formData.get("role") ?? "VIEWER");
   if (!userId || !companyId) return { error: "Faltan el usuario o la empresa." };
 
-  const roles = ["ADMIN", "ACCOUNTANT", "SALES", "VIEWER"] as const;
+  const roles = ["ADMIN", "ACCOUNTANT", "RRHH", "JEFATURA", "SALES", "VIEWER"] as const;
   const role = (roles as readonly string[]).includes(roleRaw)
     ? (roleRaw as (typeof roles)[number])
     : "VIEWER";
@@ -1267,7 +1267,7 @@ export async function setPlatformMemberRole(
   const userId = String(formData.get("userId") ?? "").trim();
   const membershipId = String(formData.get("membershipId") ?? "").trim();
   const roleRaw = String(formData.get("role") ?? "");
-  const roles = ["ADMIN", "ACCOUNTANT", "SALES", "VIEWER"] as const;
+  const roles = ["ADMIN", "ACCOUNTANT", "RRHH", "JEFATURA", "SALES", "VIEWER"] as const;
   const role = (roles as readonly string[]).includes(roleRaw)
     ? (roleRaw as (typeof roles)[number])
     : "VIEWER";

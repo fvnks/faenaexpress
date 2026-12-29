@@ -1,0 +1,191 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { registrarDecisionContrato } from "@/app/actions/rrhh-gestion";
+import { AnexoForm, RenovarContratoForm } from "@/app/rrhh/contratos/[id]/acciones-contrato";
+import { SemaforoBadge, EstadoBadge } from "@/app/rrhh/rrhh-ui";
+import { canWrite, requireContext } from "@/lib/auth";
+import { formatDate, todayDate } from "@/lib/money";
+import {
+  DECISIONES_CONTRATO,
+  DECISION_CONTRATO_LABEL,
+  ESTADO_CONTRATO_LABEL,
+  TIPO_CONTRATO_LABEL,
+  type TipoContrato,
+} from "@/lib/rrhh/constants";
+import { esRenovacionQueConvierte, resumenContrato, type Semaforo } from "@/lib/rrhh/contratos";
+import { puedeVerDatosSensibles } from "@/lib/rrhh/permisos";
+import { getBitacora, getContrato } from "@/lib/rrhh/queries";
+import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass } from "@/lib/ui";
+
+export default async function ContratoDetallePage(props: PageProps<"/rrhh/contratos/[id]">) {
+  const ctx = await requireContext("rrhh");
+  const { id } = await props.params;
+  const contrato = await getContrato(ctx.company.id, id);
+  if (!contrato) notFound();
+  const writable = canWrite(ctx, "rrhh");
+  const sensible = puedeVerDatosSensibles(ctx.role);
+  const bitacora = await getBitacora(ctx.company.id, contrato.id);
+  const hoy = todayDate();
+  const r = resumenContrato({
+    tipo: contrato.tipo,
+    cargo: contrato.cargo,
+    fechaInicio: contrato.fechaInicio,
+    fechaTermino: contrato.fechaTermino,
+    estado: contrato.estado,
+    decision: contrato.decision,
+    nRenovacion: contrato.nRenovacion,
+    firmado: contrato.firmado,
+  }, hoy);
+  const convierte = esRenovacionQueConvierte(contrato.nRenovacion + 1, contrato.tipo);
+  const fechaSugerida = contrato.fechaTermino
+    ? new Date(contrato.fechaTermino.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    : hoy.toISOString().slice(0, 10);
+
+  const filas: [string, string][] = [
+    ["Trabajador", contrato.trabajador.name],
+    ["Tipo", TIPO_CONTRATO_LABEL[contrato.tipo as TipoContrato] ?? contrato.tipo],
+    ["N° de renovación", String(contrato.nRenovacion)],
+    ["Causal legal", contrato.causalLegal ?? "—"],
+    ["Cargo", contrato.cargo ?? "—"],
+    ["Jornada", contrato.jornada ?? "—"],
+    ["Fecha de firma", contrato.fechaFirma ? formatDate(contrato.fechaFirma) : "—"],
+    ["Fecha de inicio", formatDate(contrato.fechaInicio)],
+    ["Fecha de término", contrato.fechaTermino ? formatDate(contrato.fechaTermino) : "Sin fecha fija"],
+    ["Estado", ESTADO_CONTRATO_LABEL[r.estado]],
+    ["Decisión", DECISION_CONTRATO_LABEL[contrato.decision]],
+    ["Escrito / firmado", `${contrato.escrito ? "Sí" : "No"} / ${contrato.firmado ? "Sí" : "No"}`],
+    ["Archivo firmado", contrato.archivoNombre ?? "Sin archivo"],
+    ["Conversión a indefinido", contrato.conversionIndefinido ? (contrato.conversionMotivo ?? "Sí") : "No"],
+    ["Observaciones", contrato.observaciones ?? "—"],
+  ];
+  if (sensible) {
+    filas.push(["Sueldo base", contrato.sueldoBase != null ? `$${contrato.sueldoBase.toLocaleString("es-CL")}` : "—"]);
+    filas.push(["Gratificación", contrato.gratificacion != null ? `$${contrato.gratificacion.toLocaleString("es-CL")}` : "—"]);
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <Link href="/rrhh/contratos" className="text-sm text-muted-foreground hover:underline">← Volver a la bandeja</Link>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight">Contrato de {contrato.trabajador.name}</h1>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <SemaforoBadge color={r.semaforo as Semaforo} texto={r.mensaje} />
+          <EstadoBadge texto={ESTADO_CONTRATO_LABEL[r.estado]} critico={r.alertaCritica} />
+          {r.excedeMaximoLegal ? <EstadoBadge texto="Excede máximo legal" critico /> : null}
+          {r.conversionPorVencimiento ? <EstadoBadge texto="Conversión por >30 días vencido" critico /> : null}
+          {r.sinFirma ? <EstadoBadge texto="Sin firma registrada" critico /> : null}
+        </div>
+      </div>
+
+      {r.alertaCritica ? (
+        <div role="alert" className="rounded-control border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">
+          Atención: contrato vencido, con plazo superior al máximo legal o sin firma. Revisa la decisión previa antes de continuar.
+        </div>
+      ) : null}
+
+      <section className={cardClass + " p-4"}>
+        <h2 className="font-semibold">Detalle del contrato</h2>
+        <dl className="mt-3 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+          {filas.map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-3 border-b border-border/60 py-1 text-sm">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="text-end font-medium">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {sensible && contrato.asignaciones ? (
+          <p className="mt-3 text-xs text-muted-foreground">Asignaciones: {JSON.stringify(contrato.asignaciones)}</p>
+        ) : null}
+        {sensible && contrato.clausulasCriticas ? (
+          <p className="mt-1 text-xs text-muted-foreground">Cláusulas críticas: {JSON.stringify(contrato.clausulasCriticas)}</p>
+        ) : null}
+        {contrato.contratoOrigen ? (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Originado en contrato anterior:{" "}
+            <Link href={`/rrhh/contratos/${contrato.contratoOrigen.id}`} className="text-primary hover:underline">ver origen</Link>
+          </p>
+        ) : null}
+      </section>
+
+      {writable ? (
+        <section className={cardClass + " flex flex-col gap-3 p-4"}>
+          <h2 className="font-semibold">Decisión previa sobre el vencimiento</h2>
+          <p className="text-xs text-muted-foreground">
+            Registra la decisión antes de renovar, no renovar o convertir a indefinido. Queda en la bitácora.
+          </p>
+          <form action={registrarDecisionContrato} className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="contratoId" value={contrato.id} />
+            <div className={fieldClass}>
+              <label htmlFor="decision" className={labelClass}>Decisión</label>
+              <select id="decision" name="decision" defaultValue={contrato.decision} className={controlClass + " w-60"}>
+                {DECISIONES_CONTRATO.map((v) => <option key={v} value={v}>{DECISION_CONTRATO_LABEL[v]}</option>)}
+              </select>
+            </div>
+            <div className={fieldClass + " min-w-64 flex-1"}>
+              <label htmlFor="nota" className={labelClass}>Nota / responsable</label>
+              <input id="nota" name="nota" className={controlClass} placeholder="Motivo de la decisión" />
+            </div>
+            <button type="submit" className={primaryButtonClass}>Registrar decisión</button>
+          </form>
+        </section>
+      ) : null}
+
+      {writable && ["PLAZO_FIJO", "TRANSITORIO", "PRACTICA"].includes(contrato.tipo) ? (
+        <section className={cardClass + " p-4"}>
+          <h2 className="font-semibold">Renovar vinculado</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {convierte
+              ? "La próxima renovación será el tercer contrato sucesivo: requiere confirmación explícita de conversión a indefinido."
+              : "Crea un contrato nuevo vinculado a este y marca el actual como renovado."}
+          </p>
+          <div className="mt-4">
+            <RenovarContratoForm
+              contratoId={contrato.id}
+              nRenovacion={contrato.nRenovacion}
+              tipo={contrato.tipo}
+              convierte={convierte}
+              fechaSugerida={fechaSugerida}
+            />
+          </div>
+        </section>
+      ) : null}
+
+      <section className={cardClass + " p-4"} id="anexos">
+        <h2 className="font-semibold">Anexos ({contrato.anexos.length})</h2>
+        {contrato.anexos.length > 0 ? (
+          <ul className="mt-3 divide-y divide-border">
+            {contrato.anexos.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span>{formatDate(a.fecha)} · {a.motivo}</span>
+                <span className="text-xs text-muted-foreground">{a.firmado ? "Firmado" : "Sin firma"}{a.archivoNombre ? ` · ${a.archivoNombre}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mt-2 text-sm text-muted-foreground">Sin anexos registrados.</p>}
+        {writable ? (
+          <div className="mt-4 border-t border-border pt-4">
+            <h3 className="text-sm font-semibold">Registrar anexo</h3>
+            <div className="mt-3"><AnexoForm contratoId={contrato.id} /></div>
+          </div>
+        ) : null}
+      </section>
+
+      <section className={cardClass + " p-4"}>
+        <h2 className="font-semibold">Bitácora del contrato</h2>
+        {bitacora.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">Sin movimientos registrados.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-border text-sm">
+            {bitacora.map((b) => (
+              <li key={b.id} className="flex justify-between gap-3 py-2">
+                <span><strong>{b.accion}</strong> · {b.usuarioNombre}</span>
+                <span className="text-xs text-muted-foreground">{b.createdAt.toLocaleString("es-CL")}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

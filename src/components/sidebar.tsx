@@ -279,15 +279,6 @@ const groups: SidebarGroup[] = [
     ],
   },
   {
-    label: "RRHH",
-    items: [
-      { href: "/facturas/rrhh", label: "Trabajadores", section: "rrhh", icon: "rrhh" },
-      { href: "/facturas/rrhh/nomina", label: "Nómina", section: "rrhh", icon: "reportes" },
-      { href: "/facturas/rrhh/ausencias", label: "Ausencias", section: "rrhh", icon: "calendario" },
-      { href: "/facturas/rrhh/documentos", label: "Documentos", section: "rrhh", icon: "documentos" },
-    ],
-  },
-  {
     label: "Comisiones",
     items: [
       { href: "/facturas/comisiones", label: "Resumen", section: "comisiones", icon: "comisiones" },

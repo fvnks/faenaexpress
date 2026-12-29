@@ -19,7 +19,6 @@ export function ExpenseForm({
   centrosCosto,
   areas,
   payers,
-  workers,
   ivaRate,
   today,
   defaults,
@@ -34,7 +33,6 @@ export function ExpenseForm({
   centrosCosto: { id: string; name: string }[];
   areas: Option[];
   payers: Option[];
-  workers: Option[];
   ivaRate: number;
   /** Las formas de pago del catálogo de la empresa. */
   formasDePago: string[];
@@ -180,19 +178,6 @@ export function ExpenseForm({
               value={initial.areaId ?? ""}
               emptyLabel="Sin área"
               options={areas.map((area) => ({ value: area.id, label: area.name }))}
-            />
-          </div>
-
-          <div className={fieldClass}>
-            <label htmlFor="workerId" className={labelClass}>
-              Trabajador <span className="text-muted-foreground">(opcional)</span>
-            </label>
-            <SelectDropdown
-              id="workerId"
-              name="workerId"
-              value={initial.workerId ?? ""}
-              emptyLabel="Sin trabajador"
-              options={workers.map((worker) => ({ value: worker.id, label: worker.name }))}
             />
           </div>
 
