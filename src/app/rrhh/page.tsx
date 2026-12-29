@@ -17,7 +17,20 @@ export default async function RrhhDashboard(props: PageProps<"/rrhh">) {
   const bloqueo = searchParams.bloqueo === "impersonacion";
   const writable = canWrite(ctx, "rrhh");
   const sensible = puedeVerDatosSensibles(ctx.role);
-  const datos = await getDashboardRrhh(ctx.company.id, ctx.role);
+  let datos: Awaited<ReturnType<typeof getDashboardRrhh>>;
+  try {
+    datos = await getDashboardRrhh(ctx.company.id, ctx.role);
+  } catch (error) {
+    console.error("[rrhh] no se pudo cargar el panel:", error);
+    return (
+      <div role="alert" className={cardClass + " p-6"}>
+        <h1 className="text-xl font-semibold">No se pudo cargar el panel de RRHH</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Revisa que las migraciones de RRHH estén aplicadas (`pnpm db:deploy` / `pnpm db:drift`) y recarga la página.
+        </p>
+      </div>
+    );
+  }
 
   const kpis = [
     { label: "Trabajadores activos", value: datos.totalTrabajadores, href: "/rrhh/trabajadores" },

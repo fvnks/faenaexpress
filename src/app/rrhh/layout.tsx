@@ -19,12 +19,17 @@ export default async function RrhhLayout({ children }: LayoutProps<"/rrhh">) {
 
   const ctx = await requireContext("rrhh");
 
-  const [modules, companies, alertas, flash] = await Promise.all([
+  let alertas: Awaited<ReturnType<typeof listarAlertasRrhh>> = [];
+  const [modules, companies, flash] = await Promise.all([
     enabledModules(user.id),
     visibleCompanies(user),
-    listarAlertasRrhh(ctx.company.id, ctx.role),
     getFlash(),
   ]);
+  try {
+    alertas = await listarAlertasRrhh(ctx.company.id, ctx.role);
+  } catch (error) {
+    console.error("[rrhh] no se pudieron cargar las alertas del layout:", error);
+  }
 
   const contratosCriticos = alertas.filter((a) => a.id.startsWith("contrato:")).length;
   const documentosCriticos = alertas.filter((a) => a.id.startsWith("documento:") || a.id === "documentos-legajo").length;
