@@ -265,64 +265,71 @@ const rrhh: AppModule = {
     return canAccessSection(active.role, "rrhh", active);
   },
   pendings: async (userId) => {
-    const user = await getCurrentUser();
-    if (!user || user.id !== userId) return [];
-    const { getActiveMembership } = await import("@/lib/auth");
-    const active = await getActiveMembership();
-    if (!active) return [];
-    const companyId = active.company.id;
-    const { todayDate } = await import("@/lib/money");
-    const hoy = todayDate();
-    const en30 = new Date(hoy.getTime() + 30 * 24 * 60 * 60 * 1000);
-    const { resumenContrato } = await import("@/lib/rrhh/contratos");
-    const [contratos, documentosVencidos, documentosFaltantes] = await Promise.all([
-      db.contrato.findMany({
-        where: {
-          companyId,
-          estado: { in: ["VIGENTE", "POR_VENCER", "VENCIDO"] },
-          fechaTermino: { not: null },
-        },
-        select: {
-          tipo: true,
-          cargo: true,
-          fechaInicio: true,
-          fechaTermino: true,
-          estado: true,
-          decision: true,
-          nRenovacion: true,
-        },
-      }),
-      db.documentoTrabajador.count({
-        where: { companyId, estado: "VENCIDO" },
-      }),
-      db.documentoTrabajador.count({
-        where: { companyId, estado: "FALTANTE", obligatorio: true },
-      }),
-    ]);
-    const activos = contratos.filter((c) => c.fechaTermino && c.fechaTermino >= hoy);
-    const criticos = contratos.filter((c) => c.fechaTermino && c.fechaTermino < hoy).length;
-    const porVencer = activos.filter((c) => c.fechaTermino! <= en30).length;
-    const decisiones = contratos.filter(
-      (c) =>
-        c.fechaTermino &&
-        c.fechaTermino <= en30 &&
-        c.decision === "PENDIENTE" &&
-        resumenContrato({
-          tipo: c.tipo,
-          cargo: c.cargo,
-          fechaInicio: c.fechaInicio,
-          fechaTermino: c.fechaTermino,
-          estado: c.estado,
-          decision: c.decision,
-          nRenovacion: c.nRenovacion,
-        }, hoy).requiereDecision,
-    ).length;
-    return [
-      { label: "Contratos por vencer (30d)", value: String(porVencer) },
-      { label: "Contratos vencidos", value: String(criticos) },
-      { label: "Decisiones pendientes", value: String(decisiones) },
-      { label: "Documentos", value: `${documentosVencidos} vencidos / ${documentosFaltantes} faltantes` },
-    ];
+    try {
+      const user = await getCurrentUser();
+      if (!user || user.id !== userId) return [];
+      const { getActiveMembership } = await import("@/lib/auth");
+      const active = await getActiveMembership();
+      if (!active) return [];
+      const companyId = active.company.id;
+      const { todayDate } = await import("@/lib/money");
+      const hoy = todayDate();
+      const en30 = new Date(hoy.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const { resumenContrato } = await import("@/lib/rrhh/contratos");
+      const [contratos, documentosVencidos, documentosFaltantes] = await Promise.all([
+        db.contrato.findMany({
+          where: {
+            companyId,
+            estado: { in: ["VIGENTE", "POR_VENCER", "VENCIDO"] },
+            fechaTermino: { not: null },
+          },
+          select: {
+            tipo: true,
+            cargo: true,
+            fechaInicio: true,
+            fechaTermino: true,
+            estado: true,
+            decision: true,
+            nRenovacion: true,
+          },
+        }),
+        db.documentoTrabajador.count({
+          where: { companyId, estado: "VENCIDO" },
+        }),
+        db.documentoTrabajador.count({
+          where: { companyId, estado: "FALTANTE", obligatorio: true },
+        }),
+      ]);
+      const activos = contratos.filter((c) => c.fechaTermino && c.fechaTermino >= hoy);
+      const criticos = contratos.filter((c) => c.fechaTermino && c.fechaTermino < hoy).length;
+      const porVencer = activos.filter((c) => c.fechaTermino! <= en30).length;
+      const decisiones = contratos.filter(
+        (c) =>
+          c.fechaTermino &&
+          c.fechaTermino <= en30 &&
+          c.decision === "PENDIENTE" &&
+          resumenContrato({
+            tipo: c.tipo,
+            cargo: c.cargo,
+            fechaInicio: c.fechaInicio,
+            fechaTermino: c.fechaTermino,
+            estado: c.estado,
+            decision: c.decision,
+            nRenovacion: c.nRenovacion,
+          }, hoy).requiereDecision,
+      ).length;
+      return [
+        { label: "Contratos por vencer (30d)", value: String(porVencer) },
+        { label: "Contratos vencidos", value: String(criticos) },
+        { label: "Decisiones pendientes", value: String(decisiones) },
+        { label: "Documentos", value: `${documentosVencidos} vencidos / ${documentosFaltantes} faltantes` },
+      ];
+    } catch (error) {
+      // Si las tablas de RRHH aún no están migradas o hay un fallo puntual,
+      // el selector de módulos no debe romperse.
+      console.error("[modules] pendings de rrhh fallaron:", error);
+      return [];
+    }
   },
 };
 

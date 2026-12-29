@@ -134,15 +134,25 @@ export default async function ModulosPage() {
   }
 
   // Los pendientes son reales, en el ámbito de cada módulo.
+  // Cada módulo se aísla: un fallo puntual (p. ej. tablas aún no migradas) no
+  // debe tumbar el selector completo.
   const cards: ModuleCard[] = await Promise.all(
-    modules.map(async (module) => ({
-      code: module.code,
-      name: module.name,
-      description: module.description,
-      href: module.href,
-      pendings: await module.pendings(user.id),
-      suggested: module.code === sugerido,
-    })),
+    modules.map(async (module) => {
+      let pendings: ModuleCard["pendings"] = [];
+      try {
+        pendings = await module.pendings(user.id);
+      } catch (error) {
+        console.error(`[modulos] pendings de ${module.code} fallaron:`, error);
+      }
+      return {
+        code: module.code,
+        name: module.name,
+        description: module.description,
+        href: module.href,
+        pendings,
+        suggested: module.code === sugerido,
+      };
+    }),
   );
   if (!cards.some((card) => card.suggested) && cards.length > 0) cards[0].suggested = true;
 
