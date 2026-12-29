@@ -62,12 +62,16 @@ ALTER TABLE "WorkerDocument"
   ADD COLUMN IF NOT EXISTS "responsableId" TEXT,
   ADD COLUMN IF NOT EXISTS "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
 
+-- El DEFAULT del enum debe soltarse siempre antes de DROP TYPE (2BP01).
+ALTER TABLE "WorkerDocument" ALTER COLUMN "type" DROP DEFAULT;
+ALTER TABLE "WorkerDocument" ALTER COLUMN "type" SET DEFAULT 'OTRO';
+
 -- Convierte el enum legacy `WorkerDocumentType` a TEXT sin perder archivos ni tipos.
 -- Se quita primero el DEFAULT (ligado al enum) para evitar fallos de cast.
 DO $rrhh_doc_type$ BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
-    WHERE table_name = 'WorkerDocument' AND column_name = 'type' AND data_type <> 'text'
+    WHERE table_name = 'WorkerDocument' AND column_name = 'type' AND udt_name <> 'text'
   ) THEN
     ALTER TABLE "WorkerDocument" ALTER COLUMN "type" DROP DEFAULT;
     ALTER TABLE "WorkerDocument" ALTER COLUMN "type" SET DATA TYPE TEXT USING "type"::text;

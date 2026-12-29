@@ -42,10 +42,12 @@ node scripts/prisma-run.mjs migrate resolve --applied "20261103000000_pos_sii_in
 # idempotente, así que en una BD nueva también queda correcto.
 node scripts/prisma-run.mjs migrate resolve --applied "20261125090000_gastos_centro_costo" 2>/dev/null || true
 
-# Módulo RRHH: `20261229000000_rrhh_dominio` quedó fallida (P3009) el 29-12-2026
-# y bloquea los deploys. Se marca aplicada para destrabar; el DDL completo y
-# idempotente lo garantiza `20261229010000_rrhh_dominio_repair`.
+# Módulo RRHH: `20261229000000_rrhh_dominio` quedó fallida (P3009) y
+# `20261229010000_rrhh_dominio_repair` falló con 2BP01 (DEFAULT del enum
+# WorkerDocumentType) el 29-12-2026. Se marcan aplicadas para destrabar;
+# el DDL restante lo garantiza `20261229020000_rrhh_enum_default_repair`.
 node scripts/prisma-run.mjs migrate resolve --applied "20261229000000_rrhh_dominio" 2>/dev/null || true
+node scripts/prisma-run.mjs migrate resolve --applied "20261229010000_rrhh_dominio_repair" 2>/dev/null || true
 
 node scripts/prisma-run.mjs migrate deploy
 
