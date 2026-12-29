@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { RrhhPageHead } from "@/app/rrhh/rrhh-ui";
 import { TrabajadorForm } from "@/app/rrhh/trabajadores/nuevo/trabajador-form";
 import { canWrite, requireContext } from "@/lib/auth";
 import { listAreas } from "@/lib/catalogs";
@@ -22,8 +23,13 @@ export default async function NuevoTrabajadorPage() {
     <div className="flex flex-col gap-6">
       <div>
         <Link href="/rrhh/trabajadores" className="text-sm text-muted-foreground hover:underline">← Volver a trabajadores</Link>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">Nuevo trabajador</h1>
-        <p className="mt-1 text-sm text-muted-foreground">El RUT se valida con módulo 11 y debe ser único en la empresa.</p>
+        <div className="mt-3">
+          <RrhhPageHead
+            code="ALTA / TRABAJADOR"
+            title="Nuevo trabajador"
+            description="El RUT se valida con módulo 11 y debe ser único en la empresa."
+          />
+        </div>
       </div>
       <TrabajadorForm
         areas={areas}

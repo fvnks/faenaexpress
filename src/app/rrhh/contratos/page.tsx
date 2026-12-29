@@ -1,15 +1,49 @@
 import Link from "next/link";
 
-import { SemaforoBadge } from "@/app/rrhh/rrhh-ui";
+import {
+  RrhhEmpty,
+  RrhhPageHead,
+  RrhhSectionHead,
+  SemaforoBadge,
+  rrhhFilterLabelClass,
+  rrhhRowClass,
+  rrhhTdClass,
+  rrhhThClass,
+} from "@/app/rrhh/rrhh-ui";
 import { canWrite, requireContext } from "@/lib/auth";
 import { listAreasForFilter } from "@/lib/catalogs";
 import { formatDate, todayDate } from "@/lib/money";
-import { DECISIONES_CONTRATO, DECISION_CONTRATO_LABEL, ESTADOS_CONTRATO, ESTADO_CONTRATO_LABEL, TIPOS_CONTRATO, TIPO_CONTRATO_LABEL, type TipoContrato } from "@/lib/rrhh/constants";
+import {
+  DECISIONES_CONTRATO,
+  DECISION_CONTRATO_LABEL,
+  ESTADOS_CONTRATO,
+  ESTADO_CONTRATO_LABEL,
+  TIPOS_CONTRATO,
+  TIPO_CONTRATO_LABEL,
+  type TipoContrato,
+} from "@/lib/rrhh/constants";
 import { resumenContrato, type Semaforo } from "@/lib/rrhh/contratos";
 import { puedeVerDatosSensibles } from "@/lib/rrhh/permisos";
 import { listarContratos } from "@/lib/rrhh/queries";
-import { cardClass, controlClass, primaryButtonClass } from "@/lib/ui";
+import { cardClass, controlClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 import { firstParam as uno } from "@/lib/search-params";
+
+function Filtro({
+  name,
+  label,
+  children,
+}: {
+  name: string;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={name} className={rrhhFilterLabelClass}>{label}</label>
+      {children}
+    </div>
+  );
+}
 
 export default async function ContratosPage(props: PageProps<"/rrhh/contratos">) {
   const ctx = await requireContext("rrhh");
@@ -30,122 +64,128 @@ export default async function ContratosPage(props: PageProps<"/rrhh/contratos">)
     listAreasForFilter(ctx.company.id),
   ]);
   const hoy = todayDate();
+  const hayFiltros = Object.values(filtros).some(Boolean);
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Bandeja de contratos</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Semáforo de vencimientos (45/30/15/7 días), decisiones previas y control legal chileno.
-          </p>
-        </div>
-        {writable ? (
-          <Link href="/rrhh/contratos/nuevo" className={primaryButtonClass}>Nuevo contrato</Link>
-        ) : null}
-      </div>
+      <RrhhPageHead
+        code="BANDEJA / 01"
+        title="Bandeja de contratos"
+        description="Semáforo de vencimientos (45/30/15/7 días), decisiones previas y control legal chileno."
+        actions={writable ? <Link href="/rrhh/contratos/nuevo" className={primaryButtonClass}>Nuevo contrato</Link> : undefined}
+      />
 
-      <form method="GET" className={cardClass + " flex flex-wrap items-end gap-3 p-4"}>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="q" className="text-xs text-muted-foreground">Trabajador</label>
-          <input id="q" name="q" defaultValue={filtros.q} placeholder="Nombre o RUT" className={controlClass + " w-52"} />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="estado" className="text-xs text-muted-foreground">Estado</label>
-          <select id="estado" name="estado" defaultValue={filtros.estado ?? ""} className={controlClass + " w-44"}>
-            <option value="">Todos</option>
-            {ESTADOS_CONTRATO.map((v) => <option key={v} value={v}>{ESTADO_CONTRATO_LABEL[v]}</option>)}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="tipo" className="text-xs text-muted-foreground">Tipo</label>
-          <select id="tipo" name="tipo" defaultValue={filtros.tipo ?? ""} className={controlClass + " w-44"}>
-            <option value="">Todos</option>
-            {TIPOS_CONTRATO.map((v) => <option key={v} value={v}>{TIPO_CONTRATO_LABEL[v]}</option>)}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="decision" className="text-xs text-muted-foreground">Decisión</label>
-          <select id="decision" name="decision" defaultValue={filtros.decision ?? ""} className={controlClass + " w-44"}>
-            <option value="">Todas</option>
-            {DECISIONES_CONTRATO.map((v) => <option key={v} value={v}>{DECISION_CONTRATO_LABEL[v]}</option>)}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="area" className="text-xs text-muted-foreground">Área</label>
-          <select id="area" name="area" defaultValue={filtros.areaId ?? ""} className={controlClass + " w-40"}>
-            <option value="">Todas</option>
-            {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="desde" className="text-xs text-muted-foreground">Término desde</label>
-          <input id="desde" name="desde" type="date" defaultValue={filtros.desde ?? ""} className={controlClass} />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor="hasta" className="text-xs text-muted-foreground">Término hasta</label>
-          <input id="hasta" name="hasta" type="date" defaultValue={filtros.hasta ?? ""} className={controlClass} />
-        </div>
-        <button type="submit" className={primaryButtonClass}>Filtrar</button>
-      </form>
+      <section className={cardClass}>
+        <RrhhSectionHead code="FILTROS" title="Filtrar contratos" />
+        <form method="GET" className="flex flex-wrap items-end gap-3 p-5">
+          <Filtro name="q" label="Trabajador">
+            <input id="q" name="q" defaultValue={filtros.q} placeholder="Nombre o RUT" className={controlClass + " w-52"} />
+          </Filtro>
+          <Filtro name="estado" label="Estado">
+            <select id="estado" name="estado" defaultValue={filtros.estado ?? ""} className={controlClass + " w-44"}>
+              <option value="">Todos</option>
+              {ESTADOS_CONTRATO.map((v) => <option key={v} value={v}>{ESTADO_CONTRATO_LABEL[v]}</option>)}
+            </select>
+          </Filtro>
+          <Filtro name="tipo" label="Tipo">
+            <select id="tipo" name="tipo" defaultValue={filtros.tipo ?? ""} className={controlClass + " w-44"}>
+              <option value="">Todos</option>
+              {TIPOS_CONTRATO.map((v) => <option key={v} value={v}>{TIPO_CONTRATO_LABEL[v]}</option>)}
+            </select>
+          </Filtro>
+          <Filtro name="decision" label="Decisión">
+            <select id="decision" name="decision" defaultValue={filtros.decision ?? ""} className={controlClass + " w-44"}>
+              <option value="">Todas</option>
+              {DECISIONES_CONTRATO.map((v) => <option key={v} value={v}>{DECISION_CONTRATO_LABEL[v]}</option>)}
+            </select>
+          </Filtro>
+          <Filtro name="area" label="Área">
+            <select id="area" name="area" defaultValue={filtros.areaId ?? ""} className={controlClass + " w-40"}>
+              <option value="">Todas</option>
+              {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </Filtro>
+          <Filtro name="desde" label="Término desde">
+            <input id="desde" name="desde" type="date" defaultValue={filtros.desde ?? ""} className={controlClass} />
+          </Filtro>
+          <Filtro name="hasta" label="Término hasta">
+            <input id="hasta" name="hasta" type="date" defaultValue={filtros.hasta ?? ""} className={controlClass} />
+          </Filtro>
+          <div className="flex items-center gap-2">
+            <button type="submit" className={primaryButtonClass}>Filtrar</button>
+            {hayFiltros ? <Link href="/rrhh/contratos" className={secondaryButtonClass}>Limpiar</Link> : null}
+          </div>
+        </form>
+      </section>
 
       <section className={cardClass + " overflow-x-auto"}>
-        <table className="w-full text-sm">
-          <thead className="text-xs text-muted-foreground">
-            <tr className="border-b border-border">
-              <th className="px-4 py-2 text-left font-medium">Trabajador</th>
-              <th className="px-4 py-2 text-left font-medium">Tipo / N° renov.</th>
-              <th className="px-4 py-2 text-left font-medium">Inicio</th>
-              <th className="px-4 py-2 text-left font-medium">Término</th>
-              <th className="px-4 py-2 text-left font-medium">Semáforo</th>
-              <th className="px-4 py-2 text-left font-medium">Decisión</th>
-              <th className="px-4 py-2 text-left font-medium">Estado</th>
-              {sensible ? <th className="px-4 py-2 text-right font-medium">Sueldo base</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {contratos.length === 0 ? (
-              <tr><td colSpan={sensible ? 8 : 7} className="px-4 py-8 text-center text-muted-foreground">Sin contratos para estos filtros.</td></tr>
-            ) : contratos.map((c) => {
-              const r = resumenContrato({
-                tipo: c.tipo,
-                cargo: c.cargo,
-                fechaInicio: c.fechaInicio,
-                fechaTermino: c.fechaTermino,
-                estado: c.estado,
-                decision: c.decision,
-                nRenovacion: c.nRenovacion,
-                firmado: c.firmado,
-              }, hoy);
-              return (
-                <tr key={c.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-2">
-                    <Link href={`/rrhh/contratos/${c.id}`} className="font-medium text-primary hover:underline">
-                      {c.trabajador.name}
-                    </Link>
-                    <span className="block text-xs text-muted-foreground">{c.trabajador.area?.name ?? "Sin área"}</span>
-                  </td>
-                  <td className="px-4 py-2">
-                    {TIPO_CONTRATO_LABEL[c.tipo as TipoContrato] ?? c.tipo}
-                    <span className="ml-1 text-xs text-muted-foreground">· N°{c.nRenovacion}</span>
-                    {r.convierte ? <span className="ml-1 text-xs font-medium text-danger">· convierte</span> : null}
-                    {r.conversionPorVencimiento ? <span className="ml-1 text-xs font-medium text-danger">· &gt;30d vencido</span> : null}
-                  </td>
-                  <td className="px-4 py-2 tabular">{formatDate(c.fechaInicio)}</td>
-                  <td className="px-4 py-2 tabular">{c.fechaTermino ? formatDate(c.fechaTermino) : "—"}</td>
-                  <td className="px-4 py-2">
-                    <SemaforoBadge color={r.semaforo as Semaforo} texto={r.mensaje} />
-                    {r.alertaCritica ? <span className="ml-1 text-xs text-danger">!</span> : null}
-                    {r.sinFirma ? <span className="ml-1 text-xs text-danger">sin firma</span> : null}
-                  </td>
-                  <td className="px-4 py-2">{DECISION_CONTRATO_LABEL[c.decision] ?? c.decision}</td>
-                  <td className="px-4 py-2">{ESTADO_CONTRATO_LABEL[r.estado]}</td>
-                  {sensible ? <td className="px-4 py-2 text-right tabular">{c.sueldoBase != null ? `$${c.sueldoBase.toLocaleString("es-CL")}` : "—"}</td> : null}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <RrhhSectionHead
+          code="LISTADO"
+          title={`Contratos (${contratos.length})`}
+          description="Ordenados por fecha de término; los más urgentes primero."
+        />
+        {contratos.length === 0 ? (
+          <RrhhEmpty title="Sin contratos para estos filtros" hint="Prueba a limpiar los filtros o registra un nuevo contrato." />
+        ) : (
+          <table className="w-full">
+            <thead className="border-b border-border">
+              <tr>
+                <th className={rrhhThClass}>Trabajador</th>
+                <th className={rrhhThClass}>Tipo / N° renov.</th>
+                <th className={rrhhThClass}>Inicio</th>
+                <th className={rrhhThClass}>Término</th>
+                <th className={rrhhThClass}>Semáforo</th>
+                <th className={rrhhThClass}>Decisión</th>
+                <th className={rrhhThClass}>Estado</th>
+                {sensible ? <th className={rrhhThClass + " text-end"}>Sueldo base</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {contratos.map((c) => {
+                const r = resumenContrato({
+                  tipo: c.tipo,
+                  cargo: c.cargo,
+                  fechaInicio: c.fechaInicio,
+                  fechaTermino: c.fechaTermino,
+                  estado: c.estado,
+                  decision: c.decision,
+                  nRenovacion: c.nRenovacion,
+                  firmado: c.firmado,
+                }, hoy);
+                return (
+                  <tr key={c.id} className={rrhhRowClass}>
+                    <td className={rrhhTdClass}>
+                      <Link href={`/rrhh/contratos/${c.id}`} className="font-medium text-primary hover:underline">
+                        {c.trabajador.name}
+                      </Link>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">{c.trabajador.area?.name ?? "Sin área"}</span>
+                    </td>
+                    <td className={rrhhTdClass}>
+                      {TIPO_CONTRATO_LABEL[c.tipo as TipoContrato] ?? c.tipo}
+                      <span className="ms-1 font-mono text-xs text-muted-foreground">· N°{c.nRenovacion}</span>
+                      {r.convierte ? <span className="mt-0.5 block text-xs font-semibold text-danger">Convierte a indefinido</span> : null}
+                      {r.conversionPorVencimiento ? <span className="mt-0.5 block text-xs font-semibold text-danger">&gt;30 días vencido</span> : null}
+                    </td>
+                    <td className={rrhhTdClass + " tabular"}>{formatDate(c.fechaInicio)}</td>
+                    <td className={rrhhTdClass + " tabular"}>{c.fechaTermino ? formatDate(c.fechaTermino) : "Sin fecha fija"}</td>
+                    <td className={rrhhTdClass}>
+                      <SemaforoBadge color={r.semaforo as Semaforo} texto={r.mensaje} />
+                      {r.excedeMaximoLegal ? <span className="mt-1 block text-xs font-semibold text-danger">Excede máximo legal</span> : null}
+                      {r.sinFirma ? <span className="mt-1 block text-xs text-danger">Sin firma</span> : null}
+                    </td>
+                    <td className={rrhhTdClass}>{DECISION_CONTRATO_LABEL[c.decision] ?? c.decision}</td>
+                    <td className={rrhhTdClass}>{ESTADO_CONTRATO_LABEL[r.estado]}</td>
+                    {sensible ? (
+                      <td className={rrhhTdClass + " text-end tabular"}>
+                        {c.sueldoBase != null ? `$${c.sueldoBase.toLocaleString("es-CL")}` : "—"}
+                      </td>
+                    ) : null}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </section>
     </div>
   );

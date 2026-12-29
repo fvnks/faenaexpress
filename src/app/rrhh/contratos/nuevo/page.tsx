@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { RrhhPageHead } from "@/app/rrhh/rrhh-ui";
 import { ContratoForm } from "@/app/rrhh/contratos/nuevo/contrato-form";
 import { canWrite, requireContext } from "@/lib/auth";
 import { listarTrabajadores } from "@/lib/rrhh/queries";
@@ -17,8 +18,13 @@ export default async function NuevoContratoPage(props: PageProps<"/rrhh/contrato
     <div className="flex flex-col gap-6">
       <div>
         <Link href="/rrhh/contratos" className="text-sm text-muted-foreground hover:underline">← Volver a contratos</Link>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">Nuevo contrato</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Para renovar un contrato existente, ábrelo y usa «Renovar vinculado».</p>
+        <div className="mt-3">
+          <RrhhPageHead
+            code="ALTA / CONTRATO"
+            title="Nuevo contrato"
+            description="Para renovar un contrato existente, ábrelo y usa «Renovar vinculado»."
+          />
+        </div>
       </div>
       <ContratoForm
         trabajadores={trabajadores

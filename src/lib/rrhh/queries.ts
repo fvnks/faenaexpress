@@ -79,11 +79,17 @@ export async function listarContratos(companyId: string, filtros: FiltrosContrat
   return db.contrato.findMany({
     where: {
       companyId,
-      ...(q ? { trabajador: { OR: [{ name: q }, { rut: q }] } } : {}),
+      ...(q || filtros.areaId
+        ? {
+            trabajador: {
+              ...(q ? { OR: [{ name: q }, { rut: q }] } : {}),
+              ...(filtros.areaId ? { areaId: filtros.areaId } : {}),
+            },
+          }
+        : {}),
       ...(filtros.estado ? { estado: filtros.estado as EstadoContrato } : {}),
       ...(filtros.tipo ? { tipo: filtros.tipo as TipoContrato } : {}),
       ...(filtros.decision ? { decision: filtros.decision as DecisionContrato } : {}),
-      ...(filtros.areaId ? { trabajador: { areaId: filtros.areaId } } : {}),
       ...(desde || hasta ? { fechaTermino: { ...(desde ? { gte: desde } : {}), ...(hasta ? { lte: hasta } : {}) } } : {}),
     },
     include: {
@@ -193,7 +199,7 @@ export async function getDashboardRrhh(companyId: string, role?: Role) {
       include: { worker: { select: { id: true, name: true } } },
     }),
     db.worker.findMany({
-      where: { companyId, estado: { in: ["ACTIVO", "SUSPENDIDO"] } },
+      where: { companyId },
       select: {
         id: true,
         name: true,
@@ -287,8 +293,10 @@ export async function getDashboardRrhh(companyId: string, role?: Role) {
       estado: d.estadoCalculado,
     }));
 
+  const activos = trabajadores.filter((w) => w.estado === "ACTIVO");
+
   // Trabajadores activos sin contrato escrito y firmado vigente.
-  const activosSinFirma = trabajadores
+  const activosSinFirma = activos
     .filter((w) => {
       const vigentes = w.contratos.filter((c) => c.estado === "VIGENTE" || c.estado === "POR_VENCER");
       return vigentes.length === 0 || vigentes.every((c) => !c.firmado);
@@ -303,13 +311,14 @@ export async function getDashboardRrhh(companyId: string, role?: Role) {
     tiposPorTrabajador.set(doc.workerId, set);
   }
   let fichasIncompletas = 0;
-  for (const w of trabajadores) {
+  for (const w of activos) {
     const presentes = tiposPorTrabajador.get(w.id) ?? new Set<string>();
     if (DOCUMENTOS_OBLIGATORIOS.some((tipo) => !presentes.has(tipo))) fichasIncompletas += 1;
   }
 
   return {
-    totalTrabajadores: trabajadores.length,
+    totalTrabajadores: activos.length,
+    totalDotacion: trabajadores.length,
     totalContratos: contratos.length,
     porHito,
     vencidos,

@@ -27,7 +27,9 @@ export function RenovarContratoForm({
 
   return (
     <form action={action} className="flex flex-col gap-3">
-      {state?.error ? <p role="alert" className="text-sm text-danger">{state.error}</p> : null}
+      {state?.error ? (
+        <p role="alert" className="rounded-control border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">{state.error}</p>
+      ) : null}
       <p className="text-xs text-muted-foreground">
         Nueva renovación N°{nRenovacion + 1} · tipo {tipo}. Queda vinculada a este contrato y el anterior se marca como renovado.
       </p>
@@ -59,13 +61,13 @@ export function RenovarContratoForm({
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="firmado" value="true" /> Firmado</label>
+        <SubmitButton className={primaryButtonClass} pendingLabel="Renovando…">Renovar vinculado</SubmitButton>
         {convierte ? (
-          <label className="flex items-start gap-2 text-sm font-medium text-danger">
+          <label className="flex w-full items-start gap-2 rounded-control border border-danger/40 bg-danger-soft px-3 py-2 text-sm font-medium text-danger">
             <input type="checkbox" name="confirmarConversion" value="true" checked={confirmado} onChange={(e) => setConfirmado(e.target.checked)} required />
             Confirmo la conversión a indefinido por renovación N°2 (tercer contrato sucesivo, art. 159 CT)
           </label>
         ) : null}
-        <SubmitButton className={primaryButtonClass} pendingLabel="Renovando…">Renovar vinculado</SubmitButton>
       </div>
     </form>
   );
@@ -79,7 +81,9 @@ export function AnexoForm({ contratoId }: { contratoId: string }) {
 
   return (
     <form action={action} className="flex flex-col gap-3">
-      {state?.error ? <p role="alert" className="text-sm text-danger">{state.error}</p> : null}
+      {state?.error ? (
+        <p role="alert" className="rounded-control border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">{state.error}</p>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-3">
         <div className={fieldClass}>
           <label htmlFor="anexo-fecha" className={labelClass}>Fecha</label>

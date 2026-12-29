@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { crearAusenciaSimple, deleteAbsence } from "@/app/actions/rrhh";
+import { RrhhPageHead, RrhhSectionHead, rrhhFilterLabelClass } from "@/app/rrhh/rrhh-ui";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { canWrite, requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -36,18 +37,17 @@ export default async function AusenciasPage(props: PageProps<"/rrhh/ausencias">)
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Ausencias</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Licencias, vacaciones y permisos de los trabajadores de {ctx.company.name}.
-        </p>
-      </div>
+      <RrhhPageHead
+        code="NÓMINA / 01"
+        title="Ausencias"
+        description={`Licencias, vacaciones y permisos de los trabajadores de ${ctx.company.name}.`}
+      />
 
-      <section className={cardClass + " p-5"}>
-        <h2 className="font-semibold">Filtros</h2>
-        <form method="get" className="mt-4 flex flex-wrap items-end gap-3">
+      <section className={cardClass}>
+        <RrhhSectionHead code="FILTROS" title="Filtrar ausencias" />
+        <form method="get" className="flex flex-wrap items-end gap-3 p-5">
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-muted-foreground">Trabajador</label>
+            <label className={rrhhFilterLabelClass}>Trabajador</label>
             <select name="worker" defaultValue={workerId ?? ""} className={controlClass}>
               <option value="">Todos</option>
               {workers.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}

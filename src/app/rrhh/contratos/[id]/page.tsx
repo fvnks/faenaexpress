@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { registrarDecisionContrato } from "@/app/actions/rrhh-gestion";
 import { AnexoForm, RenovarContratoForm } from "@/app/rrhh/contratos/[id]/acciones-contrato";
-import { SemaforoBadge, EstadoBadge } from "@/app/rrhh/rrhh-ui";
+import { RrhhPageHead, RrhhSectionHead, SemaforoBadge, EstadoBadge } from "@/app/rrhh/rrhh-ui";
 import { canWrite, requireContext } from "@/lib/auth";
 import { formatDate, todayDate } from "@/lib/money";
 import {
@@ -68,8 +68,14 @@ export default async function ContratoDetallePage(props: PageProps<"/rrhh/contra
     <div className="flex flex-col gap-6">
       <div>
         <Link href="/rrhh/contratos" className="text-sm text-muted-foreground hover:underline">← Volver a la bandeja</Link>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">Contrato de {contrato.trabajador.name}</h1>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-3">
+          <RrhhPageHead
+            code="DETALLE / CONTRATO"
+            title={`Contrato de ${contrato.trabajador.name}`}
+            description={`${TIPO_CONTRATO_LABEL[contrato.tipo as TipoContrato] ?? contrato.tipo} · renovación N°${contrato.nRenovacion}`}
+          />
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
           <SemaforoBadge color={r.semaforo as Semaforo} texto={r.mensaje} />
           <EstadoBadge texto={ESTADO_CONTRATO_LABEL[r.estado]} critico={r.alertaCritica} />
           {r.excedeMaximoLegal ? <EstadoBadge texto="Excede máximo legal" critico /> : null}
@@ -84,9 +90,9 @@ export default async function ContratoDetallePage(props: PageProps<"/rrhh/contra
         </div>
       ) : null}
 
-      <section className={cardClass + " p-4"}>
-        <h2 className="font-semibold">Detalle del contrato</h2>
-        <dl className="mt-3 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+      <section className={cardClass}>
+        <RrhhSectionHead code="01 / DETALLE" title="Detalle del contrato" />
+        <dl className="grid gap-x-8 gap-y-2 p-5 sm:grid-cols-2">
           {filas.map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3 border-b border-border/60 py-1 text-sm">
               <dt className="text-muted-foreground">{k}</dt>
@@ -109,12 +115,13 @@ export default async function ContratoDetallePage(props: PageProps<"/rrhh/contra
       </section>
 
       {writable ? (
-        <section className={cardClass + " flex flex-col gap-3 p-4"}>
-          <h2 className="font-semibold">Decisión previa sobre el vencimiento</h2>
-          <p className="text-xs text-muted-foreground">
-            Registra la decisión antes de renovar, no renovar o convertir a indefinido. Queda en la bitácora.
-          </p>
-          <form action={registrarDecisionContrato} className="flex flex-wrap items-end gap-3">
+        <section className={cardClass}>
+          <RrhhSectionHead
+            code="02 / DECISIÓN"
+            title="Decisión previa sobre el vencimiento"
+            description="Registra la decisión antes de renovar, no renovar o convertir a indefinido. Queda en la bitácora."
+          />
+          <form action={registrarDecisionContrato} className="flex flex-wrap items-end gap-3 p-5">
             <input type="hidden" name="contratoId" value={contrato.id} />
             <div className={fieldClass}>
               <label htmlFor="decision" className={labelClass}>Decisión</label>
@@ -132,14 +139,15 @@ export default async function ContratoDetallePage(props: PageProps<"/rrhh/contra
       ) : null}
 
       {writable && ["PLAZO_FIJO", "TRANSITORIO", "PRACTICA"].includes(contrato.tipo) ? (
-        <section className={cardClass + " p-4"}>
-          <h2 className="font-semibold">Renovar vinculado</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {convierte
+        <section className={cardClass}>
+          <RrhhSectionHead
+            code="03 / RENOVACIÓN"
+            title="Renovar vinculado"
+            description={convierte
               ? "La próxima renovación será el tercer contrato sucesivo: requiere confirmación explícita de conversión a indefinido."
               : "Crea un contrato nuevo vinculado a este y marca el actual como renovado."}
-          </p>
-          <div className="mt-4">
+          />
+          <div className="p-5">
             <RenovarContratoForm
               contratoId={contrato.id}
               nRenovacion={contrato.nRenovacion}
@@ -151,10 +159,10 @@ export default async function ContratoDetallePage(props: PageProps<"/rrhh/contra
         </section>
       ) : null}
 
-      <section className={cardClass + " p-4"} id="anexos">
-        <h2 className="font-semibold">Anexos ({contrato.anexos.length})</h2>
+      <section className={cardClass} id="anexos">
+        <RrhhSectionHead code="04 / ANEXOS" title={`Anexos (${contrato.anexos.length})`} />
         {contrato.anexos.length > 0 ? (
-          <ul className="mt-3 divide-y divide-border">
+          <ul className="divide-y divide-border px-5">
             {contrato.anexos.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span>{formatDate(a.fecha)} · {a.motivo}</span>
@@ -164,19 +172,19 @@ export default async function ContratoDetallePage(props: PageProps<"/rrhh/contra
           </ul>
         ) : <p className="mt-2 text-sm text-muted-foreground">Sin anexos registrados.</p>}
         {writable ? (
-          <div className="mt-4 border-t border-border pt-4">
-            <h3 className="text-sm font-semibold">Registrar anexo</h3>
-            <div className="mt-3"><AnexoForm contratoId={contrato.id} /></div>
+          <div className="border-t border-border p-5">
+            <p className="kpi-label mb-3">Registrar anexo</p>
+            <AnexoForm contratoId={contrato.id} />
           </div>
         ) : null}
       </section>
 
-      <section className={cardClass + " p-4"}>
-        <h2 className="font-semibold">Bitácora del contrato</h2>
+      <section className={cardClass}>
+        <RrhhSectionHead code="05 / BITÁCORA" title="Bitácora del contrato" />
         {bitacora.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">Sin movimientos registrados.</p>
+          <p className="px-5 py-6 text-sm text-muted-foreground">Sin movimientos registrados.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-border text-sm">
+          <ul className="divide-y divide-border px-5 text-sm">
             {bitacora.map((b) => (
               <li key={b.id} className="flex justify-between gap-3 py-2">
                 <span><strong>{b.accion}</strong> · {b.usuarioNombre}</span>

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 
 import { crearTrabajador, type RrhhGestionState } from "@/app/actions/rrhh-gestion";
+import { RrhhSectionHead } from "@/app/rrhh/rrhh-ui";
 import { SubmitButton } from "@/components/submit-button";
 import {
   CAUSALES_EGRESO,
@@ -12,7 +13,7 @@ import {
   JORNADAS,
   MODALIDADES,
 } from "@/lib/rrhh/constants";
-import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass } from "@/lib/ui";
+import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 
 type Contacto = { nombre: string; relacion: string; telefono: string };
 type Opcion = { id: string; name: string };
@@ -127,19 +128,19 @@ export function TrabajadorForm({
   return (
     <form action={formAction} className="flex flex-col gap-4">
       {state?.error ? (
-        <p role="alert" className="rounded-control border border-danger/40 bg-danger-soft px-4 py-2 text-sm text-danger">
+        <p role="alert" className="rounded-control border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">
           {state.error}
         </p>
       ) : null}
       {state?.ok ? (
-        <p role="status" className="rounded-control border border-primary/30 bg-primary-soft px-4 py-2 text-sm">
+        <p role="status" className="rounded-control border border-success/40 bg-success-soft px-4 py-3 text-sm text-success">
           Ficha guardada correctamente.
         </p>
       ) : null}
 
-      <section className={cardClass + " flex flex-col gap-4 p-4"}>
-        <h2 className="font-semibold">Identificación y contacto</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className={cardClass}>
+        <RrhhSectionHead code="01 / IDENTIFICACIÓN" title="Identificación y contacto" />
+        <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
           <Input name="name" label="Nombre completo" required defaultValue={d("name")} />
           <Input name="rut" label="RUT (con dígito verificador)" required defaultValue={d("rut")} placeholder="12.345.678-9" />
           <Input name="legajo" label="Número de legajo" defaultValue={d("legajo")} />
@@ -152,34 +153,38 @@ export function TrabajadorForm({
           <Input name="commune" label="Comuna" defaultValue={d("commune")} />
         </div>
 
-        <h3 className="text-sm font-semibold">Contactos de emergencia (máximo 2)</h3>
-        <div className="flex flex-col gap-3">
-          {contactos.map((c, i) => (
-            <div key={i} className="grid gap-3 sm:grid-cols-3">
-              <Input name={`contacto-nombre-${i}`} label={`Nombre contacto ${i + 1}`} value={c.nombre} onChange={(v) => actualizar(i, "nombre", v)} />
-              <Input name={`contacto-relacion-${i}`} label="Relación" value={c.relacion} onChange={(v) => actualizar(i, "relacion", v)} />
-              <Input name={`contacto-telefono-${i}`} label="Teléfono" value={c.telefono} onChange={(v) => actualizar(i, "telefono", v)} />
+        <div className="border-t border-border px-5 py-4">
+          <p className="kpi-label">Contactos de emergencia (máximo 2)</p>
+          <div className="mt-3 flex flex-col gap-3">
+            {contactos.map((c, i) => (
+              <div key={i} className="grid gap-3 sm:grid-cols-3">
+                <Input name={`contacto-nombre-${i}`} label={`Nombre contacto ${i + 1}`} value={c.nombre} onChange={(v) => actualizar(i, "nombre", v)} />
+                <Input name={`contacto-relacion-${i}`} label="Relación" value={c.relacion} onChange={(v) => actualizar(i, "relacion", v)} />
+                <Input name={`contacto-telefono-${i}`} label="Teléfono" value={c.telefono} onChange={(v) => actualizar(i, "telefono", v)} />
+              </div>
+            ))}
+            <div className="flex gap-2">
+              {contactos.length < 2 ? (
+                <button type="button" onClick={() => setContactos((p) => [...p, { nombre: "", relacion: "", telefono: "" }])} className={secondaryButtonClass}>
+                  Agregar segundo contacto
+                </button>
+              ) : null}
+              {contactos.length > 1 ? (
+                <button type="button" onClick={() => setContactos((p) => p.slice(0, 1))} className="text-sm text-muted-foreground hover:underline">
+                  Quitar segundo contacto
+                </button>
+              ) : null}
             </div>
-          ))}
-          <div className="flex gap-2">
-            {contactos.length < 2 ? (
-              <button type="button" onClick={() => setContactos((p) => [...p, { nombre: "", relacion: "", telefono: "" }])} className={primaryButtonClass}>
-                Agregar segundo contacto
-              </button>
-            ) : null}
-            {contactos.length > 1 ? (
-              <button type="button" onClick={() => setContactos((p) => p.slice(0, 1))} className="text-sm text-muted-foreground hover:underline">
-                Quitar segundo contacto
-              </button>
-            ) : null}
           </div>
         </div>
-        <input type="hidden" name="emergencyContacts" value={JSON.stringify(validos)} />
+        <div className="px-5 pb-5">
+          <input type="hidden" name="emergencyContacts" value={JSON.stringify(validos)} />
+        </div>
       </section>
 
-      <section className={cardClass + " flex flex-col gap-4 p-4"}>
-        <h2 className="font-semibold">Datos laborales</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className={cardClass}>
+        <RrhhSectionHead code="02 / LABORAL" title="Datos laborales" />
+        <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
           <Input name="hireDate" label="Fecha de ingreso" type="date" defaultValue={d("hireDate")} />
           <Input name="position" label="Cargo" defaultValue={d("position")} />
           <Select name="areaId" label="Área" options={areas.map((a) => ({ value: a.id, label: a.name }))} defaultValue={d("areaId")} />
@@ -203,9 +208,9 @@ export function TrabajadorForm({
       </section>
 
       {sensible ? (
-        <section className={cardClass + " flex flex-col gap-4 p-4"}>
-          <h2 className="font-semibold">Previsión y datos bancarios <span className="text-xs font-normal text-muted-foreground">(datos sensibles)</span></h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <section className={cardClass}>
+          <RrhhSectionHead code="03 / SENSIBLES" title="Previsión y datos bancarios" description="Visibles solo para roles con acceso completo a RRHH." />
+          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
             <Input name="afp" label="AFP" defaultValue={d("afp")} />
             <Input name="healthPlan" label="Fonasa / Isapre" defaultValue={d("healthPlan")} />
             <Input name="bankName" label="Banco" defaultValue={d("bankName")} />
@@ -213,7 +218,7 @@ export function TrabajadorForm({
             <Input name="bankAccount" label="Número de cuenta" defaultValue={d("bankAccount")} />
             <Input name="baseAmount" label="Sueldo base (referencia)" type="number" defaultValue={d("baseAmount")} />
           </div>
-          <div className={fieldClass}>
+          <div className={fieldClass + " border-t border-border px-5 py-4"}>
             <label htmlFor="notes" className={labelClass}>Observaciones</label>
             <textarea id="notes" name="notes" rows={3} defaultValue={d("notes")} className={controlClass} />
           </div>

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 
 import { crearContrato, type RrhhGestionState } from "@/app/actions/rrhh-gestion";
+import { RrhhSectionHead } from "@/app/rrhh/rrhh-ui";
 import { SubmitButton } from "@/components/submit-button";
 import { DECISIONES_CONTRATO, DECISION_CONTRATO_LABEL, TIPOS_CONTRATO, TIPO_CONTRATO_LABEL } from "@/lib/rrhh/constants";
 import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass } from "@/lib/ui";
@@ -29,14 +30,14 @@ export function ContratoForm({ trabajadores }: { trabajadores: Opcion[] }) {
   return (
     <form action={action} className="flex flex-col gap-4">
       {state?.error ? (
-        <p role="alert" className="rounded-control border border-danger/40 bg-danger-soft px-4 py-2 text-sm text-danger">
+        <p role="alert" className="rounded-control border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">
           {state.error}
         </p>
       ) : null}
 
-      <section className={cardClass + " flex flex-col gap-4 p-4"}>
-        <h2 className="font-semibold">Partes y tipo de contrato</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className={cardClass}>
+        <RrhhSectionHead code="01 / CONTRATO" title="Partes y tipo de contrato" />
+        <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
           <div className={fieldClass}>
             <label htmlFor="trabajadorId" className={labelClass}>Trabajador</label>
             <select id="trabajadorId" name="trabajadorId" required defaultValue="" className={controlClass}>
@@ -77,11 +78,11 @@ export function ContratoForm({ trabajadores }: { trabajadores: Opcion[] }) {
             <input id="jornada" name="jornada" className={controlClass} placeholder="Completa / Parcial" />
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
           Indefinido y obra/faena no llevan fecha fija de término. Plazo fijo: máximo 1 año (2 años con cargo gerente o título profesional/técnico). Transitorio exige causal y período.
         </p>
         {convierte ? (
-          <div className="rounded-control border border-accent/40 bg-accent-soft p-3 text-sm">
+          <div className="mx-5 mb-5 rounded-control border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
             <label className="flex items-start gap-2">
               <input type="checkbox" name="confirmarConversion" value="true" className="mt-1" required />
               <span>
@@ -92,9 +93,9 @@ export function ContratoForm({ trabajadores }: { trabajadores: Opcion[] }) {
         ) : null}
       </section>
 
-      <section className={cardClass + " flex flex-col gap-4 p-4"}>
-        <h2 className="font-semibold">Condiciones económicas y cláusulas</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className={cardClass}>
+        <RrhhSectionHead code="02 / CONDICIONES" title="Condiciones económicas y cláusulas" />
+        <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
           <Input name="sueldoBase" label="Sueldo base (CLP)" type="number" />
           <Input name="gratificacion" label="Gratificación (CLP)" type="number" />
           <div className={fieldClass}>
@@ -116,17 +117,17 @@ export function ContratoForm({ trabajadores }: { trabajadores: Opcion[] }) {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="firmado" value="true" /> Firmado</label>
           </div>
         </div>
-        <div className={fieldClass}>
+        <div className={fieldClass + " px-5"}>
           <label htmlFor="file" className={labelClass}>Archivo firmado (opcional, máx. 8 MB)</label>
           <input id="file" name="file" type="file" className={controlClass} />
         </div>
-        <div className={fieldClass}>
+        <div className={fieldClass + " px-5 pb-5"}>
           <label htmlFor="observaciones" className={labelClass}>Observaciones</label>
           <textarea id="observaciones" name="observaciones" rows={3} className={controlClass} />
         </div>
       </section>
 
-      <div><SubmitButton className={primaryButtonClass} pendingLabel="Guardando…">Guardar contrato</SubmitButton></div>
+      <div className="flex justify-end"><SubmitButton className={primaryButtonClass} pendingLabel="Guardando…">Guardar contrato</SubmitButton></div>
     </form>
   );
 }

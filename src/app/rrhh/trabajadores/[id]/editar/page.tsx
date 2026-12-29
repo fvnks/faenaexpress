@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { actualizarTrabajador } from "@/app/actions/rrhh-gestion";
+import { RrhhPageHead } from "@/app/rrhh/rrhh-ui";
 import { TrabajadorForm, type TrabajadorDefaults } from "@/app/rrhh/trabajadores/nuevo/trabajador-form";
 import { canWrite, requireContext } from "@/lib/auth";
 import { listAreas } from "@/lib/catalogs";
@@ -70,8 +71,13 @@ export default async function EditarTrabajadorPage(props: PageProps<"/rrhh/traba
         <Link href={`/rrhh/trabajadores/${trabajador.id}`} className="text-sm text-muted-foreground hover:underline">
           ← Volver a la ficha
         </Link>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">Editar ficha de {trabajador.name}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Cada cambio queda registrado en la bitácora RRHH.</p>
+        <div className="mt-3">
+          <RrhhPageHead
+            code="EDICIÓN / TRABAJADOR"
+            title={`Editar ficha de ${trabajador.name}`}
+            description="Cada cambio queda registrado en la bitácora RRHH."
+          />
+        </div>
       </div>
       <TrabajadorForm
         areas={areas}
