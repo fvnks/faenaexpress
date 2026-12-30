@@ -39,7 +39,14 @@ export default async function TrabajadoresPage(props: PageProps<"/rrhh/trabajado
         code="BANDEJA / 02"
         title="Trabajadores"
         description="Ficha laboral, contratos y legajo documental."
-        actions={writable ? <Link href="/rrhh/trabajadores/nuevo" className={primaryButtonClass}>Nuevo trabajador</Link> : undefined}
+        actions={
+          writable ? (
+            <>
+              <Link href="/rrhh/importar" className={secondaryButtonClass}>Importar CSV</Link>
+              <Link href="/rrhh/trabajadores/nuevo" className={primaryButtonClass}>Nuevo trabajador</Link>
+            </>
+          ) : undefined
+        }
       />
 
       <section className={cardClass}>

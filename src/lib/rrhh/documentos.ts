@@ -16,6 +16,8 @@ export type DatosDocumento = {
   fechaVencimiento?: Date | null;
   tieneArchivo: boolean;
   vencimientoAlertDays?: number;
+  /** Estado almacenado: REEMPLAZADO se preserva tras una renovación. */
+  estadoActual?: string;
 };
 
 export function esTipoDocumento(value: string): value is TipoDocumento {
@@ -47,6 +49,7 @@ export function estadoAutomaticoDocumento(
   doc: DatosDocumento,
   hoy: Date = todayDate(),
 ): EstadoDocumento {
+  if (doc.estadoActual === "REEMPLAZADO") return "REEMPLAZADO";
   if (!doc.tieneArchivo) return "FALTANTE";
   const dias = diasParaVencerDocumento(doc.fechaVencimiento, hoy);
   if (dias == null) return "RECIBIDO";
@@ -58,7 +61,7 @@ export function estadoAutomaticoDocumento(
 export function semaforoDocumento(estado: EstadoDocumento): "VERDE" | "AMARILLO" | "ROJO" | "GRIS" {
   if (estado === "VENCIDO" || estado === "FALTANTE") return "ROJO";
   if (estado === "POR_VENCER") return "AMARILLO";
-  if (estado === "RECIBIDO") return "GRIS";
+  if (estado === "RECIBIDO" || estado === "REEMPLAZADO") return "GRIS";
   return "VERDE";
 }
 

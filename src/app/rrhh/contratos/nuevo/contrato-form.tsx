@@ -79,7 +79,7 @@ export function ContratoForm({ trabajadores }: { trabajadores: Opcion[] }) {
           </div>
         </div>
         <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
-          Indefinido y obra/faena no llevan fecha fija de término. Plazo fijo: máximo 1 año (2 años con cargo gerente o título profesional/técnico). Transitorio exige causal y período.
+          Indefinido y obra/faena no llevan fecha fija de término. Plazo fijo: máximo 1 año (2 años con cargo gerente/profesional/técnico o con documento «Título profesional / técnico» cargado en el legajo). Transitorio exige causal y período.
         </p>
         {convierte ? (
           <div className="mx-5 mb-5 rounded-control border border-danger/40 bg-danger-soft p-3 text-sm text-danger">

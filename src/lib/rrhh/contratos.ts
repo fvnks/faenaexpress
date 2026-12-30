@@ -198,7 +198,7 @@ export function validarContrato(
   if (excedeMaximoLegal(contrato)) {
     const limite = limiteLegalMeses(contrato);
     errores.push(
-      `El plazo excede el máximo legal de ${limite} mes(es) para este tipo de contrato.`,
+      `El plazo excede el máximo legal de ${limite} mes(es): se requiere cargo gerente/profesional/técnico o acreditar título profesional/técnico en el legajo.`,
     );
   }
 

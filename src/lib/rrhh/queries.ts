@@ -148,6 +148,7 @@ export async function listarDocumentos(companyId: string, filtros: FiltrosDocume
         fechaVencimiento: doc.fechaVencimiento,
         tieneArchivo: doc.sizeBytes > 0 && doc.fileName.length > 0,
         vencimientoAlertDays: alertDays,
+        estadoActual: doc.estado,
       },
       hoy,
     );
@@ -274,6 +275,7 @@ export async function getDashboardRrhh(companyId: string, role?: Role) {
         fechaVencimiento: doc.fechaVencimiento,
         tieneArchivo: doc.sizeBytes > 0 && doc.fileName.length > 0,
         vencimientoAlertDays: alertDays?.rrhhDocumentAlertDays ?? 30,
+        estadoActual: doc.estado,
       },
       hoy,
     ),

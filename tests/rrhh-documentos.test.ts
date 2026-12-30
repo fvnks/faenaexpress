@@ -18,6 +18,13 @@ test("estado automático de documentos", () => {
     "FALTANTE",
   );
   assert.equal(
+    estadoAutomaticoDocumento(
+      { tipo: "RUT", tieneArchivo: true, estadoActual: "REEMPLAZADO", fechaVencimiento: toDateOnly("2026-05-01") },
+      hoy,
+    ),
+    "REEMPLAZADO",
+  );
+  assert.equal(
     estadoAutomaticoDocumento({ tipo: "EXAMEN_PREOCUPACIONAL", tieneArchivo: true }, hoy),
     "RECIBIDO",
   );

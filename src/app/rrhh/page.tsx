@@ -14,7 +14,7 @@ import {
 } from "@/app/rrhh/rrhh-ui";
 import { canWrite, requireContext } from "@/lib/auth";
 import { formatDate } from "@/lib/money";
-import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass } from "@/lib/ui";
+import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 import {
   ALERTAS_CONTRATO_DIAS,
   TIPO_CONTRATO_LABEL,
@@ -91,12 +91,15 @@ export default async function RrhhDashboard(props: PageProps<"/rrhh">) {
         title="Panel de RRHH"
         description={`${ctx.company.name} · ${sensible ? "Acceso completo" : "Lectura limitada (datos sensibles ocultos)"}`}
         actions={
-          writable ? (
-            <>
-              <Link href="/rrhh/trabajadores/nuevo" className={primaryButtonClass}>Nuevo trabajador</Link>
-              <Link href="/rrhh/contratos/nuevo" className={primaryButtonClass}>Nuevo contrato</Link>
-            </>
-          ) : undefined
+          <>
+            <a href="/rrhh/export" className={secondaryButtonClass}>Exportar Excel</a>
+            {writable ? (
+              <>
+                <Link href="/rrhh/trabajadores/nuevo" className={primaryButtonClass}>Nuevo trabajador</Link>
+                <Link href="/rrhh/contratos/nuevo" className={primaryButtonClass}>Nuevo contrato</Link>
+              </>
+            ) : null}
+          </>
         }
       />
 

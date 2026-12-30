@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { configurarAlertaDocumental } from "@/app/actions/rrhh-gestion";
 import { DocumentoUploadForm } from "@/app/rrhh/documentos/documento-upload-form";
+import { RenovarDocumentoForm } from "@/app/rrhh/documentos/renovar-documento-form";
 import {
   RrhhEmpty,
   RrhhPageHead,
@@ -91,6 +92,7 @@ export default async function DocumentosPage(props: PageProps<"/rrhh/documentos"
                 <th className={rrhhThClass}>Estado</th>
                 <th className={rrhhThClass}>Responsable</th>
                 <th className={rrhhThClass}>Archivo</th>
+                {writable ? <th className={rrhhThClass}>Acciones</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -117,6 +119,21 @@ export default async function DocumentosPage(props: PageProps<"/rrhh/documentos"
                       </a>
                     ) : "—"}
                   </td>
+                  {writable ? (
+                    <td className={rrhhTdClass}>
+                      {d.estadoCalculado !== "REEMPLAZADO" ? (
+                        <RenovarDocumentoForm
+                          documentoId={d.id}
+                          workerId={d.workerId}
+                          titulo={d.titulo}
+                          tipo={d.tipo}
+                          obligatorio={d.obligatorio}
+                        />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Historial</span>
+                      )}
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

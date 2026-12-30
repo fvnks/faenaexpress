@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { eliminarDocumento, registrarEgreso } from "@/app/actions/rrhh-gestion";
 import { DocumentoUploadForm } from "@/app/rrhh/documentos/documento-upload-form";
+import { RenovarDocumentoForm } from "@/app/rrhh/documentos/renovar-documento-form";
 import {
   RrhhPageHead,
   RrhhSectionHead,
@@ -18,6 +19,7 @@ import {
   CAUSALES_EGRESO,
   CAUSAL_EGRESO_LABEL,
   ESTADO_CONTRATO_LABEL,
+  ESTADO_DOCUMENTO_LABEL,
   ESTADO_TRABAJADOR_LABEL,
   TIPO_CONTRATO_LABEL,
   TIPO_DOCUMENTO_LABEL,
@@ -220,7 +222,10 @@ export default async function TrabajadorFichaPage(props: PageProps<"/rrhh/trabaj
                     <span className="block text-xs text-muted-foreground">{d.titulo}</span>
                   </td>
                   <td className={rrhhTdClass + " tabular"}>{d.fechaVencimiento ? formatDate(d.fechaVencimiento) : "—"}</td>
-                  <td className={rrhhTdClass}><SemaforoBadge color={semaforoDocumento(d.estado)} texto={d.estado} /></td>
+                  <td className={rrhhTdClass}>
+                    <SemaforoBadge color={semaforoDocumento(d.estado)} texto={ESTADO_DOCUMENTO_LABEL[d.estado as keyof typeof ESTADO_DOCUMENTO_LABEL] ?? d.estado} />
+                    {d.description === "REEMPLAZADO" ? <span className="mt-1 block text-xs text-muted-foreground">Historial de renovación</span> : null}
+                  </td>
                   <td className={rrhhTdClass}>
                     {d.fileName ? (
                       <a href={`/rrhh/trabajadores/${trabajador.id}/documentos/${d.id}/download`} className="text-primary hover:underline">{d.fileName}</a>
@@ -228,11 +233,22 @@ export default async function TrabajadorFichaPage(props: PageProps<"/rrhh/trabaj
                   </td>
                   {writable ? (
                     <td className={rrhhTdClass + " text-end"}>
-                      <form action={eliminarDocumento}>
-                        <input type="hidden" name="docId" value={d.id} />
-                        <input type="hidden" name="workerId" value={trabajador.id} />
-                        <button type="submit" className="text-xs text-danger hover:underline">Eliminar</button>
-                      </form>
+                      <div className="flex flex-col items-end gap-2">
+                        {d.description !== "REEMPLAZADO" ? (
+                          <RenovarDocumentoForm
+                            documentoId={d.id}
+                            workerId={trabajador.id}
+                            titulo={d.titulo}
+                            tipo={d.tipo}
+                            obligatorio={d.obligatorio}
+                          />
+                        ) : null}
+                        <form action={eliminarDocumento}>
+                          <input type="hidden" name="docId" value={d.id} />
+                          <input type="hidden" name="workerId" value={trabajador.id} />
+                          <button type="submit" className="text-xs text-danger hover:underline">Eliminar</button>
+                        </form>
+                      </div>
                     </td>
                   ) : null}
                 </tr>

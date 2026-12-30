@@ -39,6 +39,7 @@ export default async function RrhhLayout({ children }: LayoutProps<"/rrhh">) {
       label: "Personas",
       items: [
         { href: "/rrhh/trabajadores", label: "Trabajadores", icon: "rrhh" },
+        { href: "/rrhh/importar", label: "Importar CSV", icon: "documentos" },
         { href: "/rrhh/contratos", label: "Bandeja de contratos", icon: "contratos", badge: contratosCriticos },
         { href: "/rrhh/documentos", label: "Bandeja de documentos", icon: "documentos", badge: documentosCriticos },
       ],

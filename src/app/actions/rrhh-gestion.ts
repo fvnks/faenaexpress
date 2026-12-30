@@ -28,10 +28,11 @@ import {
 import { estadoAutomaticoDocumento } from "@/lib/rrhh/documentos";
 import { calcularFiniquito, validarFiniquito, type FiniquitoInput } from "@/lib/rrhh/finiquito";
 import { generarFiniquitoPdf } from "@/lib/rrhh/finiquito-pdf";
+import { parsearCsvTrabajadores } from "@/lib/rrhh/importacion";
 import { formatRut, normalizeRut } from "@/lib/rut";
 import { contratoAnexoSchema, contratoSchema, documentoTrabajadorSchema, rrhhWorkerSchema } from "@/lib/rrhh/validation";
 
-export type RrhhGestionState = { error?: string; ok?: boolean } | undefined;
+export type RrhhGestionState = { error?: string; ok?: boolean; mensaje?: string } | undefined;
 
 const MAX_ARCHIVO = 8 * 1024 * 1024;
 
@@ -307,9 +308,21 @@ async function validarContratoEnDb(
     });
     if (!origen) return { error: "El contrato origen no pertenece a este trabajador." };
   }
+  const tituloProfesional = Boolean(
+    await db.documentoTrabajador.findFirst({
+      where: {
+        companyId: ctx.company.id,
+        workerId: d.trabajadorId,
+        tipo: "TITULO_PROFESIONAL",
+        estado: { in: ["RECIBIDO", "VIGENTE", "POR_VENCER"] },
+      },
+      select: { id: true },
+    }),
+  );
   const errores = validarContrato({
     tipo: d.tipo as TipoContrato,
     cargo: d.cargo ?? trabajador.position,
+    tituloProfesional,
     causalLegal: d.causalLegal,
     fechaInicio: d.fechaInicio,
     fechaTermino: d.fechaTermino,
@@ -868,6 +881,168 @@ export async function registrarFiniquito(formData: FormData): Promise<void> {
   setFlash("success", "Finiquito registrado y PDF adjunto al legajo", trabajador.name);
   revalidar();
   redirect(`/rrhh/trabajadores/${workerId}#legajo`);
+}
+
+// --- Renovación documental --------------------------------------------------
+
+/** Sustituye un documento: crea el nuevo y marca el anterior REEMPLAZADO. */
+export async function renovarDocumento(
+  _prev: RrhhGestionState,
+  formData: FormData,
+): Promise<RrhhGestionState> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) return { error: "No tienes permiso para gestionar RRHH." };
+
+  const documentoId = texto(formData.get("documentoId"));
+  const anterior = await db.documentoTrabajador.findFirst({
+    where: { id: documentoId, companyId: ctx.company.id },
+  });
+  if (!anterior) return { error: "Documento anterior no encontrado." };
+
+  const fd = clonarFormData(formData);
+  if (!fd.get("tipo")) fd.set("tipo", anterior.tipo);
+  if (!fd.get("obligatorio")) fd.set("obligatorio", anterior.obligatorio ? "true" : "false");
+  const parsed = documentoTrabajadorSchema.safeParse(Object.fromEntries(fd.entries()));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos del documento." };
+  const d = parsed.data;
+  if (d.workerId !== anterior.workerId) return { error: "El documento no pertenece a este trabajador." };
+
+  const archivo = await leerArchivo(formData);
+  if (!archivo.ok) return { error: archivo.error };
+  if (archivo.vacio) return { error: "Selecciona el archivo del documento renovado." };
+
+  const hoy = todayDate();
+  const estado = estadoAutomaticoDocumento(
+    {
+      tipo: d.tipo,
+      obligatorio: d.obligatorio,
+      fechaEmision: d.fechaEmision ?? hoy,
+      fechaVencimiento: d.fechaVencimiento,
+      tieneArchivo: true,
+      vencimientoAlertDays: ctx.company.rrhhDocumentAlertDays ?? 30,
+    },
+    hoy,
+  );
+
+  const datosNuevo = {
+    companyId: ctx.company.id,
+    workerId: d.workerId,
+    titulo: d.titulo,
+    tipo: d.tipo,
+    obligatorio: d.obligatorio,
+    fechaEmision: d.fechaEmision ?? hoy,
+    fechaVencimiento: d.fechaVencimiento ?? null,
+    estado,
+    responsableId: d.responsableId ?? ctx.user.id,
+    description: null,
+    fileName: archivo.nombre,
+    mimeType: archivo.mime,
+    sizeBytes: archivo.buffer.length,
+    fileData: archivo.buffer,
+    observaciones: d.observaciones ?? null,
+    uploadedById: ctx.user.id,
+  };
+
+  const creado = await db.$transaction(async (tx) => {
+    const nuevo = await tx.documentoTrabajador.create({ data: datosNuevo });
+    let obs: Record<string, unknown> = {};
+    try {
+      obs = anterior.observaciones ? (JSON.parse(anterior.observaciones) as Record<string, unknown>) : {};
+    } catch {
+      obs = {};
+    }
+    await tx.documentoTrabajador.update({
+      where: { id: anterior.id, companyId: ctx.company.id },
+      data: {
+        estado: "REEMPLAZADO",
+        description: "REEMPLAZADO",
+        observaciones: JSON.stringify({ ...obs, reemplazadoPor: nuevo.id, reemplazadoEn: hoy.toISOString().slice(0, 10) }),
+      },
+    });
+    await registrarBitacora(
+      ctx,
+      { entidad: "DocumentoTrabajador", entidadId: nuevo.id, accion: "DOCUMENTO" },
+      aJson({ ...anterior, fileData: undefined }),
+      { ...datosNuevo, fileData: undefined, reemplaza: anterior.id },
+      tx,
+    );
+    return nuevo;
+  });
+  setFlash("success", "Documento renovado", creado.titulo);
+  revalidar();
+  redirect(`/rrhh/trabajadores/${d.workerId}#legajo`);
+}
+
+// --- Importación masiva de trabajadores -------------------------------------
+
+export async function importarTrabajadores(
+  _prev: RrhhGestionState,
+  formData: FormData,
+): Promise<RrhhGestionState> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) return { error: "No tienes permiso para gestionar RRHH." };
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Selecciona un archivo CSV." };
+  if (file.size > 2 * 1024 * 1024) return { error: "El CSV supera 2 MB." };
+
+  const { filas, errores: erroresCsv } = parsearCsvTrabajadores(await file.text());
+  if (filas.length === 0) return { error: erroresCsv.join(" ") || "No hay filas válidas para importar." };
+
+  const companyId = ctx.company.id;
+  const [areas, existentes] = await Promise.all([
+    db.area.findMany({ where: { companyId }, select: { id: true, name: true } }),
+    db.worker.findMany({ where: { companyId }, select: { rut: true, name: true } }),
+  ]);
+  const areaPorNombre = new Map(areas.map((a) => [a.name.trim().toLowerCase(), a.id]));
+  const rutsExistentes = new Set(existentes.map((w) => w.rut ? normalizeRut(w.rut) : ""));
+  const nombresExistentes = new Set(existentes.map((w) => w.name.trim().toLowerCase()));
+
+  let creados = 0;
+  let omitidos = 0;
+  const errores = [...erroresCsv];
+
+  for (const fila of filas) {
+    if (rutsExistentes.has(normalizeRut(fila.rut)) || nombresExistentes.has(fila.name.toLowerCase())) {
+      omitidos += 1;
+      continue;
+    }
+    const datos = {
+      companyId,
+      name: fila.name,
+      rut: fila.rut,
+      legajo: fila.legajo ?? null,
+      position: fila.position ?? null,
+      areaId: fila.area ? (areaPorNombre.get(fila.area.trim().toLowerCase()) ?? null) : null,
+      email: fila.email ?? null,
+      phone: fila.phone ?? null,
+      hireDate: fila.hireDate ?? null,
+      baseAmount: fila.baseAmount ?? null,
+      estado: "ACTIVO",
+      active: true,
+    };
+    try {
+      await db.$transaction(async (tx) => {
+        const worker = await tx.worker.create({ data: datos });
+        await registrarBitacora(ctx, { entidad: "Worker", entidadId: worker.id, accion: "CREATE" }, undefined, datos, tx);
+      });
+      rutsExistentes.add(normalizeRut(fila.rut));
+      nombresExistentes.add(fila.name.toLowerCase());
+      creados += 1;
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+        omitidos += 1;
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  revalidar();
+  return {
+    ok: true,
+    mensaje: `Importación terminada: ${creados} creado(s), ${omitidos} omitido(s) por duplicado, ${errores.length} error(es).${errores.length ? ` ${errores.slice(0, 3).join(" ")}` : ""}`,
+  };
 }
 
 // --- Avisos por correo ------------------------------------------------------

@@ -2394,6 +2394,7 @@ enum EstadoDocumentoTrabajador {
   POR_VENCER
   VENCIDO
   RECIBIDO
+  REEMPLAZADO
 }
 
 // Contrato individual de un trabajador. `nRenovacion` = 0 para el contrato

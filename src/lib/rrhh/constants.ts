@@ -64,6 +64,7 @@ export const ESTADOS_DOCUMENTO = [
   "POR_VENCER",
   "VENCIDO",
   "RECIBIDO",
+  "REEMPLAZADO",
 ] as const;
 export type EstadoDocumento = (typeof ESTADOS_DOCUMENTO)[number];
 
@@ -73,6 +74,7 @@ export const ESTADO_DOCUMENTO_LABEL: Record<EstadoDocumento, string> = {
   POR_VENCER: "Por vencer",
   VENCIDO: "Vencido",
   RECIBIDO: "Recibido",
+  REEMPLAZADO: "Reemplazado",
 };
 
 // Tipos de documento del legajo. Se conservan las claves legacy (CONTRACT,
