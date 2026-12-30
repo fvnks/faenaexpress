@@ -12,7 +12,7 @@ import {
   rrhhThClass,
   type ColorSem,
 } from "@/app/rrhh/rrhh-ui";
-import { canWrite, requireContext } from "@/lib/auth";
+import { requireContext } from "@/lib/auth";
 import { formatDate } from "@/lib/money";
 import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 import {
@@ -23,7 +23,7 @@ import {
 } from "@/lib/rrhh/constants";
 import type { Semaforo } from "@/lib/rrhh/contratos";
 import { etiquetaEstadoDocumento, semaforoDocumento } from "@/lib/rrhh/documentos";
-import { puedeVerDatosSensibles } from "@/lib/rrhh/permisos";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { getDashboardRrhh } from "@/lib/rrhh/queries";
 
 const ICON = {
@@ -49,11 +49,12 @@ export default async function RrhhDashboard(props: PageProps<"/rrhh">) {
   const ctx = await requireContext("rrhh");
   const searchParams = await props.searchParams;
   const bloqueo = searchParams.bloqueo === "impersonacion";
-  const writable = canWrite(ctx, "rrhh");
-  const sensible = puedeVerDatosSensibles(ctx.role);
+  const alcance = await resolverAlcanceRrhh(ctx);
+  const writable = alcance.editable;
+  const sensible = alcance.sensible;
   let datos: Awaited<ReturnType<typeof getDashboardRrhh>>;
   try {
-    datos = await getDashboardRrhh(ctx.company.id, ctx.role);
+    datos = await getDashboardRrhh(ctx.company.id, ctx.role, alcance.workerIds);
   } catch (error) {
     console.error("[rrhh] no se pudo cargar el panel:", error);
     return (
@@ -89,7 +90,7 @@ export default async function RrhhDashboard(props: PageProps<"/rrhh">) {
       <RrhhPageHead
         code="PANEL"
         title="Panel de RRHH"
-        description={`${ctx.company.name} · ${sensible ? "Acceso completo" : "Lectura limitada (datos sensibles ocultos)"}`}
+        description={`${ctx.company.name} · ${sensible ? "Acceso completo" : ctx.role === "JEFATURA" ? `Lectura limitada a tu equipo (${alcance.workerIds?.length ?? 0} ficha(s))` : "Lectura limitada (datos sensibles ocultos)"}`}
         actions={
           <>
             <a href="/rrhh/export" className={secondaryButtonClass}>Exportar Excel</a>

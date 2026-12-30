@@ -3,9 +3,10 @@ import Link from "next/link";
 import { enviarAlertasRrhhAhora } from "@/app/actions/rrhh-gestion";
 import { RrhhPageHead, SemaforoBadge, type ColorSem } from "@/app/rrhh/rrhh-ui";
 import { Badge } from "@/components/ui/badge";
-import { canWrite, requireContext } from "@/lib/auth";
+import { requireContext } from "@/lib/auth";
 import { correoConfigurado } from "@/lib/email";
 import { listarAlertasRrhh } from "@/lib/rrhh/alertas";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { cardClass, primaryButtonClass } from "@/lib/ui";
 
 const COLOR = { CRITICO: "ROJO", ALERTA: "AMARILLO", AVISO: "VERDE" } as const;
@@ -14,10 +15,9 @@ const ETIQUETA = { CRITICO: "Crítica", ALERTA: "Alerta", AVISO: "Aviso" } as co
 
 export default async function RrhhNotificationsPage() {
   const ctx = await requireContext("rrhh");
-  const [alertas, writable] = await Promise.all([
-    listarAlertasRrhh(ctx.company.id, ctx.role),
-    Promise.resolve(canWrite(ctx, "rrhh")),
-  ]);
+  const alcance = await resolverAlcanceRrhh(ctx);
+  const alertas = await listarAlertasRrhh(ctx.company.id, ctx.role, alcance.workerIds);
+  const writable = alcance.editable;
   const smtp = correoConfigurado();
 
   return (

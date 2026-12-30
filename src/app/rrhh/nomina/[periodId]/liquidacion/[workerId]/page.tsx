@@ -4,11 +4,16 @@ import { db } from "@/lib/db";
 import { formatCLP, formatDate } from "@/lib/money";
 import { payrollStatusLabels } from "@/lib/payroll";
 import { RrhhPageHead } from "@/app/rrhh/rrhh-ui";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { cardClass } from "@/lib/ui";
 
 export default async function LiquidacionPage(props: PageProps<"/rrhh/nomina/[periodId]/liquidacion/[workerId]">) {
   const ctx = await requireContext("rrhh");
   const { periodId, workerId } = await props.params;
+  const alcance = await resolverAlcanceRrhh(ctx);
+  if (alcance.workerIds && !alcance.workerIds.includes(workerId)) {
+    return <p className="text-sm text-danger">No tienes acceso a esta liquidación.</p>;
+  }
   const period = await db.payrollPeriod.findFirst({ where: { id: periodId, companyId: ctx.company.id } });
   const entry = await db.payrollEntry.findFirst({
     where: { periodId, workerId, period: { companyId: ctx.company.id } },

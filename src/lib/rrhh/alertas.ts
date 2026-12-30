@@ -13,8 +13,8 @@ export type AlertaRrhh = {
   nivel: "CRITICO" | "ALERTA" | "AVISO";
 };
 
-export async function listarAlertasRrhh(companyId: string, role?: Role): Promise<AlertaRrhh[]> {
-  const datos = await getDashboardRrhh(companyId, role);
+export async function listarAlertasRrhh(companyId: string, role?: Role, workerIds?: string[] | null): Promise<AlertaRrhh[]> {
+  const datos = await getDashboardRrhh(companyId, role, workerIds);
   const alertas: AlertaRrhh[] = [];
 
   for (const c of datos.proximos) {

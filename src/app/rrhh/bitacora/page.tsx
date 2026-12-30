@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { requireContext } from "@/lib/auth";
-import { puedeVerDatosSensibles } from "@/lib/rrhh/permisos";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { listarBitacoraGlobal } from "@/lib/rrhh/queries";
 import { RrhhEmpty, RrhhPageHead, RrhhSectionHead, rrhhFilterLabelClass, rrhhRowClass, rrhhTdClass, rrhhThClass } from "@/app/rrhh/rrhh-ui";
 import { cardClass, controlClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
@@ -48,10 +48,9 @@ export default async function BitacoraPage(props: PageProps<"/rrhh/bitacora">) {
   const ctx = await requireContext("rrhh");
   const sp = await props.searchParams;
   const filtros = { q: uno(sp.q), entidad: uno(sp.entidad), accion: uno(sp.accion) };
-  const [filas, sensible] = await Promise.all([
-    listarBitacoraGlobal(ctx.company.id, filtros),
-    Promise.resolve(puedeVerDatosSensibles(ctx.role)),
-  ]);
+  const alcance = await resolverAlcanceRrhh(ctx);
+  const filas = await listarBitacoraGlobal(ctx.company.id, { ...filtros, workerIds: alcance.workerIds });
+  const sensible = alcance.sensible;
 
   return (
     <div className="flex flex-col gap-6">

@@ -10,9 +10,10 @@ import {
 } from "./constants";
 import { resumenContrato } from "./contratos";
 import { estadoAutomaticoDocumento } from "./documentos";
+import { whereAlcance } from "./alcance";
 import { ocultarSensibles } from "./permisos";
 
-export type FiltrosTrabajador = { q?: string; estado?: string; areaId?: string };
+export type FiltrosTrabajador = { q?: string; estado?: string; areaId?: string; workerIds?: string[] | null };
 export type FiltrosContrato = {
   q?: string;
   estado?: string;
@@ -21,12 +22,14 @@ export type FiltrosContrato = {
   desde?: string;
   hasta?: string;
   areaId?: string;
+  workerIds?: string[] | null;
 };
 export type FiltrosDocumento = {
   q?: string;
   tipo?: string;
   estado?: string;
   hasta?: string;
+  workerIds?: string[] | null;
 };
 
 function like(q?: string) {
@@ -41,6 +44,7 @@ export async function listarTrabajadores(companyId: string, filtros: FiltrosTrab
       ...(q ? { OR: [{ name: q }, { rut: q }, { legajo: q }, { position: q }] } : {}),
       ...(filtros.estado ? { estado: filtros.estado } : {}),
       ...(filtros.areaId ? { areaId: filtros.areaId } : {}),
+      ...whereAlcance(filtros.workerIds ?? null, "id"),
     },
     include: {
       area: { select: { id: true, name: true } },
@@ -55,9 +59,9 @@ export async function listarTrabajadores(companyId: string, filtros: FiltrosTrab
   });
 }
 
-export async function getTrabajador(companyId: string, id: string) {
+export async function getTrabajador(companyId: string, id: string, workerIds?: string[] | null) {
   return db.worker.findFirst({
-    where: { id, companyId },
+    where: { id, companyId, ...whereAlcance(workerIds ?? null, "id") },
     include: {
       area: { select: { id: true, name: true } },
       centroCosto: { select: { id: true, codigo: true, nombre: true } },
@@ -90,6 +94,7 @@ export async function listarContratos(companyId: string, filtros: FiltrosContrat
       ...(filtros.estado ? { estado: filtros.estado as EstadoContrato } : {}),
       ...(filtros.tipo ? { tipo: filtros.tipo as TipoContrato } : {}),
       ...(filtros.decision ? { decision: filtros.decision as DecisionContrato } : {}),
+      ...whereAlcance(filtros.workerIds ?? null, "trabajadorId"),
       ...(desde || hasta ? { fechaTermino: { ...(desde ? { gte: desde } : {}), ...(hasta ? { lte: hasta } : {}) } } : {}),
     },
     include: {
@@ -107,9 +112,9 @@ export async function listarContratos(companyId: string, filtros: FiltrosContrat
   });
 }
 
-export async function getContrato(companyId: string, id: string) {
+export async function getContrato(companyId: string, id: string, workerIds?: string[] | null) {
   return db.contrato.findFirst({
-    where: { id, companyId },
+    where: { id, companyId, ...whereAlcance(workerIds ?? null, "trabajadorId") },
     include: {
       trabajador: { select: { id: true, name: true, rut: true, position: true, areaId: true } },
       contratoOrigen: { select: { id: true, tipo: true, nRenovacion: true, fechaInicio: true, fechaTermino: true } },
@@ -130,6 +135,7 @@ export async function listarDocumentos(companyId: string, filtros: FiltrosDocume
       companyId,
       ...(q ? { OR: [{ titulo: q }, { worker: { name: q } }, { worker: { rut: q } }] } : {}),
       ...(filtros.tipo ? { tipo: filtros.tipo } : {}),
+      ...whereAlcance(filtros.workerIds ?? null, "workerId"),
       ...(filtros.hasta ? { fechaVencimiento: { lte: new Date(`${filtros.hasta}T00:00:00.000Z`) } } : {}),
     },
     include: {
@@ -157,27 +163,48 @@ export async function listarDocumentos(companyId: string, filtros: FiltrosDocume
   return filtros.estado ? filas.filter((f) => f.estadoCalculado === filtros.estado) : filas;
 }
 
-export async function getBitacora(companyId: string, entidadId?: string) {
+/** IDs de entidades RRHH pertenecientes al equipo para filtrar la bitácora. */
+async function idsEntidadesAlcance(companyId: string, workerIds: string[] | null) {
+  if (workerIds == null) return null;
+  const contratos = workerIds.length
+    ? await db.contrato.findMany({ where: { companyId, trabajadorId: { in: workerIds } }, select: { id: true } })
+    : [];
+  const anexos = contratos.length
+    ? await db.contratoAnexo.findMany({ where: { companyId, contratoId: { in: contratos.map((c) => c.id) } }, select: { id: true } })
+    : [];
+  const documentos = workerIds.length
+    ? await db.documentoTrabajador.findMany({ where: { companyId, workerId: { in: workerIds } }, select: { id: true } })
+    : [];
+  return {
+    entidadIds: [...workerIds, ...contratos.map((c) => c.id), ...anexos.map((a) => a.id), ...documentos.map((d) => d.id)],
+  };
+}
+
+export async function getBitacora(companyId: string, entidadId?: string, workerIds?: string[] | null) {
+  const entidades = await idsEntidadesAlcance(companyId, workerIds ?? null);
   return db.bitacoraRrhh.findMany({
     where: {
       companyId,
       ...(entidadId ? { entidadId } : {}),
+      ...(entidades ? { entidadId: { in: entidades.entidadIds } } : {}),
     },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
 }
 
-export type FiltrosBitacora = { q?: string; entidad?: string; accion?: string };
+export type FiltrosBitacora = { q?: string; entidad?: string; accion?: string; workerIds?: string[] | null };
 
 /** Bitácora global de RRHH (todas las entidades del dominio). */
 export async function listarBitacoraGlobal(companyId: string, filtros: FiltrosBitacora = {}) {
   const q = like(filtros.q);
+  const entidades = await idsEntidadesAlcance(companyId, filtros.workerIds ?? null);
   return db.bitacoraRrhh.findMany({
     where: {
       companyId,
       ...(filtros.entidad ? { entidad: filtros.entidad } : {}),
       ...(filtros.accion ? { accion: filtros.accion } : {}),
+      ...(entidades ? { entidadId: { in: entidades.entidadIds } } : {}),
       ...(q ? { OR: [{ usuarioNombre: q }, { entidad: q }, { entidadId: q }, { accion: q }] } : {}),
     },
     orderBy: { createdAt: "desc" },
@@ -186,21 +213,21 @@ export async function listarBitacoraGlobal(companyId: string, filtros: FiltrosBi
 }
 
 /** Dashboard completo del módulo RRHH: semáforos, alertas y bandejas críticas. */
-export async function getDashboardRrhh(companyId: string, role?: Role) {
+export async function getDashboardRrhh(companyId: string, role?: Role, workerIds?: string[] | null) {
   const hoy = todayDate();
   const [contratos, documentos, trabajadores, alertDays] = await Promise.all([
     db.contrato.findMany({
-      where: { companyId, estado: { in: ["VIGENTE", "POR_VENCER", "VENCIDO"] } },
+      where: { companyId, estado: { in: ["VIGENTE", "POR_VENCER", "VENCIDO"] }, ...whereAlcance(workerIds ?? null, "trabajadorId") },
       include: {
         trabajador: { select: { id: true, name: true, rut: true } },
       },
     }),
     db.documentoTrabajador.findMany({
-      where: { companyId },
+      where: { companyId, ...whereAlcance(workerIds ?? null, "workerId") },
       include: { worker: { select: { id: true, name: true } } },
     }),
     db.worker.findMany({
-      where: { companyId },
+      where: { companyId, ...whereAlcance(workerIds ?? null, "id") },
       select: {
         id: true,
         name: true,

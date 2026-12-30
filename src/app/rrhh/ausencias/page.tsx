@@ -2,8 +2,9 @@ import Link from "next/link";
 
 import { crearAusenciaSimple, deleteAbsence } from "@/app/actions/rrhh";
 import { RrhhPageHead, RrhhSectionHead, rrhhFilterLabelClass } from "@/app/rrhh/rrhh-ui";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { ConfirmSubmit } from "@/components/confirm-submit";
-import { canWrite, requireContext } from "@/lib/auth";
+import { requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, todayISO } from "@/lib/money";
 import { ABSENCE_STATUS_LABEL, ABSENCE_TYPE_LABEL } from "@/lib/rrhh/labels";
@@ -13,14 +14,15 @@ import { cardClass, controlClass } from "@/lib/ui";
 
 export default async function AusenciasPage(props: PageProps<"/rrhh/ausencias">) {
   const ctx = await requireContext("rrhh");
-  const writable = canWrite(ctx, "rrhh");
+  const alcance = await resolverAlcanceRrhh(ctx);
+  const writable = alcance.editable;
   const searchParams = await props.searchParams;
   const workerRaw = firstParam(searchParams.worker);
   const workerId = workerRaw || undefined;
 
   const [workers, absences] = await Promise.all([
     db.worker.findMany({
-      where: { companyId: ctx.company.id },
+      where: { companyId: ctx.company.id, ...(alcance.workerIds ? { id: { in: alcance.workerIds } } : {}) },
       orderBy: [{ active: "desc" }, { name: "asc" }],
       select: { id: true, name: true, active: true },
     }),
@@ -28,6 +30,7 @@ export default async function AusenciasPage(props: PageProps<"/rrhh/ausencias">)
       where: {
         companyId: ctx.company.id,
         ...(workerId ? { workerId } : {}),
+        ...(alcance.workerIds ? { workerId: { in: alcance.workerIds } } : {}),
       },
       include: { worker: { select: { id: true, name: true, active: true } } },
       orderBy: { startDate: "desc" },

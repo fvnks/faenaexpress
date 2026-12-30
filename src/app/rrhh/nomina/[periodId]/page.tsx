@@ -8,8 +8,9 @@ import {
   updatePayrollEntryAction,
 } from "@/app/actions/payroll";
 import { RrhhPageHead, RrhhSectionHead, rrhhThClass } from "@/app/rrhh/rrhh-ui";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { AmountBasis } from "@/components/amount-basis";
-import { canWrite, requireContext } from "@/lib/auth";
+import { requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { obrasImputables } from "@/lib/obra-imputacion";
 import { payrollStatusLabels } from "@/lib/payroll";
@@ -17,15 +18,19 @@ import { cardClass, secondaryButtonClass } from "@/lib/ui";
 
 export default async function PayrollPeriodPage(props: PageProps<"/rrhh/nomina/[periodId]">) {
   const ctx = await requireContext("rrhh");
-  const writable = canWrite(ctx, "rrhh");
   const { periodId } = await props.params;
   const searchParams = await props.searchParams;
   const pageError = typeof searchParams?.error === "string" ? searchParams.error : null;
 
+  const alcance = await resolverAlcanceRrhh(ctx);
   const [period, entries, company, obras] = await Promise.all([
     db.payrollPeriod.findFirst({ where: { id: periodId, companyId: ctx.company.id } }),
     db.payrollEntry.findMany({
-      where: { periodId, period: { companyId: ctx.company.id } },
+      where: {
+        periodId,
+        period: { companyId: ctx.company.id },
+        ...(alcance.workerIds ? { workerId: { in: alcance.workerIds } } : {}),
+      },
       orderBy: { worker: { name: "asc" } },
       include: { worker: { select: { id: true, name: true, baseAmount: true } } },
     }),
@@ -47,6 +52,7 @@ export default async function PayrollPeriodPage(props: PageProps<"/rrhh/nomina/[
     { gross: 0, deductions: 0, net: 0 },
   );
   const isClosed = period.status === "CLOSED";
+  const writable = alcance.editable;
   const num = (v: number) => v.toLocaleString("es-CL");
 
   return (

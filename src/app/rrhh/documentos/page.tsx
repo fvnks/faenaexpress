@@ -13,9 +13,10 @@ import {
   rrhhTdClass,
   rrhhThClass,
 } from "@/app/rrhh/rrhh-ui";
-import { canWrite, requireContext } from "@/lib/auth";
+import { requireContext } from "@/lib/auth";
 import { formatDate } from "@/lib/money";
 import { ESTADOS_DOCUMENTO, ESTADO_DOCUMENTO_LABEL, TIPOS_DOCUMENTO, TIPO_DOCUMENTO_LABEL } from "@/lib/rrhh/constants";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { semaforoDocumento } from "@/lib/rrhh/documentos";
 import { listarDocumentos, listarTrabajadores } from "@/lib/rrhh/queries";
 import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
@@ -25,10 +26,11 @@ export default async function DocumentosPage(props: PageProps<"/rrhh/documentos"
   const ctx = await requireContext("rrhh");
   const sp = await props.searchParams;
   const filtros = { q: uno(sp.q), tipo: uno(sp.tipo), estado: uno(sp.estado), hasta: uno(sp.hasta) };
-  const writable = canWrite(ctx, "rrhh");
+  const alcance = await resolverAlcanceRrhh(ctx);
+  const writable = alcance.editable;
   const [docs, trabajadores] = await Promise.all([
-    listarDocumentos(ctx.company.id, filtros),
-    listarTrabajadores(ctx.company.id),
+    listarDocumentos(ctx.company.id, { ...filtros, workerIds: alcance.workerIds }),
+    listarTrabajadores(ctx.company.id, { workerIds: alcance.workerIds }),
   ]);
   const alertDays = ctx.company.rrhhDocumentAlertDays ?? 30;
   const hayFiltros = Object.values(filtros).some(Boolean);

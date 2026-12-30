@@ -5,6 +5,7 @@ import { CompanySwitcher } from "@/components/company-switcher";
 import { ModuleSidebar, type ModuleNavGroup } from "@/components/module-sidebar";
 import { ModuleSwitcher } from "@/components/module-switcher";
 import { NotificationsBell } from "@/components/notifications-bell";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ToasterFlash } from "@/components/toaster-flash";
 import { requireContext, requireUser, visibleCompanies } from "@/lib/auth";
@@ -20,13 +21,14 @@ export default async function RrhhLayout({ children }: LayoutProps<"/rrhh">) {
   const ctx = await requireContext("rrhh");
 
   let alertas: Awaited<ReturnType<typeof listarAlertasRrhh>> = [];
-  const [modules, companies, flash] = await Promise.all([
+  const [modules, companies, flash, alcance] = await Promise.all([
     enabledModules(user.id),
     visibleCompanies(user),
     getFlash(),
+    resolverAlcanceRrhh(ctx),
   ]);
   try {
-    alertas = await listarAlertasRrhh(ctx.company.id, ctx.role);
+    alertas = await listarAlertasRrhh(ctx.company.id, ctx.role, alcance.workerIds);
   } catch (error) {
     console.error("[rrhh] no se pudieron cargar las alertas del layout:", error);
   }
@@ -54,6 +56,7 @@ export default async function RrhhLayout({ children }: LayoutProps<"/rrhh">) {
     {
       label: "Control",
       items: [
+        { href: "/rrhh/reportes", label: "Reportes", icon: "reportes" },
         { href: "/rrhh/bitacora", label: "Bitácora RRHH", icon: "documentos" },
       ],
     },
@@ -90,6 +93,11 @@ export default async function RrhhLayout({ children }: LayoutProps<"/rrhh">) {
             <NotificationsBell unread={alertas.length} href="/rrhh/notificaciones" />
           </div>
           <main className="catalog-grid min-w-0 flex-1 px-4 py-4 lg:px-8 lg:py-6 print:p-0 print:bg-none">
+            {alcance.sinVinculacion ? (
+              <div role="status" className="mb-4 rounded-control border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-foreground">
+                Tu usuario de jefatura no está vinculado a una ficha de trabajador. Pide a RRHH que asocie tu RUT o correo para ver a tu equipo.
+              </div>
+            ) : null}
             {children}
           </main>
         </div>

@@ -10,7 +10,7 @@ import {
   rrhhTdClass,
   rrhhThClass,
 } from "@/app/rrhh/rrhh-ui";
-import { canWrite, requireContext } from "@/lib/auth";
+import { requireContext } from "@/lib/auth";
 import { listAreasForFilter } from "@/lib/catalogs";
 import { formatDate, todayDate } from "@/lib/money";
 import {
@@ -23,7 +23,7 @@ import {
   type TipoContrato,
 } from "@/lib/rrhh/constants";
 import { resumenContrato, type Semaforo } from "@/lib/rrhh/contratos";
-import { puedeVerDatosSensibles } from "@/lib/rrhh/permisos";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { listarContratos } from "@/lib/rrhh/queries";
 import { cardClass, controlClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 import { firstParam as uno } from "@/lib/search-params";
@@ -57,10 +57,11 @@ export default async function ContratosPage(props: PageProps<"/rrhh/contratos">)
     hasta: uno(sp.hasta),
     areaId: uno(sp.area),
   };
-  const writable = canWrite(ctx, "rrhh");
-  const sensible = puedeVerDatosSensibles(ctx.role);
+  const alcance = await resolverAlcanceRrhh(ctx);
+  const writable = alcance.editable;
+  const sensible = alcance.sensible;
   const [contratos, areas] = await Promise.all([
-    listarContratos(ctx.company.id, filtros),
+    listarContratos(ctx.company.id, { ...filtros, workerIds: alcance.workerIds }),
     listAreasForFilter(ctx.company.id),
   ]);
   const hoy = todayDate();

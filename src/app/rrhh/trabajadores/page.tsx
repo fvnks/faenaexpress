@@ -10,11 +10,12 @@ import {
   rrhhTdClass,
   rrhhThClass,
 } from "@/app/rrhh/rrhh-ui";
-import { canWrite, requireContext } from "@/lib/auth";
+import { requireContext } from "@/lib/auth";
 import { listAreasForFilter } from "@/lib/catalogs";
 import { formatDate, todayDate } from "@/lib/money";
 import { ESTADO_TRABAJADOR_LABEL, type EstadoTrabajador } from "@/lib/rrhh/constants";
 import { resumenContrato, type Semaforo } from "@/lib/rrhh/contratos";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { listarTrabajadores } from "@/lib/rrhh/queries";
 import { cardClass, controlClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 import { firstParam as uno } from "@/lib/search-params";
@@ -25,9 +26,10 @@ export default async function TrabajadoresPage(props: PageProps<"/rrhh/trabajado
   const q = uno(sp.q);
   const estado = uno(sp.estado);
   const areaId = uno(sp.area);
-  const writable = canWrite(ctx, "rrhh");
+  const alcance = await resolverAlcanceRrhh(ctx);
+  const writable = alcance.editable;
   const [trabajadores, areas] = await Promise.all([
-    listarTrabajadores(ctx.company.id, { q, estado, areaId }),
+    listarTrabajadores(ctx.company.id, { q, estado, areaId, workerIds: alcance.workerIds }),
     listAreasForFilter(ctx.company.id),
   ]);
   const hoy = todayDate();

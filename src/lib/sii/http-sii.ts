@@ -443,14 +443,16 @@ export function formularioLoginSii(
   destination: string,
 ): URLSearchParams {
   const rut = Rut.parse(rutInput);
-  return new URLSearchParams({
-    rut: String(rut.body),
-    dv: rut.dv,
-    referencia: destination,
-    "411": "",
-    rutcntr: rut.formatted,
-    clave,
-  });
+  // Se agrega campo por campo: `"411"` es clave numérica y un objeto literal
+  // la ordenaría primero, rompiendo el orden real del formulario del SII.
+  const form = new URLSearchParams();
+  form.set("rut", String(rut.body));
+  form.set("dv", rut.dv);
+  form.set("referencia", destination);
+  form.set("411", "");
+  form.set("rutcntr", rut.formatted);
+  form.set("clave", clave);
+  return form;
 }
 
 /** Login real con Clave Tributaria por HTTP. UNA sola tentativa, sin reintentos

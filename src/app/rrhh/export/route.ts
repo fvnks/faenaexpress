@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { toDateOnly } from "@/lib/money";
 import { toWireDate } from "@/lib/normalize";
 import { listRemunerations, listWorkersWithTotals } from "@/lib/rrhh";
+import { resolverAlcanceRrhh, whereAlcance } from "@/lib/rrhh/alcance";
 import {
   DECISION_CONTRATO_LABEL,
   ESTADO_CONTRATO_LABEL,
@@ -20,7 +21,6 @@ import {
 } from "@/lib/rrhh/constants";
 import { estadoAutomaticoDocumento } from "@/lib/rrhh/documentos";
 import { remunerationTypeLabel } from "@/lib/rrhh/labels";
-import { puedeVerDatosSensibles } from "@/lib/rrhh/permisos";
 import { remunerationTypeValues } from "@/lib/rrhh/validation";
 import { formatRut } from "@/lib/rut";
 import { addStyledSheet, createWorkbook, xlsxResponse } from "@/lib/xlsx";
@@ -28,7 +28,9 @@ import { addStyledSheet, createWorkbook, xlsxResponse } from "@/lib/xlsx";
 /** Exportación completa del módulo RRHH de la empresa activa (Excel). */
 export async function GET(request: Request) {
   const ctx = await requireContext("rrhh");
-  const sensible = puedeVerDatosSensibles(ctx.role);
+  const alcance = await resolverAlcanceRrhh(ctx);
+  const sensible = alcance.sensible;
+  const wIds = alcance.workerIds;
   const url = new URL(request.url);
 
   const workerId = url.searchParams.get("worker") || undefined;
@@ -45,23 +47,23 @@ export async function GET(request: Request) {
   const companyId = ctx.company.id;
   const [workers, workersWithTotals, contratos, anexos, documentos, remunerations, bitacora] = await Promise.all([
     db.worker.findMany({
-      where: { companyId },
+      where: { companyId, ...whereAlcance(wIds, "id") },
       include: { area: { select: { name: true } }, centroCosto: { select: { nombre: true } } },
       orderBy: { name: "asc" },
     }),
     listWorkersWithTotals(companyId),
     db.contrato.findMany({
-      where: { companyId },
+      where: { companyId, ...whereAlcance(wIds, "trabajadorId") },
       include: { trabajador: { select: { name: true, rut: true } } },
       orderBy: [{ fechaInicio: "desc" }],
     }),
     db.contratoAnexo.findMany({
-      where: { companyId },
+      where: { companyId, ...(wIds ? { contrato: { trabajadorId: { in: wIds } } } : {}) },
       include: { contrato: { select: { trabajador: { select: { name: true } } } } },
       orderBy: { fecha: "desc" },
     }),
     db.documentoTrabajador.findMany({
-      where: { companyId },
+      where: { companyId, ...whereAlcance(wIds, "workerId") },
       include: { worker: { select: { name: true, rut: true } }, responsable: { select: { name: true } } },
       orderBy: [{ fechaVencimiento: "asc" }, { createdAt: "desc" }],
     }),
@@ -73,10 +75,17 @@ export async function GET(request: Request) {
       from: desdeIso ? toDateOnly(desdeIso) : undefined,
       to: hastaIso ? toDateOnly(hastaIso) : undefined,
     }),
-    db.bitacoraRrhh.findMany({ where: { companyId }, orderBy: { createdAt: "desc" }, take: 2000 }),
+    db.bitacoraRrhh.findMany({
+      where: { companyId, ...(wIds ? { entidadId: { in: wIds } } : {}) },
+      orderBy: { createdAt: "desc" },
+      take: 2000,
+    }),
   ]);
 
-  const totalesPorWorker = new Map(workersWithTotals.map((w) => [w.id, w]));
+  const totalesPorWorker = new Map(
+    workersWithTotals.filter((w) => wIds == null || wIds.includes(w.id)).map((w) => [w.id, w]),
+  );
+  const pagos = remunerations.filter((r) => wIds == null || wIds.includes(r.workerId));
   const hoy = new Date();
   const alertDays = ctx.company.rrhhDocumentAlertDays ?? 30;
   const workbook = createWorkbook("RRHH");
@@ -231,7 +240,7 @@ export async function GET(request: Request) {
 
   addStyledSheet(workbook, "Pagos", {
     title: `${ctx.company.name} - Pagos de remuneraciones`,
-    subtitle: `${remunerations.length} registro(s)`,
+    subtitle: `${pagos.length} registro(s)`,
     columns: [
       { header: "Fecha", width: 12, style: "text" },
       { header: "Trabajador", width: 26, style: "text" },
@@ -241,7 +250,7 @@ export async function GET(request: Request) {
       { header: "Pagado por", width: 18, style: "text" },
       { header: "Notas", width: 30, style: "text" },
     ],
-    rows: remunerations.map((row) => [
+    rows: pagos.map((row) => [
       csvDate(row.date),
       row.worker.name,
       remunerationTypeLabel(row.type),
@@ -250,7 +259,7 @@ export async function GET(request: Request) {
       row.paidBy.name,
       row.notes ?? "",
     ]),
-    totalRow: ["", "", "", "Total", remunerations.reduce((acc, r) => acc + r.amount, 0), "", ""],
+    totalRow: ["", "", "", "Total", pagos.reduce((acc, r) => acc + r.amount, 0), "", ""],
   });
 
   addStyledSheet(workbook, "Bitácora", {

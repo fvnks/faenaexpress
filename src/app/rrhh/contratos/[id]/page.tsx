@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { confirmarConversionIndefinido, registrarDecisionContrato } from "@/app/actions/rrhh-gestion";
 import { AnexoForm, RenovarContratoForm } from "@/app/rrhh/contratos/[id]/acciones-contrato";
 import { RrhhPageHead, RrhhSectionHead, SemaforoBadge, EstadoBadge } from "@/app/rrhh/rrhh-ui";
-import { canWrite, requireContext } from "@/lib/auth";
+import { requireContext } from "@/lib/auth";
 import { formatDate, todayDate } from "@/lib/money";
 import {
   DECISIONES_CONTRATO,
@@ -14,18 +14,19 @@ import {
   type TipoContrato,
 } from "@/lib/rrhh/constants";
 import { esRenovacionQueConvierte, resumenContrato, type Semaforo } from "@/lib/rrhh/contratos";
-import { puedeVerDatosSensibles } from "@/lib/rrhh/permisos";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { getBitacora, getContrato } from "@/lib/rrhh/queries";
 import { cardClass, controlClass, dangerButtonClass, fieldClass, labelClass, primaryButtonClass } from "@/lib/ui";
 
 export default async function ContratoDetallePage(props: PageProps<"/rrhh/contratos/[id]">) {
   const ctx = await requireContext("rrhh");
   const { id } = await props.params;
-  const contrato = await getContrato(ctx.company.id, id);
+  const alcance = await resolverAlcanceRrhh(ctx);
+  const contrato = await getContrato(ctx.company.id, id, alcance.workerIds);
   if (!contrato) notFound();
-  const writable = canWrite(ctx, "rrhh");
-  const sensible = puedeVerDatosSensibles(ctx.role);
-  const bitacora = await getBitacora(ctx.company.id, contrato.id);
+  const writable = alcance.editable;
+  const sensible = alcance.sensible;
+  const bitacora = await getBitacora(ctx.company.id, contrato.id, alcance.workerIds);
   const hoy = todayDate();
   const r = resumenContrato({
     tipo: contrato.tipo,

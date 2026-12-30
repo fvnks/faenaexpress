@@ -13,7 +13,7 @@ import {
   rrhhTdClass,
   rrhhThClass,
 } from "@/app/rrhh/rrhh-ui";
-import { canWrite, requireContext } from "@/lib/auth";
+import { requireContext } from "@/lib/auth";
 import { formatDate, todayDate } from "@/lib/money";
 import {
   CAUSALES_EGRESO,
@@ -29,7 +29,7 @@ import {
 import { resumenContrato, type Semaforo } from "@/lib/rrhh/contratos";
 import { semaforoDocumento } from "@/lib/rrhh/documentos";
 import { ABSENCE_STATUS_LABEL, ABSENCE_TYPE_LABEL } from "@/lib/rrhh/labels";
-import { puedeVerDatosSensibles } from "@/lib/rrhh/permisos";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { getBitacora, getTrabajador } from "@/lib/rrhh/queries";
 import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass } from "@/lib/ui";
 
@@ -38,14 +38,15 @@ type Contacto = { nombre?: string; relacion?: string; telefono?: string };
 export default async function TrabajadorFichaPage(props: PageProps<"/rrhh/trabajadores/[id]">) {
   const ctx = await requireContext("rrhh");
   const { id } = await props.params;
+  const alcance = await resolverAlcanceRrhh(ctx);
   const [trabajador, bitacora] = await Promise.all([
-    getTrabajador(ctx.company.id, id),
-    getBitacora(ctx.company.id, id),
+    getTrabajador(ctx.company.id, id, alcance.workerIds),
+    getBitacora(ctx.company.id, id, alcance.workerIds),
   ]);
   if (!trabajador) notFound();
 
-  const writable = canWrite(ctx, "rrhh");
-  const sensible = puedeVerDatosSensibles(ctx.role);
+  const writable = alcance.editable;
+  const sensible = alcance.sensible;
   const hoy = todayDate();
   const vigente = trabajador.contratos.find((c) => ["VIGENTE", "POR_VENCER", "VENCIDO"].includes(c.estado));
   const rVigente = vigente ? resumenContrato({
