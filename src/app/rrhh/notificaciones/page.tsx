@@ -1,10 +1,12 @@
 import Link from "next/link";
 
+import { enviarAlertasRrhhAhora } from "@/app/actions/rrhh-gestion";
 import { RrhhPageHead, SemaforoBadge, type ColorSem } from "@/app/rrhh/rrhh-ui";
 import { Badge } from "@/components/ui/badge";
-import { requireContext } from "@/lib/auth";
+import { canWrite, requireContext } from "@/lib/auth";
+import { correoConfigurado } from "@/lib/email";
 import { listarAlertasRrhh } from "@/lib/rrhh/alertas";
-import { cardClass } from "@/lib/ui";
+import { cardClass, primaryButtonClass } from "@/lib/ui";
 
 const COLOR = { CRITICO: "ROJO", ALERTA: "AMARILLO", AVISO: "VERDE" } as const;
 const VARIANT = { CRITICO: "danger", ALERTA: "warning", AVISO: "success" } as const;
@@ -12,7 +14,11 @@ const ETIQUETA = { CRITICO: "Crítica", ALERTA: "Alerta", AVISO: "Aviso" } as co
 
 export default async function RrhhNotificationsPage() {
   const ctx = await requireContext("rrhh");
-  const alertas = await listarAlertasRrhh(ctx.company.id, ctx.role);
+  const [alertas, writable] = await Promise.all([
+    listarAlertasRrhh(ctx.company.id, ctx.role),
+    Promise.resolve(canWrite(ctx, "rrhh")),
+  ]);
+  const smtp = correoConfigurado();
 
   return (
     <div className="flex flex-col gap-6">
@@ -20,7 +26,23 @@ export default async function RrhhNotificationsPage() {
         code="CONTROL / 02"
         title="Alertas de RRHH"
         description="Vencimientos de contratos (45/30/15/7 días), decisiones pendientes y documentación del legajo."
+        actions={
+          writable ? (
+            <form action={enviarAlertasRrhhAhora}>
+              <button type="submit" className={primaryButtonClass} disabled={!smtp}>
+                {smtp ? "Enviar recordatorios por correo" : "SMTP no configurado"}
+              </button>
+            </form>
+          ) : undefined
+        }
       />
+
+      {!smtp && writable ? (
+        <p className="rounded-control border border-accent/40 bg-accent-soft px-4 py-2 text-xs text-foreground">
+          Para habilitar los avisos por correo configura `SMTP_HOST` (y opcionalmente `ALERT_EMAIL_TO` para destinatarios adicionales).
+          También puedes programar `pnpm rrhh:alertas` como tarea diaria.
+        </p>
+      ) : null}
 
       {alertas.length === 0 ? (
         <div className={cardClass + " px-5 py-10 text-center text-sm text-muted-foreground"}>

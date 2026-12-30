@@ -16,7 +16,8 @@ export type BitacoraEntrance = {
     | "DocumentoTrabajador"
     | "Remuneration"
     | "Absence"
-    | "PayrollPeriod";
+    | "PayrollPeriod"
+    | "AlertaRrhh";
   entidadId: string;
   accion:
     | "CREATE"
@@ -26,7 +27,8 @@ export type BitacoraEntrance = {
     | "CONVERTIR"
     | "DECISION"
     | "EGRESO"
-    | "DOCUMENTO";
+    | "DOCUMENTO"
+    | "EMAIL";
 };
 
 /** Registra toda modificación del dominio RRHH dentro de la misma transacción. */

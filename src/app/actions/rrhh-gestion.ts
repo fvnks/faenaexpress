@@ -10,8 +10,10 @@ import { db } from "@/lib/db";
 import { setFlash } from "@/lib/flash";
 import { todayDate, toDateOnly } from "@/lib/money";
 import { partnerRutExists } from "@/lib/rrhh";
+import { enviarAlertasRrhh } from "@/lib/rrhh/alertas-email";
 import { aJson, registrarBitacora } from "@/lib/rrhh/bitacora";
 import {
+  CAUSAL_EGRESO_LABEL,
   DECISION_CONTRATO_LABEL,
   type DecisionContrato,
   type TipoContrato,
@@ -20,9 +22,12 @@ import {
   estadoAutomaticoContrato,
   esRenovacionQueConvierte,
   excedeMaximoLegal,
+  resumenContrato,
   validarContrato,
 } from "@/lib/rrhh/contratos";
 import { estadoAutomaticoDocumento } from "@/lib/rrhh/documentos";
+import { calcularFiniquito, validarFiniquito, type FiniquitoInput } from "@/lib/rrhh/finiquito";
+import { generarFiniquitoPdf } from "@/lib/rrhh/finiquito-pdf";
 import { formatRut, normalizeRut } from "@/lib/rut";
 import { contratoAnexoSchema, contratoSchema, documentoTrabajadorSchema, rrhhWorkerSchema } from "@/lib/rrhh/validation";
 
@@ -661,4 +666,222 @@ export async function configurarAlertaDocumental(formData: FormData): Promise<vo
   setFlash("success", "Alerta documental actualizada");
   revalidar();
   redirect("/rrhh/documentos");
+}
+
+// --- Conversión formal a indefinido -----------------------------------------
+
+/** Crea el contrato indefinido derivado (renovación N°2 o >30 días vencido). */
+export async function confirmarConversionIndefinido(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+
+  const id = texto(formData.get("contratoId"));
+  const anterior = await db.contrato.findFirst({
+    where: { id, companyId: ctx.company.id },
+    include: { trabajador: { select: { id: true, name: true, position: true, contratos: { select: { tipo: true, nRenovacion: true, estado: true } } } } },
+  });
+  if (!anterior) redirect("/rrhh?error=no-encontrado");
+  if (["CONVERTIDO_INDEFINIDO", "TERMINADO", "CANCELADO", "RENOVADO"].includes(anterior.estado)) {
+    redirect(`/rrhh/contratos/${id}?error=ya-cerrado`);
+  }
+  const r = resumenContrato(
+    {
+      tipo: anterior.tipo,
+      cargo: anterior.cargo,
+      fechaInicio: anterior.fechaInicio,
+      fechaTermino: anterior.fechaTermino,
+      estado: anterior.estado,
+      decision: anterior.decision,
+      nRenovacion: anterior.nRenovacion,
+      firmado: anterior.firmado,
+    },
+    todayDate(),
+  );
+  const motivo = r.convierte
+    ? "Conversión legal por renovación N°2 (tercer contrato sucesivo, art. 159 CT)."
+    : r.conversionPorVencimiento
+      ? "Conversión legal por continuación de servicios >30 días tras el vencimiento con conocimiento del empleador (art. 159 CT)."
+      : "Conversión acordada a contrato indefinido.";
+  const nRenovacion = r.convierte ? anterior.nRenovacion + 1 : anterior.nRenovacion;
+  const hoy = todayDate();
+
+  const datos = {
+    companyId: ctx.company.id,
+    trabajadorId: anterior.trabajadorId,
+    tipo: "INDEFINIDO" as TipoContrato,
+    causalLegal: null,
+    fechaFirma: hoy,
+    fechaInicio: hoy,
+    fechaTermino: null,
+    nRenovacion,
+    contratoOrigenId: anterior.id,
+    estado: "VIGENTE" as const,
+    excedeMaximoLegal: false,
+    conversionIndefinido: true,
+    conversionMotivo: motivo,
+    decision: "CONVERTIR_INDEFINIDO" as DecisionContrato,
+    decisionResponsableId: ctx.user.id,
+    decisionFecha: hoy,
+    decisionNota: texto(formData.get("nota")) || null,
+    sueldoBase: anterior.sueldoBase,
+    gratificacion: anterior.gratificacion,
+    asignaciones: anterior.asignaciones ?? Prisma.DbNull,
+    cargo: anterior.cargo ?? anterior.trabajador.position,
+    jornada: anterior.jornada,
+    clausulasCriticas: anterior.clausulasCriticas ?? Prisma.DbNull,
+    escrito: anterior.escrito,
+    firmado: anterior.firmado,
+    observaciones: `Convertido desde contrato ${anterior.tipo} (N°${anterior.nRenovacion}).`,
+  };
+
+  const creado = await db.$transaction(async (tx) => {
+    const nuevo = await tx.contrato.create({ data: datos });
+    await tx.contrato.update({
+      where: { id: anterior.id, companyId: ctx.company.id },
+      data: { estado: "CONVERTIDO_INDEFINIDO", decision: "CONVERTIR_INDEFINIDO", decisionResponsableId: ctx.user.id, decisionFecha: hoy },
+    });
+    await registrarBitacora(ctx, { entidad: "Contrato", entidadId: nuevo.id, accion: "CONVERTIR" }, aJson(anterior), datos, tx);
+    await registrarBitacora(ctx, { entidad: "Contrato", entidadId: anterior.id, accion: "CONVERTIR" }, aJson(anterior), { estado: "CONVERTIDO_INDEFINIDO", motivo }, tx);
+    return nuevo;
+  });
+  await recordAudit(ctx, {
+    action: "CREATE",
+    entityType: "Contrato",
+    entityId: creado.id,
+    summary: `Confirmó conversión a indefinido de «${anterior.trabajador.name}».`,
+  });
+  setFlash("success", "Conversión a indefinido registrada", anterior.trabajador.name);
+  revalidar();
+  redirect(`/rrhh/contratos/${creado.id}`);
+}
+
+// --- Finiquito calculado y PDF ----------------------------------------------
+
+function numeroCampo(formData: FormData, clave: string, def = 0): number {
+  const crudo = texto(formData.get(clave)).replace(",", ".");
+  const valor = Number(crudo === "" ? def : crudo);
+  return Number.isFinite(valor) ? valor : def;
+}
+
+/** Calcula el finiquito, adjunta el PDF al legajo y cierra contratos/estado. */
+export async function registrarFiniquito(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+
+  const workerId = texto(formData.get("workerId"));
+  const fecha = toDateOnly(texto(formData.get("fecha")) || todayDate().toISOString().slice(0, 10));
+  const input: FiniquitoInput = {
+    ultimoSueldo: numeroCampo(formData, "ultimoSueldo"),
+    gratificacion: numeroCampo(formData, "gratificacion"),
+    diasTrabajadosMes: numeroCampo(formData, "diasTrabajadosMes"),
+    diasVacacionesPendientes: numeroCampo(formData, "diasVacacionesPendientes"),
+    mesesAguinaldo: numeroCampo(formData, "mesesAguinaldo"),
+    aniosServicio: numeroCampo(formData, "aniosServicio"),
+    causal: texto(formData.get("causal")),
+    avisoPrevioFaltante: formData.get("avisoPrevioFaltante") === "true" || formData.get("avisoPrevioFaltante") === "on",
+    otrosDescuentos: numeroCampo(formData, "otrosDescuentos"),
+    afpRate: ctx.company.afpRate,
+    healthRate: ctx.company.healthRate,
+    unemploymentRate: ctx.company.unemploymentRate,
+  };
+  const errores = validarFiniquito(input);
+  if (errores.length) redirect(`/rrhh/trabajadores/${workerId}/finiquito?error=${encodeURIComponent(errores[0])}`);
+
+  const [trabajador, contratos] = await Promise.all([
+    db.worker.findFirst({ where: { id: workerId, companyId: ctx.company.id } }),
+    db.contrato.findMany({ where: { companyId: ctx.company.id, trabajadorId: workerId, estado: { in: ["VIGENTE", "POR_VENCER", "VENCIDO"] } }, select: { id: true } }),
+  ]);
+  if (!trabajador) redirect("/rrhh?error=no-encontrado");
+
+  const calculo = calcularFiniquito(input);
+  const pdf = await generarFiniquitoPdf({
+    empresa: {
+      name: ctx.company.name,
+      rut: ctx.company.rut,
+      address: ctx.company.address,
+      commune: ctx.company.commune,
+    },
+    trabajador: {
+      name: trabajador.name,
+      rut: trabajador.rut,
+      position: trabajador.position,
+      hireDate: trabajador.hireDate,
+    },
+    fecha,
+    input,
+    calculo,
+    responsable: ctx.user.name,
+  });
+
+  const resumen = {
+    fecha: fecha.toISOString().slice(0, 10),
+    causal: input.causal,
+    causalLabel: CAUSAL_EGRESO_LABEL[input.causal as keyof typeof CAUSAL_EGRESO_LABEL] ?? input.causal,
+    ...calculo,
+  };
+  const nombreArchivo = `finiquito-${fecha.toISOString().slice(0, 10)}.pdf`;
+
+  await db.$transaction(async (tx) => {
+    await tx.documentoTrabajador.create({
+      data: {
+        companyId: ctx.company.id,
+        workerId,
+        titulo: `Finiquito ${fecha.toISOString().slice(0, 10)}`,
+        tipo: "FINIQUITO",
+        obligatorio: true,
+        fechaEmision: fecha,
+        estado: "RECIBIDO",
+        responsableId: ctx.user.id,
+        fileName: nombreArchivo,
+        mimeType: "application/pdf",
+        sizeBytes: pdf.length,
+        fileData: new Uint8Array(pdf),
+        observaciones: JSON.stringify(resumen),
+        uploadedById: ctx.user.id,
+      },
+    });
+    await tx.worker.update({
+      where: { id: workerId, companyId: ctx.company.id },
+      data: {
+        estado: "EGRESADO",
+        active: false,
+        terminationDate: fecha,
+        terminationCause: input.causal,
+        notes: texto(formData.get("nota")) || trabajador.notes,
+      },
+    });
+    if (contratos.length > 0) {
+      await tx.contrato.updateMany({
+        where: { id: { in: contratos.map((c) => c.id) }, companyId: ctx.company.id },
+        data: { estado: "TERMINADO", decision: "NO_RENOVAR", decisionFecha: fecha, decisionResponsableId: ctx.user.id },
+      });
+    }
+    await registrarBitacora(ctx, { entidad: "Worker", entidadId: workerId, accion: "EGRESO" }, { ...trabajador, fileData: undefined }, resumen, tx);
+  });
+
+  await recordAudit(ctx, {
+    action: "CREATE",
+    entityType: "DocumentoTrabajador",
+    entityId: workerId,
+    summary: `Registró finiquito de «${trabajador.name}» por $${calculo.totalAPagar.toLocaleString("es-CL")}.`,
+  });
+  setFlash("success", "Finiquito registrado y PDF adjunto al legajo", trabajador.name);
+  revalidar();
+  redirect(`/rrhh/trabajadores/${workerId}#legajo`);
+}
+
+// --- Avisos por correo ------------------------------------------------------
+
+export async function enviarAlertasRrhhAhora(): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+  const resultado = await enviarAlertasRrhh(ctx.company.id, { forzar: true });
+  setFlash(
+    resultado.enviado ? "success" : "error",
+    resultado.enviado
+      ? `Alertas enviadas a ${resultado.destinatarios.length} destinatario(s)`
+      : `No se enviaron alertas: ${resultado.motivo ?? "sin datos"}`,
+  );
+  revalidar();
+  redirect("/rrhh/notificaciones");
 }

@@ -102,7 +102,10 @@ export default async function TrabajadorFichaPage(props: PageProps<"/rrhh/trabaj
                 <>
                   <Link href={`/rrhh/trabajadores/${trabajador.id}/editar`} className={primaryButtonClass}>Editar ficha</Link>
                   {trabajador.estado !== "EGRESADO" ? (
-                    <Link href={`/rrhh/contratos/nuevo?trabajadorId=${trabajador.id}`} className={primaryButtonClass}>Nuevo contrato</Link>
+                    <>
+                      <Link href={`/rrhh/contratos/nuevo?trabajadorId=${trabajador.id}`} className={primaryButtonClass}>Nuevo contrato</Link>
+                      <Link href={`/rrhh/trabajadores/${trabajador.id}/finiquito`} className={primaryButtonClass}>Registrar finiquito</Link>
+                    </>
                   ) : null}
                 </>
               ) : undefined
@@ -258,8 +261,8 @@ export default async function TrabajadorFichaPage(props: PageProps<"/rrhh/trabaj
         <section className={cardClass}>
           <RrhhSectionHead
             code="06 / EGRESO"
-            title="Registrar finiquito / egreso"
-            description="Cierra los contratos vigentes y marca al trabajador como egresado. Queda en la bitácora."
+            title="Egreso rápido (sin finiquito)"
+            description="Registra fecha y causal de egreso sin cálculo de haberes. Para un finiquito completo con PDF usa el botón «Registrar finiquito»."
           />
           <form action={registrarEgreso} className="flex flex-wrap items-end gap-3 p-5">
             <input type="hidden" name="workerId" value={trabajador.id} />

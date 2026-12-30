@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { registrarDecisionContrato } from "@/app/actions/rrhh-gestion";
+import { confirmarConversionIndefinido, registrarDecisionContrato } from "@/app/actions/rrhh-gestion";
 import { AnexoForm, RenovarContratoForm } from "@/app/rrhh/contratos/[id]/acciones-contrato";
 import { RrhhPageHead, RrhhSectionHead, SemaforoBadge, EstadoBadge } from "@/app/rrhh/rrhh-ui";
 import { canWrite, requireContext } from "@/lib/auth";
@@ -16,7 +16,7 @@ import {
 import { esRenovacionQueConvierte, resumenContrato, type Semaforo } from "@/lib/rrhh/contratos";
 import { puedeVerDatosSensibles } from "@/lib/rrhh/permisos";
 import { getBitacora, getContrato } from "@/lib/rrhh/queries";
-import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass } from "@/lib/ui";
+import { cardClass, controlClass, dangerButtonClass, fieldClass, labelClass, primaryButtonClass } from "@/lib/ui";
 
 export default async function ContratoDetallePage(props: PageProps<"/rrhh/contratos/[id]">) {
   const ctx = await requireContext("rrhh");
@@ -156,6 +156,26 @@ export default async function ContratoDetallePage(props: PageProps<"/rrhh/contra
               fechaSugerida={fechaSugerida}
             />
           </div>
+        </section>
+      ) : null}
+
+      {writable && (r.convierte || r.conversionPorVencimiento) && !["CONVERTIDO_INDEFINIDO", "TERMINADO", "CANCELADO"].includes(r.estado) ? (
+        <section className={cardClass}>
+          <RrhhSectionHead
+            code="06 / CONVERSIÓN"
+            title="Formalizar conversión a indefinido"
+            description={r.convierte
+              ? "Renovación N°2 (tercer contrato sucesivo): el art. 159 CT dispone la conversión a indefinido."
+              : "Más de 30 días después del vencimiento con conocimiento del empleador: procede la conversión a indefinido."}
+          />
+          <form action={confirmarConversionIndefinido} className="flex flex-wrap items-end gap-3 p-5">
+            <input type="hidden" name="contratoId" value={contrato.id} />
+            <div className={fieldClass + " min-w-56 flex-1"}>
+              <label htmlFor="conversion-nota" className={labelClass}>Nota de conversión (opcional)</label>
+              <input id="conversion-nota" name="nota" className={controlClass} placeholder="Antecedentes de la decisión" />
+            </div>
+            <button type="submit" className={dangerButtonClass}>Confirmar conversión a indefinido</button>
+          </form>
         </section>
       ) : null}
 
