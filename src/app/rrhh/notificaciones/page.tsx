@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { enviarAlertasRrhhAhora } from "@/app/actions/rrhh-gestion";
+import { enviarAlertasRrhhAhora, enviarAvisosTrabajadoresAhora } from "@/app/actions/rrhh-gestion";
 import { RrhhPageHead, SemaforoBadge, type ColorSem } from "@/app/rrhh/rrhh-ui";
 import { Badge } from "@/components/ui/badge";
 import { requireContext } from "@/lib/auth";
@@ -28,11 +28,18 @@ export default async function RrhhNotificationsPage() {
         description="Vencimientos de contratos (45/30/15/7 días), decisiones pendientes y documentación del legajo."
         actions={
           writable ? (
-            <form action={enviarAlertasRrhhAhora}>
-              <button type="submit" className={primaryButtonClass} disabled={!smtp}>
-                {smtp ? "Enviar recordatorios por correo" : "SMTP no configurado"}
-              </button>
-            </form>
+            <>
+              <form action={enviarAvisosTrabajadoresAhora}>
+                <button type="submit" className={primaryButtonClass} disabled={!smtp}>
+                  Avisar a trabajadores
+                </button>
+              </form>
+              <form action={enviarAlertasRrhhAhora}>
+                <button type="submit" className={primaryButtonClass} disabled={!smtp}>
+                  {smtp ? "Enviar recordatorios a RRHH" : "SMTP no configurado"}
+                </button>
+              </form>
+            </>
           ) : undefined
         }
       />

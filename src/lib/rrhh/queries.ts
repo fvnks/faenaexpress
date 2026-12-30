@@ -103,6 +103,7 @@ export async function listarContratos(companyId: string, filtros: FiltrosContrat
           id: true,
           name: true,
           rut: true,
+          email: true,
           area: { select: { id: true, name: true } },
         },
       },
@@ -139,7 +140,7 @@ export async function listarDocumentos(companyId: string, filtros: FiltrosDocume
       ...(filtros.hasta ? { fechaVencimiento: { lte: new Date(`${filtros.hasta}T00:00:00.000Z`) } } : {}),
     },
     include: {
-      worker: { select: { id: true, name: true, rut: true } },
+      worker: { select: { id: true, name: true, rut: true, email: true } },
       responsable: { select: { id: true, name: true } },
     },
     orderBy: [{ fechaVencimiento: "asc" }, { createdAt: "desc" }],

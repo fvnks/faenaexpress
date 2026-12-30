@@ -11,6 +11,8 @@ export type AlcanceRrhh = {
   editable: boolean;
   /** null = toda la empresa; array = solo esos trabajadores. */
   workerIds: string[] | null;
+  /** Ficha del propio usuario (para impedir autoaprobación de vacaciones). */
+  yoWorkerId: string | null;
   sinVinculacion: boolean;
 };
 
@@ -23,7 +25,7 @@ export async function resolverAlcanceRrhh(ctx: AuthContext): Promise<AlcanceRrhh
   const sensible = puedeVerDatosSensibles(ctx.role);
   const editable = puedeEditarRrhh(ctx.role);
   if (ctx.role !== "JEFATURA") {
-    return { sensible, editable, workerIds: null, sinVinculacion: false };
+    return { sensible, editable, workerIds: null, yoWorkerId: null, sinVinculacion: false };
   }
 
   const companyId = ctx.company.id;
@@ -38,7 +40,7 @@ export async function resolverAlcanceRrhh(ctx: AuthContext): Promise<AlcanceRrhh
         select: { id: true },
       }));
   if (!yo) {
-    return { sensible: false, editable: false, workerIds: [], sinVinculacion: true };
+    return { sensible: false, editable: false, workerIds: [], yoWorkerId: null, sinVinculacion: true };
   }
   const equipo = await db.worker.findMany({
     where: { companyId, managerId: yo.id },
@@ -48,6 +50,7 @@ export async function resolverAlcanceRrhh(ctx: AuthContext): Promise<AlcanceRrhh
     sensible: false,
     editable: false,
     workerIds: [yo.id, ...equipo.map((w) => w.id)],
+    yoWorkerId: yo.id,
     sinVinculacion: false,
   };
 }

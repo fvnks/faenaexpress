@@ -132,7 +132,7 @@ export async function generatePayrollEntries(companyId: string, periodId: string
           workerId: { in: workers.map((w) => w.id) },
           fecha: { gte: rangoPeriodo.from, lt: rangoPeriodo.to },
         },
-        select: { workerId: true, minutosTrabajados: true, tipo: true },
+        select: { workerId: true, minutosTrabajados: true, tipo: true, observaciones: true },
       })
     : [];
   const asistenciaPorWorker = new Map<string, typeof asistencias>();

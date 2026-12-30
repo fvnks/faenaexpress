@@ -8,6 +8,7 @@ import { canWrite, requireContext } from "@/lib/auth";
 import { obraEsImputable } from "@/lib/obra-imputacion";
 import { closePayrollPeriod, generatePayrollEntries, getOrCreatePayrollPeriod, recalcularItcPeriodo, reopenPayrollPeriod, updatePayrollEntry } from "@/lib/payroll";
 import { registrarBitacora } from "@/lib/rrhh/bitacora";
+import { avisarLiquidacionCerrada } from "@/lib/rrhh/avisos-trabajador";
 
 export async function createPayrollPeriodAction(formData: FormData): Promise<void> {
   const ctx = await requireContext("rrhh");
@@ -133,6 +134,11 @@ export async function closePayrollPeriodAction(formData: FormData): Promise<void
   try {
     await closePayrollPeriod(ctx.company.id, periodId, ctx.user.id, createExpenses, obraId, desglosado);
     await registrarBitacora(ctx, { entidad: "PayrollPeriod", entidadId: periodId, accion: "UPDATE" }, undefined, { accion: "cerrar", createExpenses, obraId });
+    try {
+      await avisarLiquidacionCerrada(ctx.company.id, periodId);
+    } catch (error) {
+      console.error("[rrhh] no se pudieron enviar los avisos de liquidación:", error);
+    }
     await recordAudit(ctx, {
       action: "UPDATE",
       entityType: "PayrollPeriod",

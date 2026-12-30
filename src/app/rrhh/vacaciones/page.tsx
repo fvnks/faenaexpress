@@ -34,7 +34,7 @@ export default async function RrhhVacacionesPage(props: PageProps<"/rrhh/vacacio
       {lugar ? <p role="alert" className="rounded-control border border-danger/40 bg-danger-soft px-4 py-2 text-sm text-danger">{lugar}</p> : null}
 
       <section className={cardClass}>
-        <RrhhSectionHead code="01 / PENDIENTES" title="Por revisar" description="Aprobar crea también la ausencia de vacaciones y avisa al trabajador por correo si SMTP está configurado." />
+        <RrhhSectionHead code="01 / PENDIENTES" title="Por revisar" description="Aprobar crea la ausencia de vacaciones y avisa al trabajador por correo si SMTP está configurado. JEFATURA aprueba las de su equipo (no la propia)." />
         {pendientes.length === 0 ? (
           <RrhhEmpty title="Sin solicitudes pendientes" />
         ) : (
@@ -51,7 +51,7 @@ export default async function RrhhVacacionesPage(props: PageProps<"/rrhh/vacacio
                   </div>
                   <span className="text-xs text-muted-foreground">Solicitada el {formatDate(s.createdAt)}</span>
                 </div>
-                {alcance.editable ? (
+                {alcance.editable || (ctx.role === "JEFATURA" && alcance.workerIds?.includes(s.workerId) && s.workerId !== alcance.yoWorkerId) ? (
                   <form action={revisarVacacion} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="solicitudId" value={s.id} />
                     <div className="flex flex-col gap-1">

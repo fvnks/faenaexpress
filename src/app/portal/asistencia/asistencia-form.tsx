@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { registrarAsistenciaPortal, type RrhhPortalState } from "@/app/actions/rrhh-portal";
 import { RrhhSectionHead } from "@/app/rrhh/rrhh-ui";
@@ -9,6 +9,7 @@ import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass } f
 
 export function AsistenciaForm({ hoy }: { hoy: string }) {
   const [state, action] = useActionState<RrhhPortalState, FormData>(registrarAsistenciaPortal, undefined);
+  const [tipo, setTipo] = useState("PRESENCIAL");
 
   return (
     <form action={action} className={cardClass}>
@@ -26,9 +27,10 @@ export function AsistenciaForm({ hoy }: { hoy: string }) {
         </div>
         <div className={fieldClass}>
           <label htmlFor="as-tipo" className={labelClass}>Modalidad</label>
-          <select id="as-tipo" name="tipo" defaultValue="PRESENCIAL" className={controlClass}>
+          <select id="as-tipo" name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} className={controlClass}>
             <option value="PRESENCIAL">Presencial</option>
             <option value="REMOTO">Remoto</option>
+            <option value="LICENCIA">Licencia médica</option>
           </select>
         </div>
         <div className={fieldClass}>
@@ -40,6 +42,13 @@ export function AsistenciaForm({ hoy }: { hoy: string }) {
           <input id="as-salida" name="salida" type="time" className={controlClass} />
         </div>
       </div>
+      {tipo === "LICENCIA" ? (
+        <div className="flex flex-wrap items-center gap-4 border-t border-border px-5 py-3 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="conSubsidio" value="true" /> Licencia con subsidio / remunerada (sin descuento en nómina)
+          </label>
+        </div>
+      ) : null}
       <div className="flex justify-end border-t border-border px-5 py-4">
         <SubmitButton className={primaryButtonClass} pendingLabel="Guardando…">Guardar asistencia</SubmitButton>
       </div>

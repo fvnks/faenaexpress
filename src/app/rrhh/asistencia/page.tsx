@@ -1,3 +1,4 @@
+import { registrarAsistenciaRrhh } from "@/app/actions/rrhh-gestion";
 import { RrhhEmpty, RrhhPageHead, RrhhSectionHead, rrhhRowClass, rrhhTdClass, rrhhThClass } from "@/app/rrhh/rrhh-ui";
 import { requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -29,6 +30,11 @@ export default async function RrhhAsistenciaPage(props: PageProps<"/rrhh/asisten
     take: 200,
   });
   const totalMinutos = registros.reduce((acc, r) => acc + r.minutosTrabajados, 0);
+  const trabajadores = await db.worker.findMany({
+    where: { companyId: ctx.company.id, ...(alcance.workerIds ? { id: { in: alcance.workerIds } } : {}) },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -53,6 +59,44 @@ export default async function RrhhAsistenciaPage(props: PageProps<"/rrhh/asisten
           <a href="/rrhh/asistencia" className={secondaryButtonClass}>Limpiar</a>
         </form>
       </section>
+
+      {alcance.editable ? (
+        <section className={cardClass}>
+          <RrhhSectionHead
+            code="ALTA"
+            title="Registrar falta o licencia"
+            description="Las faltas y licencias sin subsidio descuentan 1/30 del sueldo base en la próxima generación de liquidaciones."
+          />
+          <form action={registrarAsistenciaRrhh} className="flex flex-wrap items-end gap-3 p-5">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="ar-worker" className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Trabajador</label>
+              <select id="ar-worker" name="workerId" required defaultValue="" className={controlClass + " w-56"}>
+                <option value="" disabled>Selecciona</option>
+                {trabajadores.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="ar-fecha" className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Fecha</label>
+              <input id="ar-fecha" name="fecha" type="date" required defaultValue={hasta} className={controlClass} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="ar-tipo" className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Tipo</label>
+              <select id="ar-tipo" name="tipo" defaultValue="LICENCIA" className={controlClass + " w-44"}>
+                <option value="LICENCIA">Licencia médica</option>
+                <option value="FALTA">Falta</option>
+                <option value="VACACIONES">Vacaciones</option>
+                <option value="PRESENCIAL">Presencial</option>
+                <option value="REMOTO">Remoto</option>
+              </select>
+            </div>
+            <div className="flex min-w-56 flex-1 flex-col gap-1.5">
+              <label htmlFor="ar-obs" className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Observación</label>
+              <input id="ar-obs" name="observaciones" className={controlClass} placeholder="Ej. Licencia con subsidio / sin subsidio" />
+            </div>
+            <button type="submit" className={primaryButtonClass}>Guardar</button>
+          </form>
+        </section>
+      ) : null}
 
       <section className={cardClass + " overflow-x-auto"}>
         <RrhhSectionHead code="REGISTROS" title={`Registros (${registros.length})`} />

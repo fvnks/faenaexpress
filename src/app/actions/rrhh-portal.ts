@@ -114,7 +114,10 @@ export async function registrarAsistenciaPortal(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaRaw)) return { error: "Fecha inválida." };
   const fecha = toDateOnly(fechaRaw);
   const tipo = String(formData.get("tipo") ?? "PRESENCIAL") as TipoAsistencia;
-  if (!["PRESENCIAL", "REMOTO"].includes(tipo)) return { error: "Tipo de asistencia inválido." };
+  if (!["PRESENCIAL", "REMOTO", "LICENCIA"].includes(tipo)) return { error: "Tipo de asistencia inválido." };
+  const observaciones = tipo === "LICENCIA" && formData.get("conSubsidio") === "true"
+    ? "Licencia médica con subsidio / remunerada"
+    : tipo === "LICENCIA" ? "Licencia médica sin subsidio" : null;
   const entradaRaw = String(formData.get("entrada") ?? "").trim();
   const salidaRaw = String(formData.get("salida") ?? "").trim();
   const entrada = entradaRaw ? aMinutos(entradaRaw) : null;
@@ -130,7 +133,7 @@ export async function registrarAsistenciaPortal(
     const existente = await tx.asistenciaRegistro.findUnique({
       where: { companyId_workerId_fecha: { companyId: company.id, workerId: worker.id, fecha } },
     });
-    const datos = { entradaMinutos: entrada, salidaMinutos: salida, minutosTrabajados, tipo };
+    const datos = { entradaMinutos: entrada, salidaMinutos: salida, minutosTrabajados, tipo, observaciones };
     const guardado = existente
       ? await tx.asistenciaRegistro.update({ where: { id: existente.id }, data: datos })
       : await tx.asistenciaRegistro.create({ data: { companyId: company.id, workerId: worker.id, fecha, ...datos } });

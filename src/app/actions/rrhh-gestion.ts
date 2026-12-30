@@ -12,6 +12,8 @@ import { setFlash } from "@/lib/flash";
 import { todayDate, toDateOnly } from "@/lib/money";
 import { partnerRutExists } from "@/lib/rrhh";
 import { enviarAlertasRrhh } from "@/lib/rrhh/alertas-email";
+import { enviarAvisosTrabajadores } from "@/lib/rrhh/avisos-trabajador";
+import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { aJson, registrarBitacora } from "@/lib/rrhh/bitacora";
 import {
   CAUSAL_EGRESO_LABEL,
@@ -1046,6 +1048,40 @@ export async function importarTrabajadores(
   };
 }
 
+// --- Asistencia desde RRHH --------------------------------------------------
+
+export async function registrarAsistenciaRrhh(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh/asistencia?error=sin-permiso");
+  const workerId = texto(formData.get("workerId"));
+  const fecha = toDateOnly(texto(formData.get("fecha")) || todayDate().toISOString().slice(0, 10));
+  const tipo = texto(formData.get("tipo")) as "PRESENCIAL" | "REMOTO" | "VACACIONES" | "LICENCIA" | "FALTA";
+  if (!["PRESENCIAL", "REMOTO", "VACACIONES", "LICENCIA", "FALTA"].includes(tipo)) {
+    redirect("/rrhh/asistencia?error=tipo");
+  }
+  const trabajador = await db.worker.findFirst({ where: { id: workerId, companyId: ctx.company.id } });
+  if (!trabajador) redirect("/rrhh/asistencia?error=trabajador");
+  const observaciones = texto(formData.get("observaciones")) || null;
+  const existente = await db.asistenciaRegistro.findUnique({
+    where: { companyId_workerId_fecha: { companyId: ctx.company.id, workerId, fecha } },
+  });
+  await db.$transaction(async (tx) => {
+    const guardado = existente
+      ? await tx.asistenciaRegistro.update({ where: { id: existente.id }, data: { tipo, observaciones, minutosTrabajados: 0, entradaMinutos: null, salidaMinutos: null } })
+      : await tx.asistenciaRegistro.create({ data: { companyId: ctx.company.id, workerId, fecha, tipo, observaciones } });
+    await registrarBitacora(
+      ctx,
+      { entidad: "AsistenciaRegistro", entidadId: guardado.id, accion: existente ? "UPDATE" : "CREATE" },
+      existente,
+      { tipo, observaciones, fecha: fecha.toISOString().slice(0, 10) },
+      tx,
+    );
+  });
+  setFlash("success", "Asistencia registrada", trabajador.name);
+  revalidar();
+  redirect("/rrhh/asistencia");
+}
+
 // --- Portal del trabajador --------------------------------------------------
 
 /** Vincula una cuenta de usuario a la ficha para habilitar Mi portal. */
@@ -1078,7 +1114,7 @@ export async function vincularUsuarioTrabajador(formData: FormData): Promise<voi
 
 export async function revisarVacacion(formData: FormData): Promise<void> {
   const ctx = await requireContext("rrhh");
-  if (!canWrite(ctx, "rrhh")) redirect("/rrhh/vacaciones?error=sin-permiso");
+  const alcance = await resolverAlcanceRrhh(ctx);
   const id = texto(formData.get("solicitudId"));
   const estado = texto(formData.get("estado"));
   const observaciones = texto(formData.get("observaciones")) || null;
@@ -1089,6 +1125,12 @@ export async function revisarVacacion(formData: FormData): Promise<void> {
     include: { worker: { select: { id: true, name: true, email: true } } },
   });
   if (!anterior) redirect("/rrhh/vacaciones?error=no-encontrado");
+  const puedeRevisar =
+    alcance.editable ||
+    (ctx.role === "JEFATURA" &&
+      Boolean(alcance.workerIds?.includes(anterior.workerId)) &&
+      anterior.workerId !== alcance.yoWorkerId);
+  if (!puedeRevisar) redirect("/rrhh/vacaciones?error=sin-permiso");
   if (anterior.estado !== "PENDIENTE") redirect("/rrhh/vacaciones?error=ya-revisada");
 
   await db.$transaction(async (tx) => {
@@ -1142,6 +1184,20 @@ export async function revisarVacacion(formData: FormData): Promise<void> {
 }
 
 // --- Avisos por correo ------------------------------------------------------
+
+export async function enviarAvisosTrabajadoresAhora(): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+  const resultado = await enviarAvisosTrabajadores(ctx.company.id, { forzar: true });
+  setFlash(
+    resultado.enviados > 0 ? "success" : "error",
+    resultado.enviados > 0
+      ? `${resultado.enviados} aviso(s) enviado(s) a trabajadores`
+      : `No se enviaron avisos: ${resultado.motivo ?? "sin avisos pendientes"}`,
+  );
+  revalidar();
+  redirect("/rrhh/notificaciones");
+}
 
 export async function enviarAlertasRrhhAhora(): Promise<void> {
   const ctx = await requireContext("rrhh");

@@ -25,7 +25,8 @@
     "sii:extract": "tsx scripts/extract-sii-docs.ts",
     "sii:auto-login": "tsx scripts/sii-auto-login.ts",
     "sii:help": "tsx scripts/sii-rcv-extractor.ts",
-    "rrhh:alertas": "tsx scripts/rrhh-enviar-alertas.ts"
+    "rrhh:alertas": "tsx scripts/rrhh-enviar-alertas.ts",
+    "rrhh:avisar": "tsx scripts/rrhh-avisar-trabajadores.ts"
   },
   "dependencies": {
     "@albertomarturelo/sii-core": "^0.10.0",
