@@ -74,8 +74,12 @@ export default async function PayrollPeriodPage(props: PageProps<"/rrhh/nomina/[
               <form action={closePayrollPeriodAction} className="flex items-end gap-2">
                 <input type="hidden" name="periodId" value={period.id} />
                 <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <input type="checkbox" name="createExpenses" defaultChecked={false} className="h-4 w-4 accent-primary" />
-                  Crear gastos al cerrar
+                  <input type="checkbox" name="createExpenses" defaultChecked className="h-4 w-4 accent-primary" />
+                  Crear gastos al cerrar (neto)
+                </label>
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <input type="checkbox" name="desglosado" className="h-4 w-4 accent-primary" />
+                  Desglosar haberes y retenciones
                 </label>
                 {obras.length > 0 ? (
                   <select name="obraId" defaultValue="" className="h-9 rounded-control border border-border bg-surface px-2 text-sm text-foreground">

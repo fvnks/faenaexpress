@@ -105,6 +105,7 @@ export async function closePayrollPeriodAction(formData: FormData): Promise<void
   if (!canWrite(ctx, "rrhh")) redirect("/rrhh/nomina");
   const periodId = String(formData.get("periodId") ?? "");
   const createExpenses = formData.get("createExpenses") === "on";
+  const desglosado = formData.get("desglosado") === "on";
   const obraId = String(formData.get("obraId") ?? "") || null;
   if (obraId && !(await obraEsImputable(obraId))) {
     redirect(`/rrhh/nomina/${periodId}?error=${encodeURIComponent("No tienes acceso a esa obra.")}`);
@@ -112,7 +113,7 @@ export async function closePayrollPeriodAction(formData: FormData): Promise<void
 
   let error: string | null = null;
   try {
-    await closePayrollPeriod(ctx.company.id, periodId, ctx.user.id, createExpenses, obraId);
+    await closePayrollPeriod(ctx.company.id, periodId, ctx.user.id, createExpenses, obraId, desglosado);
     await registrarBitacora(ctx, { entidad: "PayrollPeriod", entidadId: periodId, accion: "UPDATE" }, undefined, { accion: "cerrar", createExpenses, obraId });
     await recordAudit(ctx, {
       action: "UPDATE",

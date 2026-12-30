@@ -1,104 +1,120 @@
+import { PrintButton } from "@/components/print-button";
 import { requireContext } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { formatCLP } from "@/lib/money";
-import { PrintButton } from "@/components/print-button";
+import { formatCLP, formatDate } from "@/lib/money";
 import { payrollStatusLabels } from "@/lib/payroll";
+import { RrhhPageHead } from "@/app/rrhh/rrhh-ui";
+import { cardClass } from "@/lib/ui";
 
 export default async function LiquidacionPage(props: PageProps<"/rrhh/nomina/[periodId]/liquidacion/[workerId]">) {
   const ctx = await requireContext("rrhh");
-  const params = await props.params;
-  const period = await db.payrollPeriod.findFirst({ where: { id: params.periodId, companyId: ctx.company.id } });
+  const { periodId, workerId } = await props.params;
+  const period = await db.payrollPeriod.findFirst({ where: { id: periodId, companyId: ctx.company.id } });
   const entry = await db.payrollEntry.findFirst({
-    where: { periodId: params.periodId, workerId: params.workerId, period: { companyId: ctx.company.id } },
+    where: { periodId, workerId, period: { companyId: ctx.company.id } },
     include: { worker: true },
   });
-  if (!period || !entry) return <div className="p-6">No encontrado.</div>;
+  if (!period || !entry) return <p className="text-sm text-muted-foreground">Liquidación no encontrada.</p>;
   const company = await db.company.findUnique({ where: { id: ctx.company.id } });
+  const etiquetaPeriodo = `${period.year}-${String(period.month).padStart(2, "0")}`;
+
+  const filasHaberes: [string, number][] = [
+    ["Sueldo base", entry.baseAmount],
+    ["Bonos / asignaciones", entry.allowances],
+    ["Horas extra", entry.overtime],
+  ];
+  const aguinaldo = entry.grossAmount - entry.baseAmount - entry.allowances - entry.overtime;
+  if (aguinaldo > 0) filasHaberes.push(["Aguinaldo", aguinaldo]);
+
+  const filasDescuentos: [string, number][] = [
+    [`AFP (${company?.afpRate ?? 0}%)`, entry.afpAmount],
+    [`Salud (${company?.healthRate ?? 0}%)`, entry.healthAmount],
+    [`Seguro de cesantía (${company?.unemploymentRate ?? 0}%)`, entry.unemploymentAmount],
+    ["Impuesto único", entry.taxAmount],
+    ["Otras deducciones", entry.otherDeductions],
+  ];
 
   return (
-    <div className="mx-auto max-w-3xl p-8 print:p-0">
-      <h1 className="text-2xl font-bold">Liquidacion de Sueldo</h1>
-      <div className="no-print mt-2 flex items-center gap-2">
-        <p className="text-xs text-muted-foreground">Imprime con Ctrl+P o el boton.</p>
-        <PrintButton />
+    <div className="mx-auto flex max-w-3xl flex-col gap-6 p-2 print:p-0">
+      <div className="no-print">
+        <RrhhPageHead
+          code="NÓMINA / LIQUIDACIÓN"
+          title="Liquidación de sueldo"
+          description={`${entry.worker.name} · ${etiquetaPeriodo} · ${payrollStatusLabels[period.status]}`}
+          actions={<PrintButton />}
+        />
       </div>
-      <section className="mb-6">
-        <h2 className="font-semibold">{company?.name ?? "Empresa"}</h2>
-        {company?.address ? <p>{company.address}</p> : null}
-        {company?.rut ? <p>RUT: {company.rut}</p> : null}
-      </section>
-      <section className="mb-6 grid grid-cols-2 gap-3 text-sm">
-        <div><span className="font-semibold">Trabajador:</span> {entry.worker.name}</div>
-        <div><span className="font-semibold">RUT:</span> {entry.worker.rut ?? "—"}</div>
-        <div><span className="font-semibold">Antigüedad:</span> {entry.worker.hireDate ? entry.worker.hireDate.toISOString().slice(0, 10) : "—"}</div>
-        <div><span className="font-semibold">Periodo:</span> {period.year}-{String(period.month).padStart(2, "0")}</div>
-        <div><span className="font-semibold">Estado:</span> {payrollStatusLabels[period.status]}</div>
-        <div><span className="font-semibold">Fecha pago:</span> {entry.paidAt ? entry.paidAt.toISOString().slice(0, 10) : "—"}</div>
-      </section>
 
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-border">
-            <th className="py-2 text-left">Concepto</th>
-            <th className="py-2 text-right">Monto</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr className="border-b border-border">
-            <td className="py-2">Sueldo base</td>
-            <td className="py-2 text-right">{formatCLP(entry.baseAmount)}</td>
-          </tr>
-          <tr className="border-b border-border">
-            <td className="py-2">Bonos / asignaciones</td>
-            <td className="py-2 text-right">{formatCLP(entry.allowances)}</td>
-          </tr>
-          <tr className="border-b border-border">
-            <td className="py-2">Horas extra</td>
-            <td className="py-2 text-right">{formatCLP(entry.overtime)}</td>
-          </tr>
-          <tr className="border-b border-border font-semibold">
-            <td className="py-2">Total haberes</td>
-            <td className="py-2 text-right">{formatCLP(entry.grossAmount)}</td>
-          </tr>
-          <tr className="border-b border-border">
-            <td className="py-2">AFP ({company?.afpRate ?? 0}%)</td>
-            <td className="py-2 text-right">-{formatCLP(entry.afpAmount)}</td>
-          </tr>
-          <tr className="border-b border-border">
-            <td className="py-2">Salud ({company?.healthRate ?? 0}%)</td>
-            <td className="py-2 text-right">-{formatCLP(entry.healthAmount)}</td>
-          </tr>
-          <tr className="border-b border-border">
-            <td className="py-2">Seguro de cesantia ({company?.unemploymentRate ?? 0}%)</td>
-            <td className="py-2 text-right">-{formatCLP(entry.unemploymentAmount)}</td>
-          </tr>
-          <tr className="border-b border-border">
-            <td className="py-2">Otras deducciones</td>
-            <td className="py-2 text-right">-{formatCLP(entry.otherDeductions)}</td>
-          </tr>
-          <tr className="border-b border-border">
-            <td className="py-2">Impuesto unico</td>
-            <td className="py-2 text-right">-{formatCLP(entry.taxAmount)}</td>
-          </tr>
-          <tr className="border-b border-border font-semibold">
-            <td className="py-2">Total descuentos</td>
-            <td className="py-2 text-right">-{formatCLP(entry.deductionsTotal)}</td>
-          </tr>
-          <tr className="border-b border-border font-bold">
-            <td className="py-2">Sueldo liquido</td>
-            <td className="py-2 text-right">{formatCLP(entry.netAmount)}</td>
-          </tr>
-        </tbody>
-      </table>
-      {entry.notes ? <p className="mt-6 text-sm text-muted-foreground">Notas: {entry.notes}</p> : null}
-      <div className="mt-10 grid grid-cols-2 gap-16 text-center text-sm no-print">
-        <div>
-          <div className="border-t border-border pt-2">Firma empleador</div>
+      <section className={cardClass + " p-6 print:border-0 print:p-0"}>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4 print:border-black">
+          <div>
+            <h2 className="text-lg font-bold">{company?.name ?? "Empresa"}</h2>
+            <p className="text-xs text-muted-foreground">
+              {[company?.rut ? `RUT: ${company.rut}` : "", company?.address, company?.commune].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+          <div className="text-end">
+            <p className="kpi-label">Período {etiquetaPeriodo}</p>
+            <p className="mt-1 font-semibold">{payrollStatusLabels[period.status]}</p>
+          </div>
         </div>
-        <div>
-          <div className="border-t border-border pt-2">Firma trabajador</div>
+
+        <dl className="mt-4 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+          {[
+            ["Trabajador", entry.worker.name],
+            ["RUT", entry.worker.rut ?? "—"],
+            ["Antigüedad", entry.worker.hireDate ? formatDate(entry.worker.hireDate) : "—"],
+            ["Fecha de pago", entry.paidAt ? formatDate(entry.paidAt) : "—"],
+          ].map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-3 border-b border-border/60 py-1">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="font-medium">{v}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <table className="mt-6 w-full text-sm">
+          <thead className="border-b border-border">
+            <tr>
+              <th className="py-2 text-start font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Concepto</th>
+              <th className="py-2 text-end font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Monto</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filasHaberes.map(([label, monto]) => (
+              <tr key={label} className="border-b border-border/60">
+                <td className="py-2">{label}</td>
+                <td className="py-2 text-end tabular">{formatCLP(monto)}</td>
+              </tr>
+            ))}
+            <tr className="border-b border-border font-semibold">
+              <td className="py-2">Total haberes</td>
+              <td className="py-2 text-end tabular">{formatCLP(entry.grossAmount)}</td>
+            </tr>
+            {filasDescuentos.map(([label, monto]) => (
+              <tr key={label} className="border-b border-border/60">
+                <td className="py-2">{label}</td>
+                <td className="py-2 text-end tabular">-{formatCLP(monto)}</td>
+              </tr>
+            ))}
+            <tr className="border-b border-border font-semibold">
+              <td className="py-2">Total descuentos</td>
+              <td className="py-2 text-end tabular">-{formatCLP(entry.deductionsTotal)}</td>
+            </tr>
+            <tr className="border-t-2 border-primary font-bold text-primary">
+              <td className="py-3">Sueldo líquido</td>
+              <td className="py-3 text-end tabular">{formatCLP(entry.netAmount)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        {entry.notes ? <p className="mt-5 text-xs text-muted-foreground">Notas: {entry.notes}</p> : null}
+
+        <div className="mt-12 grid grid-cols-2 gap-16 text-center text-sm no-print">
+          <div className="border-t border-border pt-2 text-muted-foreground">Firma empleador</div>
+          <div className="border-t border-border pt-2 text-muted-foreground">Firma trabajador</div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

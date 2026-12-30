@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { sincronizarCostoNomina } from "@/lib/obra-costo-rrhh";
 import { fetchPreviredIndicators, resolvePayrollRates } from "@/lib/previred";
 import type { PreviredIndicators } from "@/lib/previred";
+import { lineasGastoLiquidacion } from "@/lib/rrhh/nomina-desglose";
 
 export const payrollStatusLabels: Record<PayrollStatus, string> = {
   DRAFT: "Borrador",
@@ -84,14 +85,40 @@ export async function generatePayrollEntries(companyId: string, periodId: string
     where: { companyId, active: true },
     orderBy: { name: "asc" },
   });
+  // El sueldo y la gratificación vigentes viven en el Contrato; se usa el
+  // campo legacy `Worker.baseAmount` solo si el trabajador no tiene contrato.
+  const contratos = workers.length
+    ? await db.contrato.findMany({
+        where: {
+          companyId,
+          trabajadorId: { in: workers.map((w) => w.id) },
+          estado: { in: ["VIGENTE", "POR_VENCER", "VENCIDO"] },
+        },
+        orderBy: { fechaInicio: "desc" },
+        select: { trabajadorId: true, sueldoBase: true, gratificacion: true, asignaciones: true },
+      })
+    : [];
+  const contratoPorWorker = new Map<string, (typeof contratos)[number]>();
+  for (const c of contratos) {
+    if (!contratoPorWorker.has(c.trabajadorId)) contratoPorWorker.set(c.trabajadorId, c);
+  }
 
   await db.$transaction(async (tx) => {
     for (const worker of workers) {
       const rates = resolvePayrollRates(indicators, worker, company);
-      const baseAmount = worker.baseAmount ?? 0;
+      const contrato = contratoPorWorker.get(worker.id);
+      const baseAmount = contrato?.sueldoBase ?? worker.baseAmount ?? 0;
+      const asignacionesJson = contrato?.asignaciones;
+      const asignacionesSuma = Array.isArray(asignacionesJson)
+        ? asignacionesJson.reduce<number>((acc, item) => {
+            const monto = item && typeof item === "object" && "monto" in item ? Number((item as { monto: unknown }).monto) : 0;
+            return acc + (Number.isFinite(monto) ? Math.max(0, monto) : 0);
+          }, 0)
+        : 0;
+      const allowances = Math.round((contrato?.gratificacion ?? 0) + asignacionesSuma);
       const computed = calcPayrollEntry({
         grossAmount: baseAmount,
-        allowances: 0,
+        allowances,
         overtime: 0,
         otherDeductions: 0,
         taxAmount: 0,
@@ -102,7 +129,7 @@ export async function generatePayrollEntries(companyId: string, periodId: string
           periodId,
           workerId: worker.id,
           baseAmount,
-          allowances: 0,
+          allowances,
           overtime: 0,
           grossAmount: computed.gross,
           afpAmount: computed.afpAmount,
@@ -169,41 +196,58 @@ export async function closePayrollPeriod(
   userId: string,
   createExpenses: boolean,
   obraId?: string | null,
+  desglosado = false,
 ) {
   const period = await db.payrollPeriod.findFirst({ where: { id: periodId, companyId } });
-  if (!period) throw new Error("Periodo no existe.");
-  if (period.status !== "DRAFT") throw new Error("El periodo ya esta cerrado.");
+  if (!period) throw new Error("Período no existe.");
+  if (period.status !== "DRAFT") throw new Error("El período ya está cerrado.");
+  const etiquetaPeriodo = `${period.year}-${String(period.month).padStart(2, "0")}`;
 
   await db.$transaction(async (tx) => {
     if (createExpenses) {
       const entries = await tx.payrollEntry.findMany({ where: { periodId } });
       const category = await tx.category.findFirst({ where: { companyId, active: true, name: "Remuneraciones" }, select: { id: true } });
       const payer = await tx.payer.findFirst({ where: { companyId } });
-      if (!payer) throw new Error("Configura al menos un pagador antes de cerrar la nomina.");
+      if (!payer) throw new Error("Configura al menos un pagador antes de cerrar la nómina.");
+
       for (const entry of entries) {
         if (entry.expenseId) continue;
         const worker = await tx.worker.findUnique({ where: { id: entry.workerId }, select: { name: true } });
-        const expense = await tx.expense.create({
-          data: {
-            companyId,
-            createdById: userId,
-            date: new Date(),
-            description: `Nomina ${period.year}-${String(period.month).padStart(2, "0")} - ${worker?.name ?? entry.workerId}`,
-            categoryId: category?.id ?? null,
-            workerId: entry.workerId,
-            netAmount: entry.netAmount,
-            ivaAmount: 0,
-            totalAmount: entry.netAmount,
-            paymentMethod: "Transferencia",
-            paidById: payer?.id ?? "",
-            reimbursed: false,
-            notes: "Liquidacion cerrada",
-          },
-        });
+        const nombre = worker?.name ?? entry.workerId;
+        const crearGasto = async (concepto: string, monto: number, notas: string) =>
+          tx.expense.create({
+            data: {
+              companyId,
+              createdById: userId,
+              date: new Date(),
+              description: `${concepto} ${etiquetaPeriodo} - ${nombre}`,
+              categoryId: category?.id ?? null,
+              workerId: entry.workerId,
+              netAmount: monto,
+              ivaAmount: 0,
+              totalAmount: monto,
+              paymentMethod: "Transferencia",
+              paidById: payer.id,
+              reimbursed: false,
+              notes: notas,
+            },
+          });
+
+        let primerGastoId = "";
+        if (desglosado) {
+          for (const linea of lineasGastoLiquidacion(entry)) {
+            const gasto = await crearGasto(linea.concepto, linea.monto, `Desglose de liquidación ${etiquetaPeriodo} · ${nombre}`);
+            if (!primerGastoId) primerGastoId = gasto.id;
+          }
+        } else {
+          const gasto = await crearGasto("Nómina", entry.netAmount, "Liquidación cerrada");
+          primerGastoId = gasto.id;
+        }
+
         await tx.payrollEntry.update({
           where: { id: entry.id },
           data: {
-            expenseId: expense.id,
+            expenseId: primerGastoId,
             paidAt: new Date(),
             ...(obraId ? { obraId } : {}),
           },
@@ -214,7 +258,7 @@ export async function closePayrollPeriod(
             obraId,
             monto: entry.netAmount,
             fecha: new Date(),
-            descripcion: `Nómina ${period.year}-${String(period.month).padStart(2, "0")} · ${worker?.name ?? entry.workerId}`,
+            descripcion: `Nómina ${etiquetaPeriodo} · ${nombre}`,
           });
         }
       }
@@ -222,6 +266,7 @@ export async function closePayrollPeriod(
     await tx.payrollPeriod.update({ where: { id: periodId }, data: { status: "CLOSED" } });
   });
 }
+
 
 export async function reopenPayrollPeriod(companyId: string, periodId: string) {
   await db.payrollPeriod.updateMany({ where: { id: periodId, companyId, status: "CLOSED" }, data: { status: "DRAFT" } });

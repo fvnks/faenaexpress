@@ -26,7 +26,7 @@ export default async function PayrollPage(props: PageProps<"/rrhh/nomina">) {
       <RrhhPageHead
         code="NÓMINA / 02"
         title="Nómina"
-        description="Períodos mensuales y liquidaciones de sueldos. Tasas configuradas en RRHH/Empresa."
+        description="Períodos mensuales y liquidaciones. El sueldo base se toma del contrato vigente (o de la ficha si no hay contrato) y las tasas de RRHH/Empresa o Previred."
         actions={
           <>
             {writable ? (
