@@ -8,9 +8,10 @@ import {
   listUnassignedInPeriod,
 } from "@/lib/commissions";
 import { db } from "@/lib/db";
-import { formatCLP, formatDate, formatPeriod } from "@/lib/money";
+import { formatCLP, formatDate, formatPeriod, monthRange, shiftPeriod } from "@/lib/money";
 import { cardClass } from "@/lib/ui";
 import {
+  AddLateInvoicePanel,
   AssignmentList,
   AssignGuidesPanel,
   PendingAssignments,
@@ -63,7 +64,7 @@ export default async function AssignmentsPage(
   const periodLabel = formatPeriod(period);
   const canEdit = canWrite(ctx, "comisiones");
 
-  const [closeRow, pending, unassigned, assignments, people, unassignedGuides] = await Promise.all([
+  const [closeRow, pending, unassigned, assignments, people, unassignedGuides, company] = await Promise.all([
     db.commissionClose.findUnique({
       where: { companyId_period: { companyId: ctx.company.id, period } },
       select: { closedAt: true },
@@ -76,6 +77,7 @@ export default async function AssignmentsPage(
       orderBy: [{ active: "desc" }, { name: "asc" }],
     }),
     listUnassignedDispatchGuides(ctx.company.id),
+    db.company.findUnique({ where: { id: ctx.company.id }, select: { ivaRate: true } }),
   ]);
   const closed = Boolean(closeRow);
 
@@ -145,6 +147,12 @@ export default async function AssignmentsPage(
   }));
 
   const pendingTotal = pending.rows.length;
+  const mesAnterior = shiftPeriod(period, -1);
+  const rangoAnterior = monthRange(mesAnterior)!;
+  // monthRange().to es el primer día del mes siguiente (exclusivo).
+  const defaultDate = new Date(rangoAnterior.to.getTime() - 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
 
   return (
     <div className="flex flex-col gap-6">
@@ -233,6 +241,15 @@ export default async function AssignmentsPage(
                 periodLabel={periodLabel}
                 people={assignPeople}
                 guides={registeredGuides}
+              />
+              <AddLateInvoicePanel
+                period={period}
+                periodLabel={periodLabel}
+                previousMonthLabel={formatPeriod(mesAnterior)}
+                defaultDate={defaultDate}
+                ivaRate={company?.ivaRate ?? 19}
+                people={assignPeople}
+                partners={partners.map((p) => ({ id: p.id, label: p.name }))}
               />
             </>
           )}

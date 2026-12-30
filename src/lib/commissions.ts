@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { documentSign, monthRange } from "@/lib/money";
+import { documentSign, monthRange, shiftPeriod, toDateOnly } from "@/lib/money";
 
 /**
  * Motor de comisiones de vendedores.
@@ -21,6 +21,35 @@ import { documentSign, monthRange } from "@/lib/money";
  */
 
 /** Tasa en centésimas de porcentaje: 250 = 2,50%. */
+/**
+ * Valida la fecha de una factura agregada a mano para comisionar en `period`.
+ * Debe ser anterior al mes de comisión (normalmente del mes anterior).
+ */
+export function validarFechaFacturaTardia(
+  period: string,
+  iso: string | null,
+): { ok: true; date: Date; esMesAnterior: boolean } | { ok: false; error: string } {
+  const range = monthRange(period);
+  if (!range) return { ok: false, error: "Período de comisión inválido." };
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    return { ok: false, error: "Ingresa la fecha real de la factura (AAAA-MM-DD)." };
+  }
+  const date = toDateOnly(iso);
+  if (date >= range.from) {
+    return {
+      ok: false,
+      error: "La fecha debe ser anterior al mes que quieres comisionar; las facturas del mes entran automáticamente.",
+    };
+  }
+  const anterior = shiftPeriod(period, -1);
+  const rangoAnterior = monthRange(anterior);
+  return {
+    ok: true,
+    date,
+    esMesAnterior: Boolean(rangoAnterior && date >= rangoAnterior.from && date < range.from),
+  };
+}
+
 export function formatRateBps(rateBps: number): string {
   const value = rateBps / 100;
   return `${value.toLocaleString("es-CL", { maximumFractionDigits: 2 })}%`;

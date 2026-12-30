@@ -79,6 +79,14 @@ export default async function CommissionsPage(props: PageProps<"/facturas/comisi
       <div className="flex flex-wrap items-end justify-between gap-3">
         <CommissionPeriodFilter period={period} />
         <div className="flex flex-wrap items-center gap-2">
+          {canEdit && !closed && (
+            <Link
+              href={`/facturas/comisiones/asignaciones?periodo=${period}#agregar-factura`}
+              className="btn-liquid btn-liquid-primary rounded-control border border-primary bg-transparent px-3 py-2 text-sm font-semibold text-primary"
+            >
+              Agregar factura del mes anterior
+            </Link>
+          )}
           <a
             href={`/facturas/comisiones/export?periodo=${period}`}
             className="btn-liquid btn-liquid-secondary rounded-control border border-border bg-transparent px-3 py-2 text-sm text-foreground"

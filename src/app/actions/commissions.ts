@@ -11,9 +11,12 @@ import {
   computeCommission,
   formatRateBps,
   parseRateInput,
+  validarFechaFacturaTardia,
 } from "@/lib/commissions";
 import { db } from "@/lib/db";
-import { formatPeriod } from "@/lib/money";
+import { computeTotal, formatDate, formatPeriod, shiftPeriod } from "@/lib/money";
+import { checkPlanLimit, incrementUsage } from "@/lib/plans";
+import { toWireDate } from "@/lib/normalize";
 
 export type CommissionActionState =
   | { error?: string; ok?: boolean; message?: string; assigned?: number }
@@ -474,6 +477,114 @@ export async function assignDispatchGuide(
   revalidatePath("/facturas/comisiones");
   revalidatePath("/facturas/comisiones/asignaciones");
   return { ok: true, assigned: 1, message: `Guía N° ${guide.guideNumber} asignada a ${formatPeriod(period)}.` };
+}
+
+/**
+ * Alta manual de una factura que quedó pendiente de registrar/comisionar del
+ * mes anterior. Se crea con su fecha real y se asigna de inmediato al período
+ * de comisión elegido, para que no se cuente dos veces ni se pierda.
+ */
+export async function crearFacturaPendienteComision(
+  _prev: CommissionActionState,
+  formData: FormData,
+): Promise<CommissionActionState> {
+  const ctx = await requireContext("comisiones");
+  if (!canWrite(ctx, "comisiones") || !canWrite(ctx, "ventas")) {
+    return { error: "Necesitas permiso de escritura en Comisiones y Ventas para registrar facturas." };
+  }
+
+  const period = String(formData.get("period") ?? "").trim();
+  const fechaRaw = String(formData.get("date") ?? "").trim();
+  const partnerId = String(formData.get("partnerId") ?? "").trim();
+  const salespersonId = String(formData.get("salespersonId") ?? "").trim();
+  const documentNumber = String(formData.get("documentNumber") ?? "").trim() || null;
+  const description = String(formData.get("description") ?? "").trim() || null;
+  const nota = String(formData.get("note") ?? "").trim() || "Factura del mes anterior pendiente de comisionar";
+
+  if (!/^\d{4}-\d{2}$/.test(period)) return { error: "Período de comisión inválido (AAAA-MM)." };
+  const iso = toWireDate(fechaRaw);
+  const fecha = validarFechaFacturaTardia(period, iso ?? null);
+  if (!fecha.ok) return { error: fecha.error };
+  const { date, esMesAnterior } = fecha;
+  const mesAnterior = shiftPeriod(period, -1);
+
+  const netAmount = Number(String(formData.get("netAmount") ?? "").replace(/\./g, "").replace(",", "."));
+  const ivaAmount = Number(String(formData.get("ivaAmount") ?? "0").replace(/\./g, "").replace(",", "."));
+  if (!Number.isFinite(netAmount) || netAmount < 0) return { error: "Ingresa un neto válido." };
+  if (!Number.isFinite(ivaAmount) || ivaAmount < 0) return { error: "Ingresa un IVA válido." };
+  const montoNeto = Math.round(netAmount);
+  const montoIva = Math.round(ivaAmount);
+  if (montoNeto === 0) return { error: "El neto de la factura debe ser mayor a cero." };
+  if (!partnerId) return { error: "Selecciona el cliente." };
+  if (!salespersonId) return { error: "Selecciona el vendedor al que se comisionará." };
+
+  const organizationId = ctx.user.orgMembership?.organizationId ?? null;
+  const bloqueado = await checkPlanLimit(organizationId, "documents");
+  if (bloqueado) return { error: bloqueado };
+
+  const companyId = ctx.company.id;
+  const [closed, partner, person, duplicada] = await Promise.all([
+    db.commissionClose.findUnique({ where: { companyId_period: { companyId, period } } }),
+    db.partner.findFirst({ where: { id: partnerId, companyId }, select: { id: true, name: true } }),
+    db.salesperson.findFirst({ where: { id: salespersonId, companyId }, select: { id: true, name: true } }),
+    documentNumber
+      ? db.sale.findFirst({ where: { companyId, documentNumber }, select: { id: true } })
+      : Promise.resolve(null),
+  ]);
+  if (closed) return { error: `El período ${formatPeriod(period)} ya está cerrado.` };
+  if (!partner) return { error: "Cliente no encontrado." };
+  if (!person) return { error: "Vendedor no encontrado." };
+  if (duplicada) return { error: `Ya existe una venta con el folio ${documentNumber}.` };
+
+  const totalAmount = computeTotal(montoNeto, montoIva);
+  const venta = await db.$transaction(async (tx) => {
+    const sale = await tx.sale.create({
+      data: {
+        companyId,
+        createdById: ctx.user.id,
+        date,
+        partnerId: partner.id,
+        salespersonId: person.id,
+        documentType: "INVOICE",
+        documentNumber,
+        description: description ?? `Factura pendiente de ${formatDate(date)}`,
+        netAmount: montoNeto,
+        ivaAmount: montoIva,
+        totalAmount,
+        notes: nota,
+        status: "PENDING",
+      },
+    });
+    await tx.commissionAssignment.create({
+      data: {
+        companyId,
+        saleId: sale.id,
+        period,
+        salespersonId: person.id,
+        note: `${nota}${esMesAnterior ? ` (mes anterior: ${mesAnterior})` : ""}`,
+        createdById: ctx.user.id,
+      },
+    });
+    return sale;
+  });
+
+  if (organizationId) await incrementUsage(organizationId, { documents: 1 });
+  await recordAudit(ctx, {
+    action: "CREATE",
+    entityType: "Sale",
+    entityId: venta.id,
+    summary: `Registró factura manual de ${formatDate(date)} (${partner.name}, neto $${montoNeto.toLocaleString("es-CL")}) y la asignó a la comisión de ${formatPeriod(period)} para ${person.name}.`,
+  });
+
+  revalidatePath("/facturas/ventas");
+  revalidatePath("/facturas/comisiones");
+  revalidatePath("/facturas/comisiones/asignaciones");
+  revalidatePath("/facturas");
+  revalidatePath("/facturas/reportes/centros-costo");
+  return {
+    ok: true,
+    message: `Factura de ${formatDate(date)} agregada y comisionada en ${formatPeriod(period)} para ${person.name}.`,
+  };
 }
 
 

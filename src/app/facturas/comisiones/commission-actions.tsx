@@ -8,6 +8,7 @@ import {
   assignCommissionDocuments,
   assignDispatchGuide,
   closeCommissionMonthAction,
+  crearFacturaPendienteComision,
   registerDispatchGuide,
   saveSalespersonCommission,
   unassignCommissionDocument,
@@ -26,9 +27,13 @@ import {
   secondaryButtonClass,
 } from "@/lib/ui";
 
+import { computeTotal } from "@/lib/money";
+
 export type PersonOption = { id: string; label: string };
 
 /** Documento que todavía no comisiona y puede asignarse a mano. */
+export type PartnerOption = { id: string; label: string };
+
 export type AssignableRow = {
   saleId: string;
   date: Date;
@@ -810,6 +815,121 @@ export function AssignGuidesPanel({
             </SubmitButton>
           </div>
         ))}
+      </form>
+    </section>
+  );
+}
+
+/**
+ * Alta manual de una factura fechada en el mes anterior (o antes) que quedó
+ * pendiente de registrar y que se quiere comisionar en el período abierto.
+ * Crea la venta con su fecha real y la asigna al mes elegido en un solo paso.
+ */
+export function AddLateInvoicePanel({
+  period,
+  periodLabel,
+  previousMonthLabel,
+  defaultDate,
+  ivaRate,
+  people,
+  partners,
+}: {
+  period: string;
+  periodLabel: string;
+  previousMonthLabel: string;
+  defaultDate: string;
+  ivaRate: number;
+  people: PersonOption[];
+  partners: PartnerOption[];
+}) {
+  const [state, formAction] = useActionState<CommissionActionState, FormData>(
+    crearFacturaPendienteComision,
+    undefined,
+  );
+  useCommissionFeedback(state);
+  const [neto, setNeto] = useState("");
+  const [iva, setIva] = useState("");
+  const netoNum = Number(neto.replace(/\./g, "").replace(",", ".")) || 0;
+  const ivaNum = Number(iva.replace(/\./g, "").replace(",", ".")) || 0;
+
+  const calcularIva = (valor: string) => {
+    setNeto(valor);
+    const n = Number(valor.replace(/\./g, "").replace(",", ".")) || 0;
+    setIva(String(Math.round((n * ivaRate) / 100)));
+  };
+
+  return (
+    <section id="agregar-factura" className={cardClass + " p-5"}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">Agregar factura pendiente del mes anterior</h2>
+        <span className="text-xs text-muted-foreground">Se comisiona en {periodLabel}</span>
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Factura que no quedó registrada en {previousMonthLabel} y que quieres incluir en la comisión de{" "}
+        <span className="font-medium text-foreground">{periodLabel}</span>. Se guarda con su fecha real
+        y se asigna a mano a este mes para que no cuente dos veces.
+      </p>
+
+      {state?.error ? (
+        <p role="alert" className="mt-3 rounded-control border border-danger/40 bg-danger-soft px-3 py-2 text-sm text-danger">
+          {state.error}
+        </p>
+      ) : null}
+      {state?.ok ? (
+        <p role="status" className="mt-3 rounded-control border border-success/40 bg-success-soft px-3 py-2 text-sm text-success">
+          {state.message}
+        </p>
+      ) : null}
+
+      <form action={formAction} className="mt-4 flex flex-col gap-3">
+        <input type="hidden" name="period" value={period} />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={fieldClass}>
+            <label htmlFor="lat-date" className={labelClass}>Fecha real de la factura</label>
+            <input id="lat-date" name="date" type="date" required defaultValue={defaultDate} className={controlClass} />
+            <p className="text-xs text-muted-foreground">Debe ser anterior a {periodLabel}.</p>
+          </div>
+          <div className={fieldClass}>
+            <label htmlFor="lat-partner" className={labelClass}>Cliente</label>
+            <select id="lat-partner" name="partnerId" required defaultValue="" className={controlClass}>
+              <option value="" disabled>Selecciona</option>
+              {partners.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </div>
+          <div className={fieldClass}>
+            <label htmlFor="lat-salesperson" className={labelClass}>Vendedor a comisionar</label>
+            <select id="lat-salesperson" name="salespersonId" required defaultValue="" className={controlClass}>
+              <option value="" disabled>Selecciona</option>
+              {people.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </div>
+          <div className={fieldClass}>
+            <label htmlFor="lat-folio" className={labelClass}>Folio <span className="text-muted-foreground">(opcional)</span></label>
+            <input id="lat-folio" name="documentNumber" className={controlClass} placeholder="Ej. 12345" />
+          </div>
+          <div className={fieldClass}>
+            <label htmlFor="lat-neto" className={labelClass}>Neto (sin IVA)</label>
+            <input id="lat-neto" name="netAmount" type="number" min="1" required value={neto} onChange={(e) => calcularIva(e.target.value)} className={controlClass} />
+          </div>
+          <div className={fieldClass}>
+            <label htmlFor="lat-iva" className={labelClass}>IVA ({ivaRate}%)</label>
+            <input id="lat-iva" name="ivaAmount" type="number" min="0" value={iva} onChange={(e) => setIva(e.target.value)} className={controlClass} />
+          </div>
+          <div className={fieldClass + " sm:col-span-2"}>
+            <label htmlFor="lat-desc" className={labelClass}>Glosa <span className="text-muted-foreground">(opcional)</span></label>
+            <input id="lat-desc" name="description" className={controlClass} placeholder="Factura pendiente del mes anterior" />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+          <span className="text-sm text-muted-foreground">
+            Total factura: <strong className="tabular text-foreground">{formatCLP(computeTotal(netoNum, ivaNum))}</strong>
+            {" · "}Base comisión: <strong className="tabular text-foreground">{formatCLP(netoNum)}</strong>
+          </span>
+          <SubmitButton className={primaryButtonClass} pendingLabel="Agregando…">
+            Agregar y comisionar en {periodLabel}
+          </SubmitButton>
+        </div>
       </form>
     </section>
   );
