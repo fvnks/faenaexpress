@@ -51,6 +51,8 @@ export default async function RrhhLayout({ children }: LayoutProps<"/rrhh">) {
       items: [
         { href: "/rrhh/nomina", label: "Nómina", icon: "reportes" },
         { href: "/rrhh/ausencias", label: "Ausencias", icon: "calendario" },
+        { href: "/rrhh/vacaciones", label: "Vacaciones", icon: "calendario" },
+        { href: "/rrhh/asistencia", label: "Asistencia", icon: "asistencia" },
       ],
     },
     {

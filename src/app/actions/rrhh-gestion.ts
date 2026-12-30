@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { recordAudit } from "@/lib/audit";
 import { canWrite, requireContext, type AuthContext } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { enviarCorreo } from "@/lib/email";
 import { setFlash } from "@/lib/flash";
 import { todayDate, toDateOnly } from "@/lib/money";
 import { partnerRutExists } from "@/lib/rrhh";
@@ -1043,6 +1044,101 @@ export async function importarTrabajadores(
     ok: true,
     mensaje: `Importación terminada: ${creados} creado(s), ${omitidos} omitido(s) por duplicado, ${errores.length} error(es).${errores.length ? ` ${errores.slice(0, 3).join(" ")}` : ""}`,
   };
+}
+
+// --- Portal del trabajador --------------------------------------------------
+
+/** Vincula una cuenta de usuario a la ficha para habilitar Mi portal. */
+export async function vincularUsuarioTrabajador(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+  const workerId = texto(formData.get("workerId"));
+  const userId = texto(formData.get("userId"));
+  const trabajador = await db.worker.findFirst({ where: { id: workerId, companyId: ctx.company.id } });
+  if (!trabajador) redirect("/rrhh?error=no-encontrado");
+  const usuario = userId
+    ? await db.user.findFirst({ where: { id: userId, active: true } })
+    : await db.user.findFirst({ where: { email: trabajador.email ?? "", active: true } });
+  if (!usuario) {
+    setFlash("error", "No se encontró un usuario activo con ese correo o id");
+    redirect(`/rrhh/trabajadores/${workerId}`);
+  }
+  const anterior = await db.worker.findFirst({ where: { userId: usuario.id, companyId: ctx.company.id }, select: { id: true } });
+  if (anterior && anterior.id !== workerId) {
+    await db.worker.update({ where: { id: anterior.id }, data: { userId: null } });
+  }
+  await db.worker.update({ where: { id: workerId, companyId: ctx.company.id }, data: { userId: usuario.id } });
+  await registrarBitacora(ctx, { entidad: "Worker", entidadId: workerId, accion: "UPDATE" }, { userId: trabajador.userId }, { userId: usuario.id });
+  setFlash("success", "Usuario vinculado al portal", `${trabajador.name} → ${usuario.email}`);
+  revalidar();
+  redirect(`/rrhh/trabajadores/${workerId}`);
+}
+
+// --- Revisión de solicitudes de vacaciones ----------------------------------
+
+export async function revisarVacacion(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh/vacaciones?error=sin-permiso");
+  const id = texto(formData.get("solicitudId"));
+  const estado = texto(formData.get("estado"));
+  const observaciones = texto(formData.get("observaciones")) || null;
+  if (!["APROBADA", "RECHAZADA"].includes(estado)) redirect("/rrhh/vacaciones?error=estado");
+
+  const anterior = await db.vacacionSolicitud.findFirst({
+    where: { id, companyId: ctx.company.id },
+    include: { worker: { select: { id: true, name: true, email: true } } },
+  });
+  if (!anterior) redirect("/rrhh/vacaciones?error=no-encontrado");
+  if (anterior.estado !== "PENDIENTE") redirect("/rrhh/vacaciones?error=ya-revisada");
+
+  await db.$transaction(async (tx) => {
+    await tx.vacacionSolicitud.update({
+      where: { id, companyId: ctx.company.id },
+      data: {
+        estado: estado as "APROBADA" | "RECHAZADA",
+        observaciones,
+        revisadoById: ctx.user.id,
+        fechaRevision: todayDate(),
+      },
+    });
+    if (estado === "APROBADA") {
+      await tx.absence.create({
+        data: {
+          companyId: ctx.company.id,
+          workerId: anterior.workerId,
+          type: "VACATION",
+          status: "APPROVED",
+          startDate: anterior.fechaInicio,
+          endDate: anterior.fechaTermino,
+          paid: true,
+          reason: "Vacaciones aprobadas desde el portal",
+          approvedById: ctx.user.id,
+        },
+      });
+    }
+    await registrarBitacora(
+      ctx,
+      { entidad: "VacacionSolicitud", entidadId: id, accion: "DECISION" },
+      anterior,
+      { estado, observaciones },
+      tx,
+    );
+  });
+
+  if (anterior.worker.email) {
+    try {
+      await enviarCorreo({
+        para: anterior.worker.email,
+        asunto: `Vacaciones ${estado === "APROBADA" ? "aprobadas" : "rechazadas"} · ${ctx.company.name}`,
+        texto: `Hola ${anterior.worker.name},\n\nTu solicitud de vacaciones entre ${anterior.fechaInicio.toISOString().slice(0, 10)} y ${anterior.fechaTermino.toISOString().slice(0, 10)} (${anterior.dias} día(s)) fue ${estado.toLowerCase()}.${observaciones ? `\n\nObservación: ${observaciones}` : ""}\n\nRevisa tu portal para más detalles.`,
+      });
+    } catch (error) {
+      console.error("[rrhh] no se pudo avisar la decisión de vacaciones por correo:", error);
+    }
+  }
+  setFlash("success", `Vacaciones ${estado.toLowerCase()}`, anterior.worker.name);
+  revalidar();
+  redirect("/rrhh/vacaciones");
 }
 
 // --- Avisos por correo ------------------------------------------------------

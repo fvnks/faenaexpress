@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { eliminarDocumento, registrarEgreso } from "@/app/actions/rrhh-gestion";
+import { eliminarDocumento, registrarEgreso, vincularUsuarioTrabajador } from "@/app/actions/rrhh-gestion";
 import { DocumentoUploadForm } from "@/app/rrhh/documentos/documento-upload-form";
 import { RenovarDocumentoForm } from "@/app/rrhh/documentos/renovar-documento-form";
 import {
@@ -303,8 +303,26 @@ export default async function TrabajadorFichaPage(props: PageProps<"/rrhh/trabaj
         </section>
       ) : null}
 
+      {writable ? (
+        <section className={cardClass}>
+          <RrhhSectionHead
+            code="07 / PORTAL"
+            title="Acceso al portal del trabajador"
+            description="Vincula una cuenta de usuario para que la persona vea sus documentos, liquidaciones, asistencia y solicite vacaciones en /portal."
+          />
+          <form action={vincularUsuarioTrabajador} className="flex flex-wrap items-end gap-3 p-5">
+            <input type="hidden" name="workerId" value={trabajador.id} />
+            <div className={fieldClass + " min-w-64 flex-1"}>
+              <label htmlFor="portal-user" className={labelClass}>ID del usuario <span className="text-muted-foreground">(o vacío para usar el correo de la ficha)</span></label>
+              <input id="portal-user" name="userId" className={controlClass} placeholder={trabajador.userId ?? trabajador.email ?? "ID de User"} />
+            </div>
+            <button type="submit" className={primaryButtonClass}>Vincular cuenta</button>
+          </form>
+        </section>
+      ) : null}
+
       <section className={cardClass}>
-        <RrhhSectionHead code="07 / BITÁCORA" title="Bitácora RRHH" />
+        <RrhhSectionHead code="08 / BITÁCORA" title="Bitácora RRHH" />
         {bitacora.length === 0 ? (
           <p className="px-5 py-6 text-sm text-muted-foreground">Sin modificaciones registradas.</p>
         ) : (

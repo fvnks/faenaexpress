@@ -61,6 +61,7 @@ export default async function PayrollPeriodPage(props: PageProps<"/rrhh/nomina/[
         <div className="flex flex-wrap items-center gap-4">
           <Link href="/rrhh/nomina" className="text-sm text-muted-foreground hover:underline">← Volver a nómina</Link>
           <a href={`/rrhh/nomina/${period.id}/export/xlsx`} className="text-sm text-primary hover:underline">Exportar Excel ↓</a>
+          <Link href={`/rrhh/nomina/${period.id}/libro`} className="text-sm text-primary hover:underline">Libro de Remuneraciones →</Link>
         </div>
         <div className="mt-3">
           <RrhhPageHead

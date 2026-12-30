@@ -20,6 +20,7 @@ const SESSION_COOKIE = "facturas_session";
 const PROTEGIDAS = [
   "/facturas",
   "/rrhh",
+  "/portal",
   "/pos",
   "/obras",
   "/admin",

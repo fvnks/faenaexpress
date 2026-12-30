@@ -1803,6 +1803,8 @@ model User {
   posSessionsOpened            PosSession[] @relation("PosSessionOpenedBy")
   posSales                     PosSale[]   @relation("PosSaleUser")
   gradeChanges                 GradeChange[]
+  trabajador                   Worker?
+  vacacionesAprobadas          VacacionSolicitud[] @relation("VacacionAprobadaPor")
 }
 
 // Códigos de recuperación: por si el cliente pierde su teléfono. Se muestran
@@ -2021,6 +2023,8 @@ model Company {
   contratos             Contrato[]
   contratoAnexos        ContratoAnexo[]
   bitacoraRrhh          BitacoraRrhh[]
+  vacacionesSolicitudes VacacionSolicitud[]
+  asistenciaRegistros   AsistenciaRegistro[]
   productLots           ProductLot[]
   bankAccounts          BankAccount[]
   bankMovements         BankMovement[]
@@ -2287,6 +2291,7 @@ model Worker {
   modalidad       String?
   lugarTrabajo    String?
   legajo          String? // número de legajo interno
+  userId          String? @unique // cuenta del portal del trabajador
   estado          String    @default("ACTIVO") // ACTIVO, SUSPENDIDO, EGRESADO
   // Campos legacy conservados para no romper datos históricos migrados.
   contractType    String?
@@ -2305,7 +2310,10 @@ model Worker {
   absences      Absence[]
   documents       DocumentoTrabajador[]
   payrollEntries  PayrollEntry[]
+  user            User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
   contratos       Contrato[]
+  vacaciones      VacacionSolicitud[]
+  asistencia      AsistenciaRegistro[]
 
   @@unique([companyId, name])
   @@unique([companyId, rut])
@@ -2355,6 +2363,66 @@ model Absence {
   @@index([companyId, workerId])
   @@index([companyId, startDate])
   @@index([companyId, type])
+}
+
+enum EstadoVacacion {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+}
+
+/** Solicitud de vacaciones del portal del trabajador, aprobada por RRHH/Jefatura. */
+model VacacionSolicitud {
+  id              String         @id @default(cuid())
+  companyId       String
+  workerId        String
+  fechaInicio     DateTime       @db.Date
+  fechaTermino    DateTime       @db.Date
+  dias            Int
+  estado          EstadoVacacion @default(PENDIENTE)
+  motivo          String?
+  observaciones   String?
+  revisadoById    String?
+  fechaRevision   DateTime?      @db.Date
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  company    Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  worker     Worker  @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  revisadoBy User?   @relation("VacacionAprobadaPor", fields: [revisadoById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, workerId])
+  @@index([companyId, estado])
+  @@index([companyId, fechaInicio])
+}
+
+enum TipoAsistencia {
+  PRESENCIAL
+  REMOTO
+  VACACIONES
+  LICENCIA
+  FALTA
+}
+
+/** Registro diario de asistencia y jornada (minutos trabajados). */
+model AsistenciaRegistro {
+  id                String         @id @default(cuid())
+  companyId         String
+  workerId          String
+  fecha             DateTime       @db.Date
+  entradaMinutos    Int?
+  salidaMinutos     Int?
+  minutosTrabajados Int            @default(0)
+  tipo              TipoAsistencia @default(PRESENCIAL)
+  observaciones     String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  worker  Worker  @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, workerId, fecha])
+  @@index([companyId, fecha])
 }
 
 // ---------------------------------------------------------------------------

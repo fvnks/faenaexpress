@@ -28,13 +28,15 @@ export async function resolverAlcanceRrhh(ctx: AuthContext): Promise<AlcanceRrhh
 
   const companyId = ctx.company.id;
   const ruts = ctx.user.rut ? [formatRut(normalizeRut(ctx.user.rut)), ctx.user.rut] : [];
-  const yo = await db.worker.findFirst({
-    where: {
-      companyId,
-      OR: [...(ruts.length ? [{ rut: { in: ruts } }] : []), { email: ctx.user.email }],
-    },
-    select: { id: true },
-  });
+  // Preferencia: vínculo explícito Worker.userId; si no, coincidencia por RUT o correo.
+  const yo = (await db.worker.findFirst({ where: { companyId, userId: ctx.user.id }, select: { id: true } }))
+    ?? (await db.worker.findFirst({
+        where: {
+          companyId,
+          OR: [...(ruts.length ? [{ rut: { in: ruts } }] : []), { email: ctx.user.email }],
+        },
+        select: { id: true },
+      }));
   if (!yo) {
     return { sensible: false, editable: false, workerIds: [], sinVinculacion: true };
   }

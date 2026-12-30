@@ -1,10 +1,12 @@
 import type { PayrollStatus } from "@/generated/prisma/client";
 
 import { db } from "@/lib/db";
+import { monthRange } from "@/lib/money";
 import { sincronizarCostoNomina } from "@/lib/obra-costo-rrhh";
 import { fetchPreviredIndicators, resolvePayrollRates } from "@/lib/previred";
 import type { PreviredIndicators } from "@/lib/previred";
 import { lineasGastoLiquidacion } from "@/lib/rrhh/nomina-desglose";
+import { calcularAjusteAsistencia } from "@/lib/rrhh/asistencia-nomina";
 import { obtenerTablaItc } from "@/lib/rrhh/indicadores-cl";
 import { baseImponibleItc, calcularItc, type TablaItc } from "@/lib/rrhh/itc";
 
@@ -122,6 +124,23 @@ export async function generatePayrollEntries(companyId: string, periodId: string
   for (const c of contratos) {
     if (!contratoPorWorker.has(c.trabajadorId)) contratoPorWorker.set(c.trabajadorId, c);
   }
+  const rangoPeriodo = monthRange(`${period.year}-${String(period.month).padStart(2, "0")}`);
+  const asistencias = rangoPeriodo && workers.length
+    ? await db.asistenciaRegistro.findMany({
+        where: {
+          companyId,
+          workerId: { in: workers.map((w) => w.id) },
+          fecha: { gte: rangoPeriodo.from, lt: rangoPeriodo.to },
+        },
+        select: { workerId: true, minutosTrabajados: true, tipo: true },
+      })
+    : [];
+  const asistenciaPorWorker = new Map<string, typeof asistencias>();
+  for (const a of asistencias) {
+    const lista = asistenciaPorWorker.get(a.workerId) ?? [];
+    lista.push(a);
+    asistenciaPorWorker.set(a.workerId, lista);
+  }
 
   await db.$transaction(async (tx) => {
     for (const worker of workers) {
@@ -135,13 +154,14 @@ export async function generatePayrollEntries(companyId: string, periodId: string
             return acc + (Number.isFinite(monto) ? Math.max(0, monto) : 0);
           }, 0)
         : 0;
+      const ajuste = calcularAjusteAsistencia(asistenciaPorWorker.get(worker.id) ?? [], baseAmount);
       const allowances = Math.round((contrato?.gratificacion ?? 0) + asignacionesSuma);
       const computed = calcularConItc(
         {
           grossAmount: baseAmount,
           allowances,
-          overtime: 0,
-          otherDeductions: 0,
+          overtime: ajuste.montoHorasExtra,
+          otherDeductions: ajuste.descuentoFaltas,
           taxAmount: 0,
           rates,
         },
@@ -153,13 +173,13 @@ export async function generatePayrollEntries(companyId: string, periodId: string
           workerId: worker.id,
           baseAmount,
           allowances,
-          overtime: 0,
+          overtime: ajuste.montoHorasExtra,
           grossAmount: computed.gross,
           afpAmount: computed.afpAmount,
           healthAmount: computed.healthAmount,
           unemploymentAmount: computed.unemploymentAmount,
           taxAmount: computed.taxAmount,
-          otherDeductions: 0,
+          otherDeductions: ajuste.descuentoFaltas,
           deductionsTotal: computed.deductionsTotal,
           netAmount: computed.netAmount,
         },

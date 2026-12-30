@@ -333,7 +333,30 @@ const rrhh: AppModule = {
   },
 };
 
-const ALL_MODULES: AppModule[] = [facturas, colegios, billing, pos, obras, rrhh];
+const portal: AppModule = {
+  code: "portal",
+  name: "Mi portal",
+  description: "Tus contratos, documentos, liquidaciones, asistencia y vacaciones.",
+  href: "/portal",
+  core: true,
+  hasAccess: async (userId) => {
+    const user = await getCurrentUser();
+    if (!user || user.id !== userId) return false;
+    return Boolean(await db.worker.findFirst({ where: { userId: user.id }, select: { id: true } }));
+  },
+  pendings: async (userId) => {
+    const user = await getCurrentUser();
+    if (!user || user.id !== userId) return [];
+    const worker = await db.worker.findFirst({ where: { userId: user.id }, select: { id: true, companyId: true } });
+    if (!worker) return [];
+    const pendientes = await db.vacacionSolicitud.count({
+      where: { companyId: worker.companyId, workerId: worker.id, estado: "PENDIENTE" },
+    });
+    return pendientes > 0 ? [{ label: "Vacaciones en revisión", value: String(pendientes) }] : [];
+  },
+};
+
+const ALL_MODULES: AppModule[] = [facturas, colegios, billing, pos, obras, rrhh, portal];
 
 /**
  * Módulos a los que el usuario puede entrar: los del registry a los que tiene
@@ -413,6 +436,7 @@ const TAGLINES: Record<string, string> = {
   pos: "Ventas rápidas, control de caja e impresión de tickets.",
   obras: "Presupuesto por partidas, avance y control de costos de obra.",
   rrhh: "Trabajadores, contratos, renovaciones y control documental laboral.",
+  portal: "Tu ficha, contratos, liquidaciones, asistencia y solicitud de vacaciones.",
 };
 
 export const PRODUCTOS_PUBLICOS: ProductoPublico[] = ALL_MODULES.map((m) => ({
