@@ -5,6 +5,8 @@ import { sincronizarCostoNomina } from "@/lib/obra-costo-rrhh";
 import { fetchPreviredIndicators, resolvePayrollRates } from "@/lib/previred";
 import type { PreviredIndicators } from "@/lib/previred";
 import { lineasGastoLiquidacion } from "@/lib/rrhh/nomina-desglose";
+import { obtenerTablaItc } from "@/lib/rrhh/indicadores-cl";
+import { baseImponibleItc, calcularItc, type TablaItc } from "@/lib/rrhh/itc";
 
 export const payrollStatusLabels: Record<PayrollStatus, string> = {
   DRAFT: "Borrador",
@@ -43,6 +45,22 @@ export function calcPayrollEntry(input: {
   };
 }
 
+/** Calcula haberes/descuentos; si hay tabla ITC, reemplaza el impuesto manual por el legal. */
+function calcularConItc(
+  input: Parameters<typeof calcPayrollEntry>[0],
+  tabla: TablaItc | null,
+) {
+  const sinImpuesto = calcPayrollEntry({ ...input, taxAmount: 0 });
+  if (!tabla) return calcPayrollEntry(input);
+  const base = baseImponibleItc(
+    sinImpuesto.gross,
+    sinImpuesto.afpAmount,
+    sinImpuesto.healthAmount,
+    sinImpuesto.unemploymentAmount,
+  );
+  return calcPayrollEntry({ ...input, taxAmount: calcularItc(base, tabla) });
+}
+
 export async function getOrCreatePayrollPeriod(companyId: string, year: number, month: number, createdById: string) {
   const existing = await db.payrollPeriod.findUnique({
     where: { companyId_year_month: { companyId, year, month } },
@@ -64,20 +82,22 @@ export async function generatePayrollEntries(companyId: string, periodId: string
   });
   if (!company) throw new Error("Empresa no existe.");
 
+  const tablaItc = await obtenerTablaItc();
   let indicators = (period.indicatorsSnapshot ?? null) as PreviredIndicators;
   if (!indicators && process.env.PREVIRED_API_TOKEN) {
     indicators = await fetchPreviredIndicators(period.year, period.month);
     if (!indicators) throw new Error("No se pudieron obtener los indicadores previsionales.");
   }
-  if (indicators && !period.indicatorsSnapshot) {
+  const snapshot = indicators || tablaItc ? { ...(indicators ?? {}), ...(tablaItc ? { itc: tablaItc } : {}) } : null;
+  if (snapshot && !period.indicatorsSnapshot) {
     await db.payrollPeriod.update({
       where: { id: periodId },
-      data: { indicatorsSnapshot: indicators as never, ratesSource: "previred-api" },
+      data: { indicatorsSnapshot: snapshot as never, ratesSource: indicators ? "previred-api" : "indicadores.cl" },
     });
   } else if (!period.indicatorsSnapshot) {
     await db.payrollPeriod.update({
       where: { id: periodId },
-      data: { ratesSource: indicators ? "previred-api" : "configuracion-empresa" },
+      data: { ratesSource: tablaItc ? "indicadores.cl" : "configuracion-empresa" },
     });
   }
 
@@ -116,14 +136,17 @@ export async function generatePayrollEntries(companyId: string, periodId: string
           }, 0)
         : 0;
       const allowances = Math.round((contrato?.gratificacion ?? 0) + asignacionesSuma);
-      const computed = calcPayrollEntry({
-        grossAmount: baseAmount,
-        allowances,
-        overtime: 0,
-        otherDeductions: 0,
-        taxAmount: 0,
-        rates,
-      });
+      const computed = calcularConItc(
+        {
+          grossAmount: baseAmount,
+          allowances,
+          overtime: 0,
+          otherDeductions: 0,
+          taxAmount: 0,
+          rates,
+        },
+        tablaItc,
+      );
       await tx.payrollEntry.create({
         data: {
           periodId,
@@ -151,7 +174,14 @@ export async function updatePayrollEntry(
   companyId: string,
   periodId: string,
   entryId: string,
-  input: { baseAmount: number; allowances: number; overtime: number; otherDeductions: number; taxAmount: number },
+  input: {
+    baseAmount: number;
+    allowances: number;
+    overtime: number;
+    otherDeductions: number;
+    taxAmount: number;
+    calcularItcAutomatico?: boolean;
+  },
 ) {
   const entry = await db.payrollEntry.findFirst({ where: { id: entryId, periodId }, include: { worker: true } });
   if (!entry) throw new Error("Liquidación no existe.");
@@ -164,14 +194,20 @@ export async function updatePayrollEntry(
   if (!company) throw new Error("Empresa no existe.");
   const indicators = (period.indicatorsSnapshot ?? null) as PreviredIndicators;
   const rates = resolvePayrollRates(indicators, entry.worker, company);
-  const computed = calcPayrollEntry({
-    grossAmount: input.baseAmount,
-    allowances: input.allowances,
-    overtime: input.overtime,
-    otherDeductions: input.otherDeductions,
-    taxAmount: input.taxAmount,
-    rates,
-  });
+  const tabla = input.calcularItcAutomatico
+    ? (((indicators as Record<string, unknown> | null)?.itc as TablaItc | undefined) ?? (await obtenerTablaItc()))
+    : null;
+  const computed = calcularConItc(
+    {
+      grossAmount: input.baseAmount,
+      allowances: input.allowances,
+      overtime: input.overtime,
+      otherDeductions: input.otherDeductions,
+      taxAmount: input.taxAmount,
+      rates,
+    },
+    tabla,
+  );
   await db.payrollEntry.update({
     where: { id: entryId },
     data: {
@@ -188,6 +224,46 @@ export async function updatePayrollEntry(
       netAmount: computed.netAmount,
     },
   });
+}
+
+/** Recalcula el ITC automático de todas las liquidaciones de un período borrador. */
+export async function recalcularItcPeriodo(companyId: string, periodId: string): Promise<number> {
+  const period = await db.payrollPeriod.findFirst({ where: { id: periodId, companyId, status: "DRAFT" } });
+  if (!period) throw new Error("Período no editable.");
+  const tabla = ((period.indicatorsSnapshot as Record<string, unknown> | null)?.itc as TablaItc | undefined) ?? (await obtenerTablaItc());
+  if (!tabla) throw new Error("No se pudieron obtener los tramos del impuesto único desde indicadores.cl.");
+
+  const company = await db.company.findUnique({
+    where: { id: companyId },
+    select: { afpRate: true, healthRate: true, unemploymentRate: true, anualBonusRate: true },
+  });
+  if (!company) throw new Error("Empresa no existe.");
+  const indicators = (period.indicatorsSnapshot ?? null) as PreviredIndicators;
+  const entries = await db.payrollEntry.findMany({ where: { periodId }, include: { worker: true } });
+
+  for (const entry of entries) {
+    const rates = resolvePayrollRates(indicators, entry.worker, company);
+    const computed = calcularConItc(
+      {
+        grossAmount: entry.baseAmount,
+        allowances: entry.allowances,
+        overtime: entry.overtime,
+        otherDeductions: entry.otherDeductions,
+        taxAmount: 0,
+        rates,
+      },
+      tabla,
+    );
+    await db.payrollEntry.update({
+      where: { id: entry.id },
+      data: {
+        taxAmount: computed.taxAmount,
+        deductionsTotal: computed.deductionsTotal,
+        netAmount: computed.netAmount,
+      },
+    });
+  }
+  return entries.length;
 }
 
 export async function closePayrollPeriod(

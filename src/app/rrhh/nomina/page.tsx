@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { RrhhPageHead, RrhhSectionHead, rrhhFilterLabelClass } from "@/app/rrhh/rrhh-ui";
+import { obtenerIndicadoresHoy } from "@/lib/rrhh/indicadores-cl";
 import { canWrite, requireContext } from "@/lib/auth";
 import { payrollStatusLabels } from "@/lib/payroll";
 import { db } from "@/lib/db";
@@ -13,11 +14,14 @@ export default async function PayrollPage(props: PageProps<"/rrhh/nomina">) {
   const searchParams = await props.searchParams;
   const pageError = typeof searchParams?.error === "string" ? searchParams.error : null;
   const writable = canWrite(ctx, "rrhh");
-  const periods = await db.payrollPeriod.findMany({
-    where: { companyId: ctx.company.id },
-    orderBy: [{ year: "desc" }, { month: "desc" }],
-    include: { _count: { select: { entries: true } } },
-  });
+  const [periods, indicadores] = await Promise.all([
+    db.payrollPeriod.findMany({
+      where: { companyId: ctx.company.id },
+      orderBy: [{ year: "desc" }, { month: "desc" }],
+      include: { _count: { select: { entries: true } } },
+    }),
+    obtenerIndicadoresHoy(),
+  ]);
 
   const now = new Date();
 
@@ -53,6 +57,19 @@ export default async function PayrollPage(props: PageProps<"/rrhh/nomina">) {
           </>
         }
       />
+
+      {indicadores ? (
+        <div className={cardClass + " flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-xs text-muted-foreground"}>
+          <span className="font-mono uppercase tracking-wider">
+            {indicadores.utm != null ? `UTM ${indicadores.utmMes ?? ""}: $${indicadores.utm.toLocaleString("es-CL")}` : ""}
+            {indicadores.utm != null && indicadores.uf != null ? " · " : ""}
+            {indicadores.uf != null ? `UF ${indicadores.fecha}: $${indicadores.uf.toLocaleString("es-CL")}` : ""}
+          </span>
+          <a href="https://indicadores.cl/api/" target="_blank" rel="noreferrer" className="text-primary hover:underline">
+            Datos: indicadores.cl ↗
+          </a>
+        </div>
+      ) : null}
 
       {pageError ? <p role="alert" className="rounded-control border border-danger/40 bg-danger-soft px-4 py-2 text-sm text-danger">{pageError}</p> : null}
 

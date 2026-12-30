@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { recordAudit } from "@/lib/audit";
 import { canWrite, requireContext } from "@/lib/auth";
 import { obraEsImputable } from "@/lib/obra-imputacion";
-import { closePayrollPeriod, generatePayrollEntries, getOrCreatePayrollPeriod, reopenPayrollPeriod, updatePayrollEntry } from "@/lib/payroll";
+import { closePayrollPeriod, generatePayrollEntries, getOrCreatePayrollPeriod, recalcularItcPeriodo, reopenPayrollPeriod, updatePayrollEntry } from "@/lib/payroll";
 import { registrarBitacora } from "@/lib/rrhh/bitacora";
 
 export async function createPayrollPeriodAction(formData: FormData): Promise<void> {
@@ -86,6 +86,7 @@ export async function updatePayrollEntryAction(formData: FormData): Promise<void
       overtime: Number.isFinite(overtime) ? overtime : 0,
       otherDeductions: Number.isFinite(otherDeductions) ? otherDeductions : 0,
       taxAmount: Number.isFinite(taxAmount) ? taxAmount : 0,
+      calcularItcAutomatico: formData.get("calcularItc") === "on",
     });
     await registrarBitacora(ctx, { entidad: "PayrollPeriod", entidadId: periodId, accion: "UPDATE" }, undefined, { entryId, baseAmount, allowances, overtime, otherDeductions, taxAmount });
   } catch (thrown) {
@@ -98,6 +99,23 @@ export async function updatePayrollEntryAction(formData: FormData): Promise<void
     redirect(`/rrhh/nomina/${periodId}?error=` + encodeURIComponent(error));
   }
   redirect(`/rrhh/nomina/${periodId}`);
+}
+
+export async function recalcularItcPeriodoAction(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh/nomina");
+  const periodId = String(formData.get("periodId") ?? "");
+
+  let error: string | null = null;
+  try {
+    await recalcularItcPeriodo(ctx.company.id, periodId);
+    await registrarBitacora(ctx, { entidad: "PayrollPeriod", entidadId: periodId, accion: "UPDATE" }, undefined, { accion: "recalcular_itc", fuente: "indicadores.cl" });
+  } catch (thrown) {
+    if (thrown && typeof thrown === "object" && "digest" in thrown) throw thrown;
+    error = thrown instanceof Error ? thrown.message : "No se pudo recalcular el impuesto único.";
+  }
+  revalidatePath(`/rrhh/nomina/${periodId}`);
+  redirect(`/rrhh/nomina/${periodId}${error ? `?error=${encodeURIComponent(error)}` : ""}`);
 }
 
 export async function closePayrollPeriodAction(formData: FormData): Promise<void> {
