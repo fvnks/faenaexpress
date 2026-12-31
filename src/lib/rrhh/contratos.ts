@@ -211,6 +211,9 @@ export function validarContrato(
   if (contrato.escrito === false) {
     errores.push("El contrato debe ser escrito.");
   }
+  if (contrato.firmado && !contrato.fechaFirma) {
+    errores.push("Indica la fecha de firma para activar un contrato firmado.");
+  }
 
   return errores;
 }

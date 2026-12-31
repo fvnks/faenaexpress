@@ -13,11 +13,13 @@ import { todayDate, toDateOnly } from "@/lib/money";
 import { partnerRutExists } from "@/lib/rrhh";
 import { enviarAlertasRrhh } from "@/lib/rrhh/alertas-email";
 import { enviarAvisosTrabajadores } from "@/lib/rrhh/avisos-trabajador";
+import { hashArchivo } from "@/lib/rrhh/archivo";
 import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { aJson, registrarBitacora } from "@/lib/rrhh/bitacora";
 import {
   CAUSAL_EGRESO_LABEL,
   DECISION_CONTRATO_LABEL,
+  TIPOS_DOCUMENTO,
   type DecisionContrato,
   type TipoContrato,
 } from "@/lib/rrhh/constants";
@@ -395,6 +397,7 @@ export async function crearContrato(
     archivoNombre: !archivo.vacio ? archivo.nombre : null,
     archivoMime: !archivo.vacio ? archivo.mime : null,
     archivoData: !archivo.vacio ? archivo.buffer : null,
+    archivoHash: hashArchivo(!archivo.vacio ? archivo.buffer : null),
     observaciones: d.observaciones ?? null,
   };
 
@@ -495,6 +498,7 @@ export async function renovarContrato(
     archivoNombre: !archivo.vacio ? archivo.nombre : null,
     archivoMime: !archivo.vacio ? archivo.mime : null,
     archivoData: !archivo.vacio ? archivo.buffer : null,
+    archivoHash: hashArchivo(!archivo.vacio ? archivo.buffer : null),
     observaciones: d.observaciones ?? null,
   };
 
@@ -587,6 +591,7 @@ export async function registrarAnexo(
     archivoNombre: !archivo.vacio ? archivo.nombre : null,
     archivoMime: !archivo.vacio ? archivo.mime : null,
     archivoData: !archivo.vacio ? archivo.buffer : null,
+    archivoHash: hashArchivo(!archivo.vacio ? archivo.buffer : null),
     firmado: d.firmado,
     createdById: ctx.user.id,
   };
@@ -974,6 +979,131 @@ export async function renovarDocumento(
   setFlash("success", "Documento renovado", creado.titulo);
   revalidar();
   redirect(`/rrhh/trabajadores/${d.workerId}#legajo`);
+}
+
+// --- Firma, hash y versiones de contratos -----------------------------------
+
+/** Reemplaza el archivo firmado de un contrato, incrementando su versión. */
+export async function reemplazarArchivoContrato(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+  const contratoId = texto(formData.get("contratoId"));
+  const anterior = await db.contrato.findFirst({ where: { id: contratoId, companyId: ctx.company.id } });
+  if (!anterior) redirect("/rrhh?error=no-encontrado");
+  const archivo = await leerArchivo(formData);
+  if (!archivo.ok) redirect(`/rrhh/contratos/${contratoId}?error=${encodeURIComponent(archivo.error)}`);
+  if (archivo.vacio) redirect(`/rrhh/contratos/${contratoId}?error=archivo`);
+
+  const hash = hashArchivo(archivo.buffer);
+  const fechaFirma = texto(formData.get("fechaFirma")) || anterior.fechaFirma?.toISOString().slice(0, 10) || todayDate().toISOString().slice(0, 10);
+  const datos = {
+    archivoNombre: archivo.nombre,
+    archivoMime: archivo.mime,
+    archivoData: archivo.buffer,
+    archivoHash: hash,
+    fechaFirma: toDateOnly(fechaFirma),
+    firmado: true,
+    version: anterior.version + 1,
+  };
+  await db.$transaction(async (tx) => {
+    await tx.contrato.update({ where: { id: contratoId, companyId: ctx.company.id }, data: datos });
+    await registrarBitacora(
+      ctx,
+      { entidad: "Contrato", entidadId: contratoId, accion: "UPDATE" },
+      { version: anterior.version, archivoHash: anterior.archivoHash, archivoNombre: anterior.archivoNombre },
+      { ...datos, archivoData: undefined },
+      tx,
+    );
+  });
+  setFlash("success", `Archivo firmado actualizado a la versión ${datos.version}`, archivo.nombre);
+  revalidar();
+  redirect(`/rrhh/contratos/${contratoId}`);
+}
+
+// --- Hitos de contratos de obra o faena -------------------------------------
+
+export async function crearHitoObraFaena(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+  const contratoId = texto(formData.get("contratoId"));
+  const contrato = await db.contrato.findFirst({ where: { id: contratoId, companyId: ctx.company.id } });
+  if (!contrato || contrato.tipo !== "OBRA_FAENA") redirect("/rrhh?error=tipo");
+  const nombre = texto(formData.get("nombre"));
+  if (!nombre) redirect(`/rrhh/contratos/${contratoId}?error=nombre`);
+  const obraId = texto(formData.get("obraId")) || null;
+  if (obraId) {
+    const obra = await db.obra.findFirst({ where: { id: obraId, organizationId: ctx.company.organizationId } });
+    if (!obra) redirect(`/rrhh/contratos/${contratoId}?error=obra`);
+  }
+  const fechaHitoRaw = texto(formData.get("fechaHito"));
+  const hito = await db.$transaction(async (tx) => {
+    const creado = await tx.obraFaenaHito.create({
+      data: {
+        companyId: ctx.company.id,
+        contratoId,
+        obraId,
+        nombre,
+        descripcion: texto(formData.get("descripcion")) || null,
+        fechaHito: fechaHitoRaw ? toDateOnly(fechaHitoRaw) : null,
+        createdById: ctx.user.id,
+      },
+    });
+    await registrarBitacora(ctx, { entidad: "ObraFaenaHito", entidadId: creado.id, accion: "CREATE" }, undefined, creado, tx);
+    return creado;
+  });
+  setFlash("success", "Hito registrado", hito.nombre);
+  revalidar();
+  redirect(`/rrhh/contratos/${contratoId}#hitos`);
+}
+
+/** Marca un hito como cumplido y da por terminado el contrato de obra/faena. */
+export async function cumplirHitoYCerrarContrato(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+  const hitoId = texto(formData.get("hitoId"));
+  const hito = await db.obraFaenaHito.findFirst({
+    where: { id: hitoId, companyId: ctx.company.id },
+    include: { contrato: { select: { id: true, trabajador: { select: { name: true } } } } },
+  });
+  if (!hito || hito.estado === "CUMPLIDO") redirect("/rrhh?error=hito");
+  const hoy = todayDate();
+  await db.$transaction(async (tx) => {
+    await tx.obraFaenaHito.update({
+      where: { id: hitoId },
+      data: { estado: "CUMPLIDO", fechaCumplimiento: hoy },
+    });
+    await tx.contrato.update({
+      where: { id: hito.contratoId, companyId: ctx.company.id },
+      data: { estado: "TERMINADO", decisionResponsableId: ctx.user.id, decisionFecha: hoy, decisionNota: `Término por hito: ${hito.nombre}` },
+    });
+    await registrarBitacora(
+      ctx,
+      { entidad: "ObraFaenaHito", entidadId: hitoId, accion: "UPDATE" },
+      { estado: hito.estado },
+      { estado: "CUMPLIDO", fechaCumplimiento: hoy, contratoEstado: "TERMINADO" },
+      tx,
+    );
+  });
+  setFlash("success", "Hito cumplido y contrato terminado", hito.contrato.trabajador.name);
+  revalidar();
+  redirect(`/rrhh/contratos/${hito.contratoId}#hitos`);
+}
+
+// --- Documentos obligatorios configurables ----------------------------------
+
+export async function configurarDocumentosObligatorios(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh?error=sin-permiso");
+  const seleccionados = formData.getAll("tipos").map(String).filter((v) => (TIPOS_DOCUMENTO as readonly string[]).includes(v));
+  const anterior = await db.company.findUnique({ where: { id: ctx.company.id }, select: { documentosObligatorios: true } });
+  await db.company.update({
+    where: { id: ctx.company.id },
+    data: { documentosObligatorios: seleccionados.length ? aJson(seleccionados) : Prisma.DbNull },
+  });
+  await registrarBitacora(ctx, { entidad: "Company", entidadId: ctx.company.id, accion: "UPDATE" }, anterior, { documentosObligatorios: seleccionados });
+  setFlash("success", "Documentos obligatorios actualizados");
+  revalidar();
+  redirect("/rrhh/documentos");
 }
 
 // --- Importación masiva de trabajadores -------------------------------------

@@ -58,6 +58,7 @@ export default async function RrhhLayout({ children }: LayoutProps<"/rrhh">) {
     {
       label: "Control",
       items: [
+        { href: "/rrhh/calendario", label: "Calendario", icon: "calendario" },
         { href: "/rrhh/reportes", label: "Reportes", icon: "reportes" },
         { href: "/rrhh/bitacora", label: "Bitácora RRHH", icon: "documentos" },
       ],

@@ -3,13 +3,12 @@ import { db } from "@/lib/db";
 import { todayDate } from "@/lib/money";
 import {
   ALERTAS_CONTRATO_DIAS,
-  DOCUMENTOS_OBLIGATORIOS,
   type DecisionContrato,
   type EstadoContrato,
   type TipoContrato,
 } from "./constants";
 import { resumenContrato } from "./contratos";
-import { estadoAutomaticoDocumento } from "./documentos";
+import { documentosObligatoriosDeEmpresa, estadoAutomaticoDocumento } from "./documentos";
 import { whereAlcance } from "./alcance";
 import { ocultarSensibles } from "./permisos";
 
@@ -121,6 +120,10 @@ export async function getContrato(companyId: string, id: string, workerIds?: str
       contratoOrigen: { select: { id: true, tipo: true, nRenovacion: true, fechaInicio: true, fechaTermino: true } },
       renovaciones: { select: { id: true, tipo: true, nRenovacion: true, fechaInicio: true, fechaTermino: true, estado: true } },
       anexos: { orderBy: { fecha: "desc" } },
+      hitos: {
+        orderBy: { createdAt: "asc" },
+        include: { obra: { select: { id: true, name: true } } },
+      },
     },
   });
 }
@@ -216,7 +219,7 @@ export async function listarBitacoraGlobal(companyId: string, filtros: FiltrosBi
 /** Dashboard completo del módulo RRHH: semáforos, alertas y bandejas críticas. */
 export async function getDashboardRrhh(companyId: string, role?: Role, workerIds?: string[] | null) {
   const hoy = todayDate();
-  const [contratos, documentos, trabajadores, alertDays] = await Promise.all([
+  const [contratos, documentos, trabajadores, company] = await Promise.all([
     db.contrato.findMany({
       where: { companyId, estado: { in: ["VIGENTE", "POR_VENCER", "VENCIDO"] }, ...whereAlcance(workerIds ?? null, "trabajadorId") },
       include: {
@@ -237,7 +240,7 @@ export async function getDashboardRrhh(companyId: string, role?: Role, workerIds
         contratos: { select: { id: true, firmado: true, estado: true } },
       },
     }),
-    db.company.findUnique({ where: { id: companyId }, select: { rrhhDocumentAlertDays: true } }),
+    db.company.findUnique({ where: { id: companyId }, select: { rrhhDocumentAlertDays: true, documentosObligatorios: true } }),
   ]);
 
   const porHito: Record<number, number> = {};
@@ -302,7 +305,7 @@ export async function getDashboardRrhh(companyId: string, role?: Role, workerIds
         fechaEmision: doc.fechaEmision,
         fechaVencimiento: doc.fechaVencimiento,
         tieneArchivo: doc.sizeBytes > 0 && doc.fileName.length > 0,
-        vencimientoAlertDays: alertDays?.rrhhDocumentAlertDays ?? 30,
+        vencimientoAlertDays: company?.rrhhDocumentAlertDays ?? 30,
         estadoActual: doc.estado,
       },
       hoy,
@@ -340,10 +343,11 @@ export async function getDashboardRrhh(companyId: string, role?: Role, workerIds
     set.add(doc.tipo);
     tiposPorTrabajador.set(doc.workerId, set);
   }
+  const obligatorios = documentosObligatoriosDeEmpresa(company?.documentosObligatorios);
   let fichasIncompletas = 0;
   for (const w of activos) {
     const presentes = tiposPorTrabajador.get(w.id) ?? new Set<string>();
-    if (DOCUMENTOS_OBLIGATORIOS.some((tipo) => !presentes.has(tipo))) fichasIncompletas += 1;
+    if (obligatorios.some((tipo) => !presentes.has(tipo))) fichasIncompletas += 1;
   }
 
   return {
@@ -362,6 +366,6 @@ export async function getDashboardRrhh(companyId: string, role?: Role, workerIds
     activosSinFirma,
     proximos: proximos.slice(0, 12),
     docsCriticos,
-    alertDays: alertDays?.rrhhDocumentAlertDays ?? 30,
+    alertDays: company?.rrhhDocumentAlertDays ?? 30,
   };
 }

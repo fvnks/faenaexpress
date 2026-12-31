@@ -1,11 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { confirmarConversionIndefinido, registrarDecisionContrato } from "@/app/actions/rrhh-gestion";
+import {
+  confirmarConversionIndefinido,
+  crearHitoObraFaena,
+  cumplirHitoYCerrarContrato,
+  reemplazarArchivoContrato,
+  registrarDecisionContrato,
+} from "@/app/actions/rrhh-gestion";
 import { AnexoForm, RenovarContratoForm } from "@/app/rrhh/contratos/[id]/acciones-contrato";
 import { RrhhPageHead, RrhhSectionHead, SemaforoBadge, EstadoBadge } from "@/app/rrhh/rrhh-ui";
 import { requireContext } from "@/lib/auth";
-import { formatDate, todayDate } from "@/lib/money";
+import { db } from "@/lib/db";
+import { formatDate, todayDate, todayISO } from "@/lib/money";
 import {
   DECISIONES_CONTRATO,
   DECISION_CONTRATO_LABEL,
@@ -16,13 +23,16 @@ import {
 import { esRenovacionQueConvierte, resumenContrato, type Semaforo } from "@/lib/rrhh/contratos";
 import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
 import { getBitacora, getContrato } from "@/lib/rrhh/queries";
-import { cardClass, controlClass, dangerButtonClass, fieldClass, labelClass, primaryButtonClass } from "@/lib/ui";
+import { cardClass, controlClass, dangerButtonClass, fieldClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 
 export default async function ContratoDetallePage(props: PageProps<"/rrhh/contratos/[id]">) {
   const ctx = await requireContext("rrhh");
   const { id } = await props.params;
   const alcance = await resolverAlcanceRrhh(ctx);
-  const contrato = await getContrato(ctx.company.id, id, alcance.workerIds);
+  const [contrato, obras] = await Promise.all([
+    getContrato(ctx.company.id, id, alcance.workerIds),
+    db.obra.findMany({ where: { organizationId: ctx.company.organizationId }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
   if (!contrato) notFound();
   const writable = alcance.editable;
   const sensible = alcance.sensible;
@@ -114,6 +124,102 @@ export default async function ContratoDetallePage(props: PageProps<"/rrhh/contra
           </p>
         ) : null}
       </section>
+
+      <section className={cardClass}>
+        <RrhhSectionHead
+          code="01B / FIRMA"
+          title="Control de firma y versión"
+          description="Cada archivo firmado queda identificado por su SHA-256 y versión."
+        />
+        <dl className="grid gap-x-8 gap-y-2 p-5 text-sm sm:grid-cols-2">
+          <div className="flex justify-between gap-3 border-b border-border/60 py-1">
+            <dt className="text-muted-foreground">Versión</dt><dd className="font-mono font-semibold">v{contrato.version}</dd>
+          </div>
+          <div className="flex justify-between gap-3 border-b border-border/60 py-1">
+            <dt className="text-muted-foreground">Fecha de firma</dt><dd className="tabular">{contrato.fechaFirma ? formatDate(contrato.fechaFirma) : "Sin registrar"}</dd>
+          </div>
+          <div className="flex justify-between gap-3 border-b border-border/60 py-1">
+            <dt className="text-muted-foreground">Archivo</dt>
+            <dd>
+              {contrato.archivoData ? (
+                <a href={`/rrhh/contratos/${contrato.id}/archivo`} className="text-primary hover:underline">{contrato.archivoNombre ?? "Descargar"}</a>
+              ) : "—"}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-3 border-b border-border/60 py-1">
+            <dt className="text-muted-foreground">SHA-256</dt>
+            <dd className="max-w-[18rem] truncate font-mono text-xs" title={contrato.archivoHash ?? ""}>{contrato.archivoHash ?? "—"}</dd>
+          </div>
+        </dl>
+        {writable ? (
+          <form action={reemplazarArchivoContrato} className="flex flex-wrap items-end gap-3 border-t border-border p-5">
+            <input type="hidden" name="contratoId" value={contrato.id} />
+            <div className={fieldClass}>
+              <label htmlFor="reemplazo-fecha" className={labelClass}>Fecha de firma</label>
+              <input id="reemplazo-fecha" name="fechaFirma" type="date" defaultValue={contrato.fechaFirma?.toISOString().slice(0, 10) ?? todayISO()} className={controlClass} />
+            </div>
+            <div className={fieldClass + " min-w-56 flex-1"}>
+              <label htmlFor="reemplazo-file" className={labelClass}>Nuevo archivo firmado (sube versión)</label>
+              <input id="reemplazo-file" name="file" type="file" required className={controlClass} />
+            </div>
+            <button type="submit" className={secondaryButtonClass}>Registrar nueva versión</button>
+          </form>
+        ) : null}
+      </section>
+
+      {contrato.tipo === "OBRA_FAENA" ? (
+        <section className={cardClass} id="hitos">
+          <RrhhSectionHead
+            code="01C / HITOS"
+            title="Hitos de obra o faena"
+            description="El contrato de obra/faena no tiene fecha fija: se cierra al cumplirse el hito pactado."
+          />
+          {contrato.hitos.length > 0 ? (
+            <ul className="divide-y divide-border px-5">
+              {contrato.hitos.map((h) => (
+                <li key={h.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                  <div>
+                    <p className="font-medium">{h.nombre} {h.obra ? `· ${h.obra.name}` : ""}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {h.fechaHito ? `Fecha prevista ${formatDate(h.fechaHito)}` : "Sin fecha fija"}
+                      {h.fechaCumplimiento ? ` · Cumplido el ${formatDate(h.fechaCumplimiento)}` : ""}
+                    </p>
+                  </div>
+                  {writable && h.estado === "PENDIENTE" ? (
+                    <form action={cumplirHitoYCerrarContrato}>
+                      <input type="hidden" name="hitoId" value={h.id} />
+                      <button type="submit" className={dangerButtonClass}>Marcar cumplido y cerrar contrato</button>
+                    </form>
+                  ) : (
+                    <EstadoBadge texto={h.estado} critico={h.estado === "CUMPLIDO"} />
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="px-5 py-4 text-sm text-muted-foreground">Sin hitos registrados.</p>}
+          {writable && contrato.estado !== "TERMINADO" ? (
+            <form action={crearHitoObraFaena} className="flex flex-wrap items-end gap-3 border-t border-border p-5">
+              <input type="hidden" name="contratoId" value={contrato.id} />
+              <div className={fieldClass + " min-w-48 flex-1"}>
+                <label htmlFor="hito-nombre" className={labelClass}>Nombre del hito</label>
+                <input id="hito-nombre" name="nombre" required className={controlClass} placeholder="Ej. Terminación de faena en sector norte" />
+              </div>
+              <div className={fieldClass}>
+                <label htmlFor="hito-fecha" className={labelClass}>Fecha prevista</label>
+                <input id="hito-fecha" name="fechaHito" type="date" className={controlClass} />
+              </div>
+              <div className={fieldClass}>
+                <label htmlFor="hito-obra" className={labelClass}>Obra</label>
+                <select id="hito-obra" name="obraId" defaultValue="" className={controlClass + " w-44"}>
+                  <option value="">Sin obra</option>
+                  {obras.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
+              </div>
+              <button type="submit" className={secondaryButtonClass}>Agregar hito</button>
+            </form>
+          ) : null}
+        </section>
+      ) : null}
 
       {writable ? (
         <section className={cardClass}>

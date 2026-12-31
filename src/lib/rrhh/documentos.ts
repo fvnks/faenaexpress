@@ -24,6 +24,15 @@ export function esTipoDocumento(value: string): value is TipoDocumento {
   return (TIPOS_DOCUMENTO as readonly string[]).includes(value);
 }
 
+/** Lista de documentos obligatorios configurada por la empresa, o la base legal. */
+export function documentosObligatoriosDeEmpresa(config: unknown): readonly TipoDocumento[] {
+  if (Array.isArray(config)) {
+    const validos = config.filter((v): v is TipoDocumento => typeof v === "string" && esTipoDocumento(v));
+    if (validos.length > 0) return validos;
+  }
+  return DOCUMENTOS_OBLIGATORIOS;
+}
+
 export function etiquetaTipoDocumento(value: string): string {
   return esTipoDocumento(value) ? TIPO_DOCUMENTO_LABEL[value] : value;
 }

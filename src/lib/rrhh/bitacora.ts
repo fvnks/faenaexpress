@@ -19,7 +19,9 @@ export type BitacoraEntrance = {
     | "PayrollPeriod"
     | "AlertaRrhh"
     | "VacacionSolicitud"
-    | "AsistenciaRegistro";
+    | "AsistenciaRegistro"
+    | "ObraFaenaHito"
+    | "Company";
   entidadId: string;
   accion:
     | "CREATE"

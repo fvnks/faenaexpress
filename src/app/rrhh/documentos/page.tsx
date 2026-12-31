@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { configurarAlertaDocumental } from "@/app/actions/rrhh-gestion";
+import { configurarAlertaDocumental, configurarDocumentosObligatorios } from "@/app/actions/rrhh-gestion";
 import { DocumentoUploadForm } from "@/app/rrhh/documentos/documento-upload-form";
 import { RenovarDocumentoForm } from "@/app/rrhh/documentos/renovar-documento-form";
 import {
@@ -17,7 +17,7 @@ import { requireContext } from "@/lib/auth";
 import { formatDate } from "@/lib/money";
 import { ESTADOS_DOCUMENTO, ESTADO_DOCUMENTO_LABEL, TIPOS_DOCUMENTO, TIPO_DOCUMENTO_LABEL } from "@/lib/rrhh/constants";
 import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
-import { semaforoDocumento } from "@/lib/rrhh/documentos";
+import { documentosObligatoriosDeEmpresa, semaforoDocumento } from "@/lib/rrhh/documentos";
 import { listarDocumentos, listarTrabajadores } from "@/lib/rrhh/queries";
 import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/lib/ui";
 import { firstParam as uno } from "@/lib/search-params";
@@ -33,6 +33,8 @@ export default async function DocumentosPage(props: PageProps<"/rrhh/documentos"
     listarTrabajadores(ctx.company.id, { workerIds: alcance.workerIds }),
   ]);
   const alertDays = ctx.company.rrhhDocumentAlertDays ?? 30;
+  const obligatorios = new Set<string>(documentosObligatoriosDeEmpresa(ctx.company.documentosObligatorios));
+  const tiposConfigurables = TIPOS_DOCUMENTO.filter((t) => !["CONTRACT", "ANNEX", "CERTIFICADO", "OTHER"].includes(t));
   const hayFiltros = Object.values(filtros).some(Boolean);
 
   return (
@@ -158,6 +160,24 @@ export default async function DocumentosPage(props: PageProps<"/rrhh/documentos"
                 <input id="dias-doc" name="dias" type="number" min={1} max={365} defaultValue={alertDays} className={controlClass + " w-32"} />
               </div>
               <button type="submit" className={primaryButtonClass}>Guardar</button>
+            </form>
+          </section>
+          <section className={cardClass}>
+            <RrhhSectionHead
+              code="OBLIGATORIOS"
+              title="Documentos obligatorios del legajo"
+              description="Selecciona los tipos que toda ficha activa debe tener. Afecta el indicador «fichas incompletas» del panel."
+            />
+            <form action={configurarDocumentosObligatorios} className="flex flex-col gap-4 p-5">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {tiposConfigurables.map((tipo) => (
+                  <label key={tipo} className="flex items-center gap-2 rounded-control border border-border px-3 py-2 text-sm">
+                    <input type="checkbox" name="tipos" value={tipo} defaultChecked={obligatorios.has(tipo)} />
+                    {TIPO_DOCUMENTO_LABEL[tipo]}
+                  </label>
+                ))}
+              </div>
+              <div className="flex justify-end"><button type="submit" className={primaryButtonClass}>Guardar obligatorios</button></div>
             </form>
           </section>
         </>

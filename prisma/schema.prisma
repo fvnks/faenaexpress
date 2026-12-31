@@ -600,6 +600,7 @@ model Obra {
   remuneraciones Remuneration[]
   payrollEntries PayrollEntry[]
   cuadrillas     Cuadrilla[]
+  hitosContrato  ObraFaenaHito[]
   versiones      PresupuestoVersion[]      @relation("VersionesObra")
   presupuestoVigente PresupuestoVersion?   @relation("PresupuestoVigente", fields: [presupuestoVigenteId], references: [id], onDelete: SetNull)
 
@@ -1805,6 +1806,7 @@ model User {
   gradeChanges                 GradeChange[]
   trabajador                   Worker?
   vacacionesAprobadas          VacacionSolicitud[] @relation("VacacionAprobadaPor")
+  hitosObraCreados             ObraFaenaHito[]     @relation("HitoObraCreadoPor")
 }
 
 // Códigos de recuperación: por si el cliente pierde su teléfono. Se muestran
@@ -1969,6 +1971,7 @@ model Company {
   anualBonusRate   Int    @default(0)
   // Días de anticipación para alertar vencimientos documentales de RRHH.
   rrhhDocumentAlertDays Int @default(30)
+  documentosObligatorios Json? // lista de TipoDocumento; por defecto DOCUMENTOS_OBLIGATORIOS
   // Login automático del SII. `siiClaveEnc` guarda la Clave Tributaria CIFRADA
   // con AES-256-GCM (llave SII_SECRET_KEY); nunca en claro. Ver src/lib/sii-credentials.ts.
   siiRut       String?
@@ -2025,6 +2028,7 @@ model Company {
   bitacoraRrhh          BitacoraRrhh[]
   vacacionesSolicitudes VacacionSolicitud[]
   asistenciaRegistros   AsistenciaRegistro[]
+  hitosObraFaena        ObraFaenaHito[]
   productLots           ProductLot[]
   bankAccounts          BankAccount[]
   bankMovements         BankMovement[]
@@ -2501,6 +2505,8 @@ model Contrato {
   archivoNombre   String?
   archivoMime     String?
   archivoData     Bytes?
+  archivoHash     String? // SHA-256 del archivo firmado
+  version         Int       @default(1)
   observaciones   String?
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
@@ -2511,6 +2517,7 @@ model Contrato {
   renovaciones        Contrato[]      @relation("ContratoRenovacion")
   decisionResponsable User?           @relation("ContratoDecisionResponsable", fields: [decisionResponsableId], references: [id], onDelete: SetNull)
   anexos              ContratoAnexo[]
+  hitos               ObraFaenaHito[]
 
   @@index([companyId, trabajadorId])
   @@index([companyId, estado])
@@ -2529,6 +2536,8 @@ model ContratoAnexo {
   archivoNombre String?
   archivoMime   String?
   archivoData   Bytes?
+  archivoHash   String? // SHA-256 del archivo firmado
+  version       Int     @default(1)
   firmado       Boolean  @default(false)
   createdById   String
   createdAt     DateTime @default(now())
@@ -2540,6 +2549,35 @@ model ContratoAnexo {
 
   @@index([companyId, contratoId])
   @@index([companyId, fecha])
+}
+
+enum EstadoHitoObra {
+  PENDIENTE
+  CUMPLIDO
+}
+
+/** Hito que da por terminado un contrato de obra o faena (sin fecha fija). */
+model ObraFaenaHito {
+  id                String         @id @default(cuid())
+  companyId         String
+  contratoId        String
+  obraId            String?
+  nombre            String
+  descripcion       String?
+  fechaHito         DateTime?      @db.Date
+  estado            EstadoHitoObra @default(PENDIENTE)
+  fechaCumplimiento DateTime?      @db.Date
+  createdById       String
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contrato  Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  obra      Obra?    @relation(fields: [obraId], references: [id], onDelete: SetNull)
+  createdBy User     @relation("HitoObraCreadoPor", fields: [createdById], references: [id])
+
+  @@index([companyId, contratoId])
+  @@index([companyId, estado])
 }
 
 // Documento del legajo de un trabajador (mantiene la tabla WorkerDocument para
