@@ -57,6 +57,18 @@ function Fila({ label, valor }: { label: string; valor: number }) {
 export async function generarFiniquitoPdf(data: FiniquitoPdfData): Promise<Buffer> {
   const { empresa, trabajador, fecha, input, calculo, responsable } = data;
   const causalLabel = CAUSAL_EGRESO_LABEL[input.causal as keyof typeof CAUSAL_EGRESO_LABEL] ?? input.causal;
+  const notasCotizacion: string[] = [];
+  if (calculo.haberesNoImponibles > 0) {
+    notasCotizacion.push(
+      `Las cotizaciones se calcularon solo sobre la base imponible de ${formatCLP(calculo.baseImponibleCotizable)}; la indemnización y/o el aviso previo (${formatCLP(calculo.haberesNoImponibles)}) no son imponibles.`,
+    );
+  }
+  if (calculo.imponibleAfpSalud < calculo.baseImponibleCotizable) {
+    notasCotizacion.push(`Imponible AFP/salud topado a ${formatCLP(calculo.imponibleAfpSalud)} según el tope UF vigente.`);
+  }
+  if (calculo.imponibleCesantia < calculo.baseImponibleCotizable) {
+    notasCotizacion.push(`Imponible de cesantía topado a ${formatCLP(calculo.imponibleCesantia)} según el tope UF vigente.`);
+  }
   const documento = (
     <Document title={`Finiquito ${trabajador.name}`} author={empresa.name}>
       <Page size="A4" style={styles.page}>
@@ -112,6 +124,10 @@ export async function generarFiniquitoPdf(data: FiniquitoPdfData): Promise<Buffe
           <Text style={styles.totalText}>TOTAL A PAGAR</Text>
           <Text style={styles.totalText}>{formatCLP(calculo.totalAPagar)}</Text>
         </View>
+
+        {notasCotizacion.map((nota) => (
+          <Text key={nota} style={styles.note}>{nota} Datos: indicadores.cl (SPensiones).</Text>
+        ))}
 
         <Text style={styles.note}>
           El trabajador declara recibir conforme el monto indicado, en pesos chilenos (CLP), por todos los conceptos

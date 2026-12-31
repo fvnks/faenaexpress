@@ -6,6 +6,11 @@ import { RrhhPageHead } from "@/app/rrhh/rrhh-ui";
 import { canWrite, requireContext } from "@/lib/auth";
 import { todayISO } from "@/lib/money";
 import { getTrabajador } from "@/lib/rrhh/queries";
+import {
+  aniosCompletosServicio,
+  cargarSnapshotLiquidacionPrevisional,
+  tasasParaLiquidacion,
+} from "@/lib/rrhh/tasas-liquidacion";
 
 export default async function FiniquitoPage(props: PageProps<"/rrhh/trabajadores/[id]/finiquito">) {
   const ctx = await requireContext("rrhh");
@@ -19,6 +24,31 @@ export default async function FiniquitoPage(props: PageProps<"/rrhh/trabajadores
 
   const contratoVigente = trabajador.contratos.find((c) => ["VIGENTE", "POR_VENCER", "VENCIDO"].includes(c.estado));
   const sueldoReferencia = contratoVigente?.sueldoBase ?? trabajador.baseAmount ?? 0;
+  const gratificacionReferencia = contratoVigente?.gratificacion ?? 0;
+
+  // Tasas efectivas del trabajador (AFP de su fondo, cesantía por contrato y
+  // topes UF) para la vista previa; la acción las recalcula al registrar.
+  const hoy = new Date(`${todayISO()}T00:00:00.000Z`);
+  const snapshotPrevisional = await cargarSnapshotLiquidacionPrevisional(
+    hoy.getUTCFullYear(),
+    hoy.getUTCMonth() + 1,
+    ctx.company.unemploymentRate,
+  );
+  const aniosReferencia = aniosCompletosServicio(trabajador.hireDate, hoy);
+  const resueltas = tasasParaLiquidacion(
+    {
+      afpNombre: trabajador.afp,
+      tipoContrato: contratoVigente?.tipo ?? trabajador.contractType,
+      aniosServicio: aniosReferencia,
+    },
+    snapshotPrevisional,
+    {
+      afpRate: ctx.company.afpRate,
+      healthRate: ctx.company.healthRate,
+      unemploymentRate: ctx.company.unemploymentRate,
+      anualBonusRate: ctx.company.anualBonusRate,
+    },
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,11 +68,15 @@ export default async function FiniquitoPage(props: PageProps<"/rrhh/trabajadores
         workerId={trabajador.id}
         fechaHoy={todayISO()}
         tasas={{
-          afpRate: ctx.company.afpRate,
-          healthRate: ctx.company.healthRate,
-          unemploymentRate: ctx.company.unemploymentRate,
+          afpRate: resueltas.rates.afpRate,
+          healthRate: resueltas.rates.healthRate,
+          unemploymentRate: resueltas.rates.unemploymentRate,
+          afpSaludPesos: resueltas.topes.afpSaludPesos,
+          cesantiaPesos: resueltas.topes.cesantiaPesos,
         }}
         sueldoReferencia={sueldoReferencia}
+        gratificacionReferencia={gratificacionReferencia}
+        aniosServicioReferencia={aniosReferencia}
         error={typeof sp.error === "string" ? sp.error : undefined}
       />
     </div>

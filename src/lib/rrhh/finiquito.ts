@@ -12,10 +12,19 @@ export type FiniquitoInput = {
   causal: string;
   avisoPrevioFaltante?: boolean;
   otrosDescuentos?: number;
-  /** Tasas de descuento (%) de la empresa. */
+  /**
+   * Tasas efectivas de descuento (%) ya resueltas para el trabajador
+   * (AFP de su fondo y cesantía según contrato/años; ver tasas-liquidacion).
+   * Sin resolver, el servidor cae a las tasas configuradas en la empresa.
+   */
   afpRate?: number;
   healthRate?: number;
   unemploymentRate?: number;
+  /**
+   * Topes imponibles en pesos de Previred (AFP/salud y cesantía). Sin topes,
+   * las cotizaciones se calculan sobre la base imponible completa.
+   */
+  topes?: { afpSaludPesos?: number | null; cesantiaPesos?: number | null };
   /** Tope legal de años para indemnización (art. 162 CT). */
   topeAniosIndemnizacion?: number;
 };
@@ -27,6 +36,12 @@ export type FiniquitoCalculo = {
   indemnizacion: number;
   avisoPrevio: number;
   haberesTotales: number;
+  /** Haberes sin cotizaciones: indemnización por años + aviso previo sustitutivo. */
+  haberesNoImponibles: number;
+  /** Base imponible: sueldo proporcional + vacaciones + aguinaldo (art. 41 CT). */
+  baseImponibleCotizable: number;
+  imponibleAfpSalud: number;
+  imponibleCesantia: number;
   descuentoAfp: number;
   descuentoSalud: number;
   descuentoCesantia: number;
@@ -82,7 +97,8 @@ export function calcularFiniquito(input: FiniquitoInput): FiniquitoCalculo {
   const gratificacion = Math.max(0, input.gratificacion || 0);
   const remuneracion = sueldo + gratificacion;
 
-  const sueldoProporcional = Math.round((sueldo * clamp(input.diasTrabajadosMes, 0, 31)) / 30);
+  // Sueldo y gratificación proporcionales a los días trabajados del mes (base 30).
+  const sueldoProporcional = Math.round((remuneracion * clamp(input.diasTrabajadosMes, 0, 31)) / 30);
   // Base de vacaciones: sueldo + gratificación fija sobre 30 días.
   const vacaciones = Math.round((remuneracion / 30) * clamp(input.diasVacacionesPendientes, 0, 90));
   const aguinaldo = Math.round((remuneracion * clamp(input.mesesAguinaldo, 0, 12)) / 12);
@@ -95,9 +111,19 @@ export function calcularFiniquito(input: FiniquitoInput): FiniquitoCalculo {
 
   const haberesTotales = sueldoProporcional + vacaciones + aguinaldo + indemnizacion + avisoPrevio;
 
-  const descuentoAfp = pct(haberesTotales, input.afpRate ?? 10);
-  const descuentoSalud = pct(haberesTotales, input.healthRate ?? 7);
-  const descuentoCesantia = pct(haberesTotales, input.unemploymentRate ?? 1);
+  // Cotizaciones solo sobre remuneraciones imponibles devengadas: la
+  // indemnización por años de servicio y la sustitutiva del aviso previo
+  // están excluidas de la base imponible (art. 41 CT); no cotizan ni pagan ITC.
+  const haberesNoImponibles = indemnizacion + avisoPrevio;
+  const baseImponibleCotizable = sueldoProporcional + vacaciones + aguinaldo;
+  const conTope = (topePesos: number | null | undefined) =>
+    topePesos == null ? baseImponibleCotizable : Math.min(baseImponibleCotizable, Math.max(0, Math.round(topePesos)));
+  const imponibleAfpSalud = conTope(input.topes?.afpSaludPesos);
+  const imponibleCesantia = conTope(input.topes?.cesantiaPesos);
+
+  const descuentoAfp = pct(imponibleAfpSalud, input.afpRate ?? 10);
+  const descuentoSalud = pct(imponibleAfpSalud, input.healthRate ?? 7);
+  const descuentoCesantia = pct(imponibleCesantia, input.unemploymentRate ?? 1);
   const otrosDescuentos = Math.max(0, input.otrosDescuentos || 0);
   const descuentosTotales = descuentoAfp + descuentoSalud + descuentoCesantia + otrosDescuentos;
 
@@ -108,6 +134,10 @@ export function calcularFiniquito(input: FiniquitoInput): FiniquitoCalculo {
     indemnizacion,
     avisoPrevio,
     haberesTotales,
+    haberesNoImponibles,
+    baseImponibleCotizable,
+    imponibleAfpSalud,
+    imponibleCesantia,
     descuentoAfp,
     descuentoSalud,
     descuentoCesantia,

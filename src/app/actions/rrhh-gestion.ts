@@ -35,6 +35,11 @@ import { calcularFiniquito, validarFiniquito, type FiniquitoInput } from "@/lib/
 import { generarFiniquitoPdf } from "@/lib/rrhh/finiquito-pdf";
 import { validarRelatoDenuncia } from "@/lib/rrhh/karin-sst";
 import { parsearCsvTrabajadores } from "@/lib/rrhh/importacion";
+import {
+  aniosCompletosServicio,
+  cargarSnapshotLiquidacionPrevisional,
+  tasasParaLiquidacion,
+} from "@/lib/rrhh/tasas-liquidacion";
 import { formatRut, normalizeRut } from "@/lib/rut";
 import { contratoAnexoSchema, contratoSchema, documentoTrabajadorSchema, rrhhWorkerSchema } from "@/lib/rrhh/validation";
 
@@ -811,9 +816,41 @@ export async function registrarFiniquito(formData: FormData): Promise<void> {
 
   const [trabajador, contratos] = await Promise.all([
     db.worker.findFirst({ where: { id: workerId, companyId: ctx.company.id } }),
-    db.contrato.findMany({ where: { companyId: ctx.company.id, trabajadorId: workerId, estado: { in: ["VIGENTE", "POR_VENCER", "VENCIDO"] } }, select: { id: true } }),
+    db.contrato.findMany({
+      where: { companyId: ctx.company.id, trabajadorId: workerId, estado: { in: ["VIGENTE", "POR_VENCER", "VENCIDO"] } },
+      orderBy: { fechaInicio: "desc" },
+      select: { id: true, tipo: true },
+    }),
   ]);
   if (!trabajador) redirect("/rrhh?error=no-encontrado");
+
+  // Tasas efectivas del trabajador para el mes de egreso (AFP por fondo,
+  // cesantía por contrato/años y topes UF), igual que en las liquidaciones.
+  const snapshotPrevisional = await cargarSnapshotLiquidacionPrevisional(
+    fecha.getUTCFullYear(),
+    fecha.getUTCMonth() + 1,
+    ctx.company.unemploymentRate,
+  );
+  const resueltas = tasasParaLiquidacion(
+    {
+      afpNombre: trabajador.afp,
+      tipoContrato: contratos[0]?.tipo ?? trabajador.contractType,
+      aniosServicio: trabajador.hireDate
+        ? aniosCompletosServicio(trabajador.hireDate, fecha)
+        : Math.floor(input.aniosServicio || 0),
+    },
+    snapshotPrevisional,
+    {
+      afpRate: ctx.company.afpRate,
+      healthRate: ctx.company.healthRate,
+      unemploymentRate: ctx.company.unemploymentRate,
+      anualBonusRate: ctx.company.anualBonusRate,
+    },
+  );
+  input.afpRate = resueltas.rates.afpRate;
+  input.healthRate = resueltas.rates.healthRate;
+  input.unemploymentRate = resueltas.rates.unemploymentRate;
+  input.topes = resueltas.topes;
 
   const calculo = calcularFiniquito(input);
   const pdf = await generarFiniquitoPdf({

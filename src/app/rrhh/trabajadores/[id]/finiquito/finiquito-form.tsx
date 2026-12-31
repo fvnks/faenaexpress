@@ -10,7 +10,13 @@ import { CAUSALES_EGRESO, CAUSAL_EGRESO_LABEL } from "@/lib/rrhh/constants";
 import { aplicaIndemnizacionPorCausal, calcularFiniquito } from "@/lib/rrhh/finiquito";
 import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass } from "@/lib/ui";
 
-type Tasas = { afpRate: number; healthRate: number; unemploymentRate: number };
+type Tasas = {
+  afpRate: number;
+  healthRate: number;
+  unemploymentRate: number;
+  afpSaludPesos?: number | null;
+  cesantiaPesos?: number | null;
+};
 
 function Campo({
   name,
@@ -48,21 +54,25 @@ export function FiniquitoForm({
   fechaHoy,
   tasas,
   sueldoReferencia,
+  gratificacionReferencia = 0,
+  aniosServicioReferencia = 0,
   error,
 }: {
   workerId: string;
   fechaHoy: string;
   tasas: Tasas;
   sueldoReferencia: number;
+  gratificacionReferencia?: number;
+  aniosServicioReferencia?: number;
   error?: string;
 }) {
   const [causal, setCausal] = useState("RENUNCIA");
   const [ultimoSueldo, setUltimoSueldo] = useState(String(sueldoReferencia || 0));
-  const [gratificacion, setGratificacion] = useState("0");
+  const [gratificacion, setGratificacion] = useState(String(gratificacionReferencia || 0));
   const [diasTrabajadosMes, setDiasTrabajadosMes] = useState("30");
   const [diasVacacionesPendientes, setDiasVacacionesPendientes] = useState("0");
   const [mesesAguinaldo, setMesesAguinaldo] = useState("0");
-  const [aniosServicio, setAniosServicio] = useState("0");
+  const [aniosServicio, setAniosServicio] = useState(String(aniosServicioReferencia || 0));
   const [avisoPrevioFaltante, setAvisoPrevioFaltante] = useState(false);
   const [otrosDescuentos, setOtrosDescuentos] = useState("0");
 
@@ -77,7 +87,10 @@ export function FiniquitoForm({
     causal,
     avisoPrevioFaltante,
     otrosDescuentos: n(otrosDescuentos),
-    ...tasas,
+    afpRate: tasas.afpRate,
+    healthRate: tasas.healthRate,
+    unemploymentRate: tasas.unemploymentRate,
+    topes: { afpSaludPesos: tasas.afpSaludPesos ?? null, cesantiaPesos: tasas.cesantiaPesos ?? null },
   });
 
   return (
@@ -102,7 +115,7 @@ export function FiniquitoForm({
                 : "Sin indemnización por años de servicio."}
             </p>
           </div>
-          <Campo name="aniosServicio" label="Años de servicio" defaultValue="0" onChange={setAniosServicio} />
+          <Campo name="aniosServicio" label="Años de servicio" defaultValue={String(aniosServicioReferencia || 0)} onChange={setAniosServicio} />
         </div>
       </section>
 
@@ -110,7 +123,7 @@ export function FiniquitoForm({
         <RrhhSectionHead code="02 / HABERES" title="Haberes y proporcionales" />
         <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
           <Campo name="ultimoSueldo" label="Último sueldo base (CLP)" defaultValue={String(sueldoReferencia || 0)} onChange={setUltimoSueldo} />
-          <Campo name="gratificacion" label="Gratificación fija mensual (CLP)" defaultValue="0" onChange={setGratificacion} />
+          <Campo name="gratificacion" label="Gratificación fija mensual (CLP)" defaultValue={String(gratificacionReferencia || 0)} onChange={setGratificacion} />
           <Campo name="diasTrabajadosMes" label="Días trabajados en el mes" defaultValue="30" onChange={setDiasTrabajadosMes} hint="Sobre base de 30 días." />
           <Campo name="diasVacacionesPendientes" label="Días de vacaciones pendientes" defaultValue="0" onChange={setDiasVacacionesPendientes} />
           <Campo name="mesesAguinaldo" label="Meses para aguinaldo proporcional" defaultValue="0" onChange={setMesesAguinaldo} hint="0 a 12 meses del año en curso." />
@@ -130,7 +143,7 @@ export function FiniquitoForm({
       </section>
 
       <section className={cardClass}>
-        <RrhhSectionHead code="03 / DESCUENTOS" title="Descuentos" description={`Tasas de la empresa: AFP ${tasas.afpRate}%, salud ${tasas.healthRate}%, cesantía ${tasas.unemploymentRate}%.`} />
+        <RrhhSectionHead code="03 / DESCUENTOS" title="Descuentos" description={`AFP ${tasas.afpRate}% · salud ${tasas.healthRate}% · cesantía ${tasas.unemploymentRate}% (según el fondo y contrato del trabajador, con topes UF). Las cotizaciones se calculan solo sobre la base imponible: indemnización y aviso previo no cotizan.`} />
         <div className="grid gap-4 p-5 sm:grid-cols-2">
           <Campo name="otrosDescuentos" label="Otros descuentos (CLP)" defaultValue="0" onChange={setOtrosDescuentos} />
           <div className={fieldClass}>
@@ -150,6 +163,16 @@ export function FiniquitoForm({
             ["Indemnización", calculo.indemnizacion],
             ["Aviso previo", calculo.avisoPrevio],
             ["Total haberes", calculo.haberesTotales],
+            ["Base imponible cotizable", calculo.baseImponibleCotizable],
+            ...(calculo.imponibleAfpSalud < calculo.baseImponibleCotizable
+              ? [["Imponible AFP/salud (topado)", calculo.imponibleAfpSalud] as [string, number]]
+              : []),
+            ...(calculo.imponibleCesantia < calculo.baseImponibleCotizable
+              ? [["Imponible cesantía (topado)", calculo.imponibleCesantia] as [string, number]]
+              : []),
+            ...(calculo.haberesNoImponibles > 0
+              ? [["Sin cotizaciones (indemnización/aviso)", calculo.haberesNoImponibles] as [string, number]]
+              : []),
             ["AFP", -calculo.descuentoAfp],
             ["Salud", -calculo.descuentoSalud],
             ["Cesantía", -calculo.descuentoCesantia],

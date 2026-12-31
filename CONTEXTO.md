@@ -24,7 +24,9 @@ Funcionalidades principales:
   contratos (indefinido, plazo fijo, obra/faena, transitorio, práctica) con renovaciones,
   alertas a 45/30/15/7 días, conversión a indefinido en renovación N°2 o tras >30 días,
   decisiones previas, anexos, legajo documental con vencimientos configurables, checklist
-  de ingreso en la ficha, PDF del contrato desde plantilla, dashboard,
+  de ingreso en la ficha, PDF del contrato desde plantilla, finiquito con cotizaciones
+  solo sobre la base imponible (sin indemnización ni aviso previo; topes UF y tasa por
+  AFP resueltas en servidor), dashboard,
   bandejas, nómina con ITC automático y cotizaciones alineadas a Previred (tasa por AFP,
   cesantía por tipo de contrato/años y topes UF desde indicadores.cl, con snapshot
   previsional guardado por período en `indicatorsSnapshot.liquidacionPrevisional` vía
