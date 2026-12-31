@@ -1971,6 +1971,8 @@ model Company {
   anualBonusRate   Int    @default(0)
   // Días de anticipación para alertar vencimientos documentales de RRHH.
   rrhhDocumentAlertDays Int @default(30)
+  // Día del mes en que se espera declarar/pagar cotizaciones en Previred (1-28).
+  previredDiaPago       Int @default(10)
   documentosObligatorios Json? // lista de TipoDocumento; por defecto DOCUMENTOS_OBLIGATORIOS
   // Login automático del SII. `siiClaveEnc` guarda la Clave Tributaria CIFRADA
   // con AES-256-GCM (llave SII_SECRET_KEY); nunca en claro. Ver src/lib/sii-credentials.ts.
@@ -3533,6 +3535,10 @@ model PayrollPeriod {
   updatedAt   DateTime        @updatedAt
   ratesSource String?
   indicatorsSnapshot Json?
+  // Gestión mensual de la declaración previsional en Previred.
+  previredDeclaradoAt DateTime?
+  previredPagadoAt    DateTime?
+  previredComprobante String?
 
   company    Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
   createdBy  User           @relation("PayrollPeriodCreatedBy", fields: [createdById], references: [id])

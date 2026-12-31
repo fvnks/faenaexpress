@@ -2,6 +2,7 @@
 // No se escriben en la tabla global Notification para no exponer datos laborales
 // a roles sin acceso a RRHH (vendedores, solo lectura).
 import type { Role } from "@/generated/prisma/client";
+import { db } from "@/lib/db";
 import { TIPO_CONTRATO_LABEL, type TipoContrato } from "./constants";
 import { getDashboardRrhh } from "./queries";
 
@@ -84,6 +85,34 @@ export async function listarAlertasRrhh(companyId: string, role?: Role, workerId
       href: "/rrhh/contratos?decision=PENDIENTE",
       nivel: "AVISO",
     });
+  }
+
+  // Declaración Previred pendiente: solo roles sensibles ven gestión previsional.
+  if (workerIds == null && (role === "RRHH" || role === "ADMIN" || role === "ACCOUNTANT" || role == null)) {
+    const company = await db.company.findUnique({ where: { id: companyId }, select: { previredDiaPago: true } });
+    const diaPago = company?.previredDiaPago ?? 10;
+    const hoy = new Date();
+    const etiquetaActual = `${hoy.getUTCFullYear()}-${String(hoy.getUTCMonth() + 1).padStart(2, "0")}`;
+    const pendientes = await db.payrollPeriod.findMany({
+      where: { companyId, status: "CLOSED", previredDeclaradoAt: null },
+      select: { id: true, year: true, month: true },
+      orderBy: [{ year: "asc" }, { month: "asc" }],
+      take: 3,
+    });
+    for (const p of pendientes) {
+      const etiqueta = `${p.year}-${String(p.month).padStart(2, "0")}`;
+      if (etiqueta >= etiquetaActual) continue;
+      const vencida = hoy.getUTCDate() > diaPago;
+      alertas.push({
+        id: `previred:${p.id}`,
+        titulo: `Declaración Previred pendiente ${etiqueta}`,
+        mensaje: vencida
+          ? `El período ${etiqueta} cerró sin declaración registrada (vencía el día ${diaPago}).`
+          : `Genera y declara el período ${etiqueta} en Previred (día esperado ${diaPago}).`,
+        href: `/rrhh/nomina/${p.id}/previred`,
+        nivel: vencida ? "CRITICO" : "ALERTA",
+      });
+    }
   }
 
   const orden = { CRITICO: 0, ALERTA: 1, AVISO: 2 };

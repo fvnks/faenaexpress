@@ -9,6 +9,9 @@ import { obraEsImputable } from "@/lib/obra-imputacion";
 import { closePayrollPeriod, generatePayrollEntries, getOrCreatePayrollPeriod, recalcularItcPeriodo, reopenPayrollPeriod, updatePayrollEntry } from "@/lib/payroll";
 import { registrarBitacora } from "@/lib/rrhh/bitacora";
 import { avisarLiquidacionCerrada } from "@/lib/rrhh/avisos-trabajador";
+import { db } from "@/lib/db";
+import { setFlash } from "@/lib/flash";
+import { toDateOnly } from "@/lib/money";
 
 export async function createPayrollPeriodAction(formData: FormData): Promise<void> {
   const ctx = await requireContext("rrhh");
@@ -179,4 +182,62 @@ export async function reopenPayrollPeriodAction(formData: FormData): Promise<voi
     redirect(`/rrhh/nomina/${periodId}?error=` + encodeURIComponent(error));
   }
   redirect(`/rrhh/nomina/${periodId}`);
+}
+
+/** Registra la declaración/pago en Previred o configura su día esperado de pago. */
+export async function registrarGestionPreviredAction(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh/nomina");
+  const periodId = String(formData.get("periodId") ?? "").trim();
+  const accion = String(formData.get("accion") ?? "").trim();
+  const destino = periodId ? `/rrhh/nomina/${periodId}/previred` : "/rrhh/nomina";
+  const texto = (clave: string) => String(formData.get(clave) ?? "").trim();
+
+  if (accion === "config_dia") {
+    const dia = Number(texto("diaPago"));
+    if (!Number.isInteger(dia) || dia < 1 || dia > 28) {
+      redirect(`${destino}?error=${encodeURIComponent("El día de pago debe estar entre 1 y 28.")}`);
+    }
+    await db.company.update({ where: { id: ctx.company.id }, data: { previredDiaPago: dia } });
+    await registrarBitacora(ctx, { entidad: "PayrollPeriod", entidadId: periodId || ctx.company.id, accion: "UPDATE" }, undefined, { accion: "configurar_dia_previred", diaPago: dia });
+    await setFlash("success", "Día esperado de pago actualizado", `Día ${dia} de cada mes`);
+    redirect(destino);
+  }
+
+  if (!periodId) redirect("/rrhh/nomina");
+  const period = await db.payrollPeriod.findFirst({ where: { id: periodId, companyId: ctx.company.id } });
+  if (!period) redirect(`/rrhh/nomina?error=${encodeURIComponent("Período no encontrado.")}`);
+  if (period.status !== "CLOSED") {
+    redirect(`${destino}?error=${encodeURIComponent("La declaración Previred se genera desde un período cerrado.")}`);
+  }
+
+  const fechaRaw = texto("fecha");
+  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw) ? toDateOnly(fechaRaw) : new Date();
+  const comprobante = texto("comprobante") || null;
+  const datos =
+    accion === "declarar"
+      ? { previredDeclaradoAt: fecha, ...(comprobante ? { previredComprobante: comprobante } : {}) }
+      : accion === "pagar"
+        ? period.previredDeclaradoAt
+          ? { previredPagadoAt: fecha, ...(comprobante ? { previredComprobante: comprobante } : {}) }
+          : null
+        : null;
+  if (!datos) {
+    redirect(`${destino}?error=${encodeURIComponent(accion === "pagar" ? "Primero declara el período en Previred y luego registra el pago." : "Acción inválida.")}`);
+  }
+
+  await db.$transaction(async (tx) => {
+    await tx.payrollPeriod.update({ where: { id: periodId, companyId: ctx.company.id }, data: datos });
+    await registrarBitacora(
+      ctx,
+      { entidad: "PayrollPeriod", entidadId: periodId, accion: "UPDATE" },
+      { previredDeclaradoAt: period.previredDeclaradoAt, previredPagadoAt: period.previredPagadoAt },
+      { accion: accion === "declarar" ? "previred_declarar" : "previred_pagar", ...datos },
+      tx,
+    );
+  });
+  await setFlash("success", accion === "declarar" ? "Declaración Previred registrada" : "Pago Previred registrado");
+  revalidatePath(destino);
+  revalidatePath("/rrhh/notificaciones");
+  redirect(destino);
 }

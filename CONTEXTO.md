@@ -24,7 +24,9 @@ Funcionalidades principales:
   contratos (indefinido, plazo fijo, obra/faena, transitorio, práctica) con renovaciones,
   alertas a 45/30/15/7 días, conversión a indefinido en renovación N°2 o tras >30 días,
   decisiones previas, anexos, legajo documental con vencimientos configurables, dashboard,
-  bandejas, nómina, ausencias y bitácora (`BitacoraRrhh`). Editan RRHH, ADMIN y ACCOUNTANT;
+  bandejas, nómina con ITC automático y declaración Previred mensual (topes UF y tasas
+  desde indicadores.cl, con registro declarado/pagado en el período), ausencias, portal del
+  trabajador, vacaciones, asistencia y bitácora (`BitacoraRrhh`). Editan RRHH, ADMIN y ACCOUNTANT;
   JEFATURA lee sin datos sensibles. Factura solo conserva `Expense.workerId` como referencia
   escalar mínima escrita por RRHH; ya no muestra trabajadores en gastos ni reportes.
   **Guarda de RUT**: `partnerRutExists` en `lib/rrhh.ts` impide que un trabajador tome el RUT
