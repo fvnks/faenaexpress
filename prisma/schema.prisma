@@ -1807,6 +1807,8 @@ model User {
   trabajador                   Worker?
   vacacionesAprobadas          VacacionSolicitud[] @relation("VacacionAprobadaPor")
   hitosObraCreados             ObraFaenaHito[]     @relation("HitoObraCreadoPor")
+  asientosCreados              AsientoContable[]   @relation("AsientoCreadoPor")
+  cierresContables             CierreContable[]    @relation("CierreContablePor")
 }
 
 // Códigos de recuperación: por si el cliente pierde su teléfono. Se muestran
@@ -2031,6 +2033,9 @@ model Company {
   vacacionesSolicitudes VacacionSolicitud[]
   asistenciaRegistros   AsistenciaRegistro[]
   hitosObraFaena        ObraFaenaHito[]
+  cuentasContables      CuentaContable[]
+  asientosContables     AsientoContable[]
+  cierresContables      CierreContable[]
   productLots           ProductLot[]
   bankAccounts          BankAccount[]
   bankMovements         BankMovement[]
@@ -3325,6 +3330,86 @@ model CommissionClose {
   closedBy User    @relation("CommissionCloseClosedBy", fields: [closedById], references: [id])
 
   @@unique([companyId, period])
+  @@index([companyId])
+}
+
+enum TipoCuenta {
+  ACTIVO
+  PASIVO
+  PATRIMONIO
+  INGRESO
+  GASTO
+}
+
+/** Plan de cuentas contable por empresa (MVP: cuentas del sistema + manuales). */
+model CuentaContable {
+  id        String     @id @default(cuid())
+  companyId String
+  codigo    String
+  nombre    String
+  tipo      TipoCuenta
+  activa    Boolean    @default(true)
+  esSistema Boolean    @default(false)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  company Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lineas  AsientoLinea[]
+
+  @@unique([companyId, codigo])
+  @@index([companyId, activa])
+}
+
+/** Asiento contable: suma de debe debe igualar la suma de haber. */
+model AsientoContable {
+  id         String   @id @default(cuid())
+  companyId  String
+  fecha      DateTime @db.Date
+  periodo    String // "AAAA-MM" derivado de la fecha
+  glosa      String
+  // Origen automático idempotente (SALE, PURCHASE, EXPENSE, PAYMENT, PAYROLL_ENTRY,
+  // PAYROLL_EMPLOYER, COMMISSION_CLOSE); null en asientos manuales.
+  sourceType String?
+  sourceId   String?
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company   Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User            @relation("AsientoCreadoPor", fields: [createdById], references: [id])
+  lineas    AsientoLinea[]
+
+  @@unique([companyId, sourceType, sourceId])
+  @@index([companyId, periodo])
+  @@index([companyId, fecha])
+}
+
+model AsientoLinea {
+  id        String @id @default(cuid())
+  asientoId String
+  cuentaId  String
+  debe      Int    @default(0)
+  haber     Int    @default(0)
+
+  asiento AsientoContable @relation(fields: [asientoId], references: [id], onDelete: Cascade)
+  cuenta  CuentaContable  @relation(fields: [cuentaId], references: [id])
+
+  @@index([cuentaId])
+  @@index([asientoId])
+}
+
+/** Cierre mensual contable: bloquea nuevos asientos del período. */
+model CierreContable {
+  id          String   @id @default(cuid())
+  companyId   String
+  periodo     String // "AAAA-MM"
+  cerradoAt   DateTime @default(now())
+  cerradoPorId String
+
+  company    Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  cerradoPor User    @relation("CierreContablePor", fields: [cerradoPorId], references: [id])
+
+  @@unique([companyId, periodo])
   @@index([companyId])
 }
 

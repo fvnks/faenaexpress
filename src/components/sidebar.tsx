@@ -279,6 +279,14 @@ const groups: SidebarGroup[] = [
     ],
   },
   {
+    label: "Contabilidad",
+    items: [
+      { href: "/facturas/contabilidad", label: "Resumen y F29", section: "contabilidad", icon: "reportes" },
+      { href: "/facturas/contabilidad/asientos", label: "Libro diario", section: "contabilidad", icon: "documentos" },
+      { href: "/facturas/contabilidad/plan", label: "Plan de cuentas", section: "contabilidad", icon: "configuracion" },
+    ],
+  },
+  {
     label: "Comisiones",
     items: [
       { href: "/facturas/comisiones", label: "Resumen", section: "comisiones", icon: "comisiones" },
@@ -348,6 +356,7 @@ const groupIcons: Record<string, string> = {
   Terceros: "clientes",
   Inventario: "productos",
   Banco: "banco",
+  Contabilidad: "reportes",
   RRHH: "rrhh",
   Comisiones: "comisiones",
   Análisis: "reportes",

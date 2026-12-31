@@ -19,6 +19,7 @@ export const sections = [
   "organizacion",
   "banco",
   "plantillas",
+  "contabilidad",
 ] as const;
 
 export type Section = (typeof sections)[number];
@@ -61,6 +62,8 @@ const ACCESS: Record<Section, readonly Role[]> = {
   banco: GESTION,
   // Plantillas de factura (campos configurables del PDF).
   plantillas: GESTION,
+  // Contabilidad: datos tributarios sensibles; solo administración y contabilidad.
+  contabilidad: ["ADMIN", "ACCOUNTANT"],
 };
 
 // Quién puede crear, editar o eliminar dentro de cada sección.
@@ -89,6 +92,7 @@ const WRITE: Record<Section, readonly Role[]> = {
   banco: ["ADMIN", "ACCOUNTANT"],
   // Plantillas de factura (campos configurables del PDF).
   plantillas: ["ADMIN", "ACCOUNTANT"],
+  contabilidad: ["ADMIN", "ACCOUNTANT"],
 };
 
 export function canAccess(role: Role, section: Section): boolean {
