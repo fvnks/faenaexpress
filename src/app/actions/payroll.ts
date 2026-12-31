@@ -113,10 +113,10 @@ export async function recalcularItcPeriodoAction(formData: FormData): Promise<vo
   let error: string | null = null;
   try {
     await recalcularItcPeriodo(ctx.company.id, periodId);
-    await registrarBitacora(ctx, { entidad: "PayrollPeriod", entidadId: periodId, accion: "UPDATE" }, undefined, { accion: "recalcular_itc", fuente: "indicadores.cl" });
+    await registrarBitacora(ctx, { entidad: "PayrollPeriod", entidadId: periodId, accion: "UPDATE" }, undefined, { accion: "recalcular_cotizaciones_itc", fuente: "indicadores.cl" });
   } catch (thrown) {
     if (thrown && typeof thrown === "object" && "digest" in thrown) throw thrown;
-    error = thrown instanceof Error ? thrown.message : "No se pudo recalcular el impuesto único.";
+    error = thrown instanceof Error ? thrown.message : "No se pudieron recalcular las cotizaciones e impuesto único.";
   }
   revalidatePath(`/rrhh/nomina/${periodId}`);
   redirect(`/rrhh/nomina/${periodId}${error ? `?error=${encodeURIComponent(error)}` : ""}`);

@@ -2,8 +2,8 @@
 // indicadores.cl (con caché y respaldo), UF del último día del mes y el tipo
 // de contrato vigente de cada trabajador para la cesantía.
 import { db } from "@/lib/db";
-import { sinAcentos } from "@/lib/normalize";
-import { aporteEmpleadorParaFecha, obtenerPrevisionales, obtenerUfFecha, obtenerIndicadoresHoy } from "./indicadores-cl";
+import { obtenerPrevisionales, obtenerUfFecha, obtenerIndicadoresHoy } from "./indicadores-cl";
+import { aniosCompletosServicio, coincideAfp, construirParametrosPrevired } from "./tasas-liquidacion";
 import {
   calcularDeclaracionPrevired,
   type DeclaracionPrevired,
@@ -29,25 +29,6 @@ export type DeclaracionCargada = {
   ufFecha: string;
   topesUf: { afpSaludAccidentes: number; seguroCesantia: number } | null;
 };
-
-function normalizarTexto(v: string | null | undefined): string {
-  return sinAcentos(v ?? "").replace(/[^a-z0-9]/g, "");
-}
-
-function coincideAfp(workerAfp: string | null, nombreAfp: string): boolean {
-  const a = normalizarTexto(workerAfp);
-  const b = normalizarTexto(nombreAfp);
-  if (!a || !b) return false;
-  return a === b || a.includes(b) || b.includes(a);
-}
-
-function aniosCompletos(desde: Date | null, hastaFin: Date): number {
-  if (!desde) return 0;
-  let anios = hastaFin.getUTCFullYear() - desde.getUTCFullYear();
-  const mmdd = (d: Date) => d.getUTCMonth() * 100 + d.getUTCDate();
-  if (mmdd(hastaFin) < mmdd(desde)) anios -= 1;
-  return Math.max(0, anios);
-}
 
 export async function cargarDeclaracionPrevired(
   companyId: string,
@@ -104,47 +85,16 @@ export async function cargarDeclaracionPrevired(
   const uf = ufExacta ?? hoy?.uf ?? null;
   const ufFecha = ufExacta != null ? ultimoDiaIso : (hoy?.fecha ?? ultimoDiaIso);
 
-  let params: ParametrosPrevired;
-  let fuente: string;
-  if (previsionales && uf) {
-    const buscarCesantia = (incluye: string[], excluye: string[] = []) => {
-      const fila = previsionales.seguroCesantia.find((c) => {
-        const nombre = normalizarTexto(c.contrato);
-        return incluye.some((t) => nombre.includes(normalizarTexto(t))) && !excluye.some((t) => nombre.includes(normalizarTexto(t)));
-      });
-      return fila ?? { empleador: 0, trabajador: 0 };
-    };
-    const indefinido = buscarCesantia(["indefinido"], ["11"]);
-    const fijo = buscarCesantia(["fijo", "obra"]);
-    const once = buscarCesantia(["11"]);
-    params = {
-      topeAfpSaludPesos: Math.round(uf * previsionales.topesUf.afpSaludAccidentes),
-      topeCesantiaPesos: Math.round(uf * previsionales.topesUf.seguroCesantia),
-      cesantia: {
-        indefinidoTrabajador: indefinido.trabajador,
-        indefinidoEmpleador: indefinido.empleador,
-        fijoTrabajador: fijo.trabajador,
-        fijoEmpleador: fijo.empleador,
-        onceAniosEmpleador: once.empleador,
-      },
-      aporteEmpleadorAfp: aporteEmpleadorParaFecha(previsionales, ultimoDiaIso).total,
-    };
-    fuente = `indicadores.cl · UF ${ufFecha} $${uf.toLocaleString("es-CL", { maximumFractionDigits: 2 })}`;
-  } else {
-    params = {
-      topeAfpSaludPesos: null,
-      topeCesantiaPesos: null,
-      cesantia: {
-        indefinidoTrabajador: company?.unemploymentRate ?? 0.6,
-        indefinidoEmpleador: 2.4,
-        fijoTrabajador: 0,
-        fijoEmpleador: 3,
-        onceAniosEmpleador: 0.8,
-      },
-      aporteEmpleadorAfp: 0,
-    };
-    fuente = "configuración de la empresa (sin topes UF: valida contra Previred)";
-  }
+  const params: ParametrosPrevired = construirParametrosPrevired(
+    previsionales,
+    uf,
+    ultimoDiaIso,
+    company?.unemploymentRate ?? null,
+  );
+  const fuente =
+    previsionales && uf
+      ? `indicadores.cl · UF ${ufFecha} $${uf.toLocaleString("es-CL", { maximumFractionDigits: 2 })}`
+      : "configuración de la empresa (sin topes UF: valida contra Previred)";
 
   const entradas: EntradaPrevired[] = entries.map((e) => {
     const encontrada = previsionales?.afp.find((a) => coincideAfp(e.worker.afp, a.nombre));
@@ -160,7 +110,7 @@ export async function cargarDeclaracionPrevired(
       tasaSalud: company?.healthRate ?? 7,
       saludEstimada: esIsapre,
       tipoContrato: contratoPorWorker.get(e.workerId) ?? e.worker.contractType,
-      aniosServicio: aniosCompletos(e.worker.hireDate, ultimoDia),
+      aniosServicio: aniosCompletosServicio(e.worker.hireDate, ultimoDia),
       bruto: e.grossAmount,
       afpLiquidada: e.afpAmount,
       saludLiquidada: e.healthAmount,

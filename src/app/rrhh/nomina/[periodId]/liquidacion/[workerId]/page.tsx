@@ -5,6 +5,7 @@ import { formatCLP, formatDate } from "@/lib/money";
 import { payrollStatusLabels } from "@/lib/payroll";
 import { RrhhPageHead } from "@/app/rrhh/rrhh-ui";
 import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
+import { leerSnapshotLiquidacionPrevisional } from "@/lib/rrhh/tasas-liquidacion";
 import { cardClass } from "@/lib/ui";
 
 export default async function LiquidacionPage(props: PageProps<"/rrhh/nomina/[periodId]/liquidacion/[workerId]">) {
@@ -32,12 +33,22 @@ export default async function LiquidacionPage(props: PageProps<"/rrhh/nomina/[pe
   if (aguinaldo > 0) filasHaberes.push(["Aguinaldo", aguinaldo]);
 
   const filasDescuentos: [string, number][] = [
-    [`AFP (${company?.afpRate ?? 0}%)`, entry.afpAmount],
-    [`Salud (${company?.healthRate ?? 0}%)`, entry.healthAmount],
-    [`Seguro de cesantía (${company?.unemploymentRate ?? 0}%)`, entry.unemploymentAmount],
+    ["AFP", entry.afpAmount],
+    ["Salud", entry.healthAmount],
+    ["Seguro de cesantía", entry.unemploymentAmount],
     ["Impuesto único", entry.taxAmount],
     ["Otras deducciones", entry.otherDeductions],
   ];
+
+  // Imponible topado (topes UF de Previred) según el snapshot guardado del período.
+  const snapshotPrevisional = leerSnapshotLiquidacionPrevisional(period.indicatorsSnapshot);
+  const topesAplicados: string[] = [];
+  if (snapshotPrevisional?.params.topeAfpSaludPesos != null && entry.grossAmount > snapshotPrevisional.params.topeAfpSaludPesos) {
+    topesAplicados.push(`imponible AFP/salud topado a ${formatCLP(snapshotPrevisional.params.topeAfpSaludPesos)}`);
+  }
+  if (snapshotPrevisional?.params.topeCesantiaPesos != null && entry.grossAmount > snapshotPrevisional.params.topeCesantiaPesos) {
+    topesAplicados.push(`imponible cesantía topado a ${formatCLP(snapshotPrevisional.params.topeCesantiaPesos)}`);
+  }
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 p-2 print:p-0">
@@ -112,6 +123,12 @@ export default async function LiquidacionPage(props: PageProps<"/rrhh/nomina/[pe
             </tr>
           </tbody>
         </table>
+
+        {topesAplicados.length > 0 ? (
+          <p className="mt-5 text-xs text-muted-foreground">
+            Cotizaciones calculadas según topes UF de Previred ({topesAplicados.join(" · ")}). Datos: indicadores.cl.
+          </p>
+        ) : null}
 
         {entry.notes ? <p className="mt-5 text-xs text-muted-foreground">Notas: {entry.notes}</p> : null}
 

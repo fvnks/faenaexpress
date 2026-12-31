@@ -23,7 +23,7 @@ export default async function PayrollPeriodPage(props: PageProps<"/rrhh/nomina/[
   const pageError = typeof searchParams?.error === "string" ? searchParams.error : null;
 
   const alcance = await resolverAlcanceRrhh(ctx);
-  const [period, entries, company, obras] = await Promise.all([
+  const [period, entries, obras] = await Promise.all([
     db.payrollPeriod.findFirst({ where: { id: periodId, companyId: ctx.company.id } }),
     db.payrollEntry.findMany({
       where: {
@@ -33,10 +33,6 @@ export default async function PayrollPeriodPage(props: PageProps<"/rrhh/nomina/[
       },
       orderBy: { worker: { name: "asc" } },
       include: { worker: { select: { id: true, name: true, baseAmount: true } } },
-    }),
-    db.company.findUnique({
-      where: { id: ctx.company.id },
-      select: { afpRate: true, healthRate: true, unemploymentRate: true, anualBonusRate: true },
     }),
     obrasImputables(),
   ]);
@@ -73,7 +69,7 @@ export default async function PayrollPeriodPage(props: PageProps<"/rrhh/nomina/[
           <RrhhPageHead
             code="NÓMINA / PERÍODO"
             title={`Nómina ${etiquetaPeriodo}`}
-            description={`Estado: ${payrollStatusLabels[period.status]} · Fuente de tasas: ${period.ratesSource ?? "configuración"} · AFP ${company?.afpRate ?? 0}% / salud ${company?.healthRate ?? 0}% / cesantía ${company?.unemploymentRate ?? 0}%. ITC calculado con tramos de `}
+            description={`Estado: ${payrollStatusLabels[period.status]} · Fuente de tasas: ${period.ratesSource ?? "configuración"} · Cotizaciones por AFP con topes UF (Previred) y ITC con tramos de indicadores.cl.`}
             actions={
               writable ? (
                 <>
@@ -88,7 +84,7 @@ export default async function PayrollPeriodPage(props: PageProps<"/rrhh/nomina/[
                   {!isClosed && entries.length > 0 ? (
                     <form action={recalcularItcPeriodoAction}>
                       <input type="hidden" name="periodId" value={period.id} />
-                      <button type="submit" className={secondaryButtonClass}>Recalcular ITC</button>
+                      <button type="submit" className={secondaryButtonClass}>Recalcular cotizaciones e ITC</button>
                     </form>
                   ) : null}
                   {!isClosed ? (
@@ -122,7 +118,7 @@ export default async function PayrollPeriodPage(props: PageProps<"/rrhh/nomina/[
           />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Impuesto único y UTM: <a href="https://indicadores.cl/api/" target="_blank" rel="noreferrer" className="text-primary hover:underline">Datos: indicadores.cl</a> (fuente oficial SII). Puedes ingresar el impuesto manualmente desmarcando «ITC auto».
+          Cotizaciones (AFP por fondo, salud y cesantía con topes UF) e impuesto único: <a href="https://indicadores.cl/api/" target="_blank" rel="noreferrer" className="text-primary hover:underline">Datos: indicadores.cl</a> (fuentes oficiales SPensiones/SII), las mismas de la declaración Previred del período. Puedes ingresar el impuesto manualmente desmarcando «ITC auto».
         </p>
         {pageError ? <p role="alert" className="mt-2 rounded-control border border-danger/40 bg-danger-soft px-4 py-2 text-sm text-danger">{pageError}</p> : null}
       </div>

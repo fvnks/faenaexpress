@@ -116,10 +116,33 @@ function pct(base: number, tasa: number): number {
   return Math.round((base * Math.max(0, tasa)) / 100);
 }
 
-function categoriaCesantia(tipo: string | null, anios: number): "INDEFINIDO" | "FIJO" | "ONCE" {
+export function categoriaCesantia(tipo: string | null, anios: number): "INDEFINIDO" | "FIJO" | "ONCE" {
   const t = (tipo ?? "").toUpperCase();
   if (t.includes("INDEFINID")) return anios >= 11 ? "ONCE" : "INDEFINIDO";
   return "FIJO";
+}
+
+/** Tasa de cesantía que paga el trabajador según tipo de contrato y años de servicio. */
+export function tasaCesantiaTrabajador(params: ParametrosPrevired, tipoContrato: string | null, aniosServicio: number): number {
+  const categoria = categoriaCesantia(tipoContrato, aniosServicio);
+  if (categoria === "ONCE") return 0;
+  return categoria === "INDEFINIDO" ? params.cesantia.indefinidoTrabajador : params.cesantia.fijoTrabajador;
+}
+
+/** Tasa de cesantía que paga el empleador según tipo de contrato y años de servicio. */
+export function tasaCesantiaEmpleador(params: ParametrosPrevired, tipoContrato: string | null, aniosServicio: number): number {
+  const categoria = categoriaCesantia(tipoContrato, aniosServicio);
+  if (categoria === "ONCE") return params.cesantia.onceAniosEmpleador;
+  return categoria === "INDEFINIDO" ? params.cesantia.indefinidoEmpleador : params.cesantia.fijoEmpleador;
+}
+
+/** Imponibles topados: el bruto se recorta a los topes UF en pesos (null = sin tope). */
+export function imponiblesConTopes(bruto: number, params: ParametrosPrevired): { imponibleAfpSalud: number; imponibleCesantia: number } {
+  const base = Math.max(0, Math.round(bruto || 0));
+  return {
+    imponibleAfpSalud: params.topeAfpSaludPesos == null ? base : Math.min(base, Math.max(0, params.topeAfpSaludPesos)),
+    imponibleCesantia: params.topeCesantiaPesos == null ? base : Math.min(base, Math.max(0, params.topeCesantiaPesos)),
+  };
 }
 
 export function calcularDeclaracionPrevired(
@@ -143,8 +166,7 @@ export function calcularDeclaracionPrevired(
     if (e.saludEstimada) avisos.push("Tasa de salud estimada; confirma el pacto Isapre si aplica.");
     if (bruto <= 0) avisos.push("Remuneración bruta en cero en el período.");
 
-    const imponibleAfpSalud = params.topeAfpSaludPesos == null ? bruto : Math.min(bruto, Math.max(0, params.topeAfpSaludPesos));
-    const imponibleCesantia = params.topeCesantiaPesos == null ? bruto : Math.min(bruto, Math.max(0, params.topeCesantiaPesos));
+    const { imponibleAfpSalud, imponibleCesantia } = imponiblesConTopes(bruto, params);
     if (params.topeAfpSaludPesos != null && bruto > params.topeAfpSaludPesos) {
       avisos.push(`Imponible AFP/salud topado a $${params.topeAfpSaludPesos.toLocaleString("es-CL")} (tope UF).`);
     }
@@ -152,11 +174,8 @@ export function calcularDeclaracionPrevired(
       avisos.push(`Imponible cesantía topado a $${params.topeCesantiaPesos.toLocaleString("es-CL")} (tope UF).`);
     }
 
-    const categoria = categoriaCesantia(e.tipoContrato, e.aniosServicio);
-    const tasaCesTrabajador =
-      categoria === "ONCE" ? 0 : categoria === "INDEFINIDO" ? params.cesantia.indefinidoTrabajador : params.cesantia.fijoTrabajador;
-    const tasaCesEmpleador =
-      categoria === "ONCE" ? params.cesantia.onceAniosEmpleador : categoria === "INDEFINIDO" ? params.cesantia.indefinidoEmpleador : params.cesantia.fijoEmpleador;
+    const tasaCesTrabajador = tasaCesantiaTrabajador(params, e.tipoContrato, e.aniosServicio);
+    const tasaCesEmpleador = tasaCesantiaEmpleador(params, e.tipoContrato, e.aniosServicio);
 
     const afpTrabajador = e.tasaAfp == null ? 0 : pct(imponibleAfpSalud, e.tasaAfp);
     const saludTrabajador = pct(imponibleAfpSalud, e.tasaSalud);
