@@ -1,6 +1,6 @@
 "use server";
 
-import { Prisma } from "@/generated/prisma/client";
+import { Prisma, type GravedadIncidente, type TipoIncidenteSST } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -33,6 +33,7 @@ import {
 import { estadoAutomaticoDocumento } from "@/lib/rrhh/documentos";
 import { calcularFiniquito, validarFiniquito, type FiniquitoInput } from "@/lib/rrhh/finiquito";
 import { generarFiniquitoPdf } from "@/lib/rrhh/finiquito-pdf";
+import { validarRelatoDenuncia } from "@/lib/rrhh/karin-sst";
 import { parsearCsvTrabajadores } from "@/lib/rrhh/importacion";
 import { formatRut, normalizeRut } from "@/lib/rut";
 import { contratoAnexoSchema, contratoSchema, documentoTrabajadorSchema, rrhhWorkerSchema } from "@/lib/rrhh/validation";
@@ -1341,4 +1342,188 @@ export async function enviarAlertasRrhhAhora(): Promise<void> {
   );
   revalidar();
   redirect("/rrhh/notificaciones");
+}
+
+// --- Ley Karin y SST ----------------------------------------------------------
+
+function esRolKarin(role: string): boolean {
+  return role === "RRHH" || role === "ADMIN";
+}
+
+export async function crearDenunciaKarin(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!esRolKarin(ctx.role)) redirect("/rrhh/karin?error=sin-permiso");
+  const relato = texto(formData.get("relato"));
+  const errores = validarRelatoDenuncia(relato);
+  if (errores.length) redirect(`/rrhh/karin?error=${encodeURIComponent(errores[0])}`);
+  const anonima = formData.get("anonima") === "true" || formData.get("anonima") === "on";
+  const denuncianteWorkerId = anonima ? null : texto(formData.get("denuncianteWorkerId")) || null;
+  const afectadoWorkerId = texto(formData.get("afectadoWorkerId")) || null;
+  const fechaHechoRaw = texto(formData.get("fechaHecho"));
+  await db.$transaction(async (tx) => {
+    const d = await tx.denunciaKarin.create({
+      data: {
+        companyId: ctx.company.id,
+        anonima,
+        denuncianteWorkerId,
+        afectadoWorkerId,
+        relato,
+        fechaHecho: fechaHechoRaw ? toDateOnly(fechaHechoRaw) : null,
+        canal: "MANUAL",
+        createdById: anonima ? null : ctx.user.id,
+      },
+    });
+    await registrarBitacora(ctx, { entidad: "DenunciaKarin", entidadId: d.id, accion: "CREATE" }, undefined, { anonima, canal: "MANUAL" }, tx);
+  });
+  setFlash("success", "Denuncia registrada con reserva", "Solo RRHH/ADMIN puede revisarla.");
+  revalidar();
+  redirect("/rrhh/karin");
+}
+
+export async function cerrarDenunciaKarin(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!esRolKarin(ctx.role)) redirect("/rrhh/karin?error=sin-permiso");
+  const id = texto(formData.get("denunciaId"));
+  const estado = texto(formData.get("estado"));
+  const anterior = await db.denunciaKarin.findFirst({ where: { id, companyId: ctx.company.id } });
+  if (!anterior) redirect("/rrhh/karin?error=no-encontrado");
+  if (anterior.estado === "CERRADA") redirect("/rrhh/karin?error=ya-cerrada");
+  if (!["EN_INVESTIGACION", "CERRADA"].includes(estado)) redirect("/rrhh/karin?error=estado");
+  const datos = {
+    estado: estado as "EN_INVESTIGACION" | "CERRADA",
+    conclusion: texto(formData.get("conclusion")) || null,
+    medidas: texto(formData.get("medidas")) || null,
+    ...(estado === "CERRADA" ? { revisadoById: ctx.user.id, fechaCierre: todayDate() } : {}),
+  };
+  await db.$transaction(async (tx) => {
+    await tx.denunciaKarin.update({ where: { id, companyId: ctx.company.id }, data: datos });
+    await registrarBitacora(ctx, { entidad: "DenunciaKarin", entidadId: id, accion: "DECISION" }, anterior, datos, tx);
+  });
+  setFlash("success", estado === "CERRADA" ? "Denuncia cerrada" : "Denuncia en investigación");
+  revalidar();
+  redirect("/rrhh/karin");
+}
+
+export async function registrarIncidenteSST(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh/sst?error=sin-permiso");
+  const tipo = texto(formData.get("tipo")) as TipoIncidenteSST;
+  const gravedad = (texto(formData.get("gravedad")) || "LEVE") as GravedadIncidente;
+  if (!["ACCIDENTE", "INCIDENTE", "ENFERMEDAD_PROFESIONAL", "CONDICION_INSEGURA"].includes(tipo)) redirect("/rrhh/sst?error=tipo");
+  if (!["LEVE", "MODERADA", "GRAVE", "FATAL"].includes(gravedad)) redirect("/rrhh/sst?error=gravedad");
+  const descripcion = texto(formData.get("descripcion"));
+  if (descripcion.length < 10) redirect(`/rrhh/sst?error=${encodeURIComponent("Describe el incidente con al menos 10 caracteres.")}`);
+  const workerId = texto(formData.get("workerId")) || null;
+  const creado = await db.$transaction(async (tx) => {
+    const inc = await tx.incidenteSST.create({
+      data: {
+        companyId: ctx.company.id,
+        workerId,
+        tipo,
+        gravedad,
+        fecha: toDateOnly(texto(formData.get("fecha")) || todayDate().toISOString().slice(0, 10)),
+        lugar: texto(formData.get("lugar")) || null,
+        descripcion,
+        createdById: ctx.user.id,
+      },
+    });
+    await registrarBitacora(ctx, { entidad: "IncidenteSST", entidadId: inc.id, accion: "CREATE" }, undefined, { tipo, gravedad }, tx);
+    return inc;
+  });
+  setFlash("success", "Incidente registrado", creado.descripcion.slice(0, 60));
+  revalidar();
+  redirect("/rrhh/sst");
+}
+
+export async function cerrarIncidenteSST(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh/sst?error=sin-permiso");
+  const id = texto(formData.get("incidenteId"));
+  const anterior = await db.incidenteSST.findFirst({ where: { id, companyId: ctx.company.id } });
+  if (!anterior || anterior.estado === "CERRADO") redirect("/rrhh/sst?error=estado");
+  const datos = {
+    estado: "CERRADO" as const,
+    conclusion: texto(formData.get("conclusion")) || null,
+    revisadoById: ctx.user.id,
+    fechaCierre: todayDate(),
+  };
+  await db.$transaction(async (tx) => {
+    await tx.incidenteSST.update({ where: { id, companyId: ctx.company.id }, data: datos });
+    await registrarBitacora(ctx, { entidad: "IncidenteSST", entidadId: id, accion: "DECISION" }, anterior, datos, tx);
+  });
+  setFlash("success", "Incidente cerrado");
+  revalidar();
+  redirect("/rrhh/sst");
+}
+
+export async function registrarEntregaEpp(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh/sst?error=sin-permiso");
+  const workerId = texto(formData.get("workerId"));
+  const elemento = texto(formData.get("elemento"));
+  if (!workerId || elemento.length < 2) redirect("/rrhh/sst?error=epp");
+  const creado = await db.$transaction(async (tx) => {
+    const entrega = await tx.entregaEPP.create({
+      data: {
+        companyId: ctx.company.id,
+        workerId,
+        elemento,
+        cantidad: Math.max(1, Math.round(Number(texto(formData.get("cantidad")) || 1) || 1)),
+        fechaEntrega: toDateOnly(texto(formData.get("fechaEntrega")) || todayDate().toISOString().slice(0, 10)),
+        observaciones: texto(formData.get("observaciones")) || null,
+        entregadoPorId: ctx.user.id,
+      },
+    });
+    await registrarBitacora(ctx, { entidad: "EntregaEPP", entidadId: entrega.id, accion: "CREATE" }, undefined, { elemento }, tx);
+    return entrega;
+  });
+  setFlash("success", "Entrega de EPP registrada", creado.elemento);
+  revalidar();
+  redirect("/rrhh/sst");
+}
+
+export async function registrarDevolucionEpp(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh/sst?error=sin-permiso");
+  const id = texto(formData.get("entregaId"));
+  const anterior = await db.entregaEPP.findFirst({ where: { id, companyId: ctx.company.id } });
+  if (!anterior || anterior.fechaDevolucion) redirect("/rrhh/sst?error=epp");
+  await db.$transaction(async (tx) => {
+    await tx.entregaEPP.update({ where: { id }, data: { fechaDevolucion: todayDate() } });
+    await registrarBitacora(ctx, { entidad: "EntregaEPP", entidadId: id, accion: "UPDATE" }, anterior, { fechaDevolucion: todayDate().toISOString().slice(0, 10) }, tx);
+  });
+  setFlash("success", "Devolución de EPP registrada", anterior.elemento);
+  revalidar();
+  redirect("/rrhh/sst");
+}
+
+export async function crearCapacitacion(formData: FormData): Promise<void> {
+  const ctx = await requireContext("rrhh");
+  if (!canWrite(ctx, "rrhh")) redirect("/rrhh/sst?error=sin-permiso");
+  const titulo = texto(formData.get("titulo"));
+  if (titulo.length < 3) redirect("/rrhh/sst?error=titulo");
+  const workerIds = [...new Set(formData.getAll("workerIds").map(String).map((v) => v.trim()).filter(Boolean))];
+  const creado = await db.$transaction(async (tx) => {
+    const cap = await tx.capacitacionRegistro.create({
+      data: {
+        companyId: ctx.company.id,
+        titulo,
+        tema: texto(formData.get("tema")) || "OTRA",
+        fecha: toDateOnly(texto(formData.get("fecha")) || todayDate().toISOString().slice(0, 10)),
+        capacitador: texto(formData.get("capacitador")) || null,
+        createdById: ctx.user.id,
+      },
+    });
+    if (workerIds.length) {
+      await tx.capacitacionAsistente.createMany({
+        data: workerIds.map((workerId) => ({ capacitacionId: cap.id, workerId })),
+        skipDuplicates: true,
+      });
+    }
+    await registrarBitacora(ctx, { entidad: "CapacitacionRegistro", entidadId: cap.id, accion: "CREATE" }, undefined, { titulo, asistentes: workerIds.length }, tx);
+    return cap;
+  });
+  setFlash("success", "Capacitación registrada", `${creado.titulo} · ${workerIds.length} asistente(s)`);
+  revalidar();
+  redirect("/rrhh/sst");
 }

@@ -25,6 +25,7 @@ const GRUPOS: ModuleNavGroup[] = [
     items: [
       { href: "/portal/vacaciones", label: "Vacaciones", icon: "calendario" },
       { href: "/portal/asistencia", label: "Asistencia", icon: "asistencia" },
+      { href: "/portal/denuncias", label: "Canal Ley Karin", icon: "documentos" },
     ],
   },
 ];

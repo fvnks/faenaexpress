@@ -1807,6 +1807,12 @@ model User {
   trabajador                   Worker?
   vacacionesAprobadas          VacacionSolicitud[] @relation("VacacionAprobadaPor")
   hitosObraCreados             ObraFaenaHito[]     @relation("HitoObraCreadoPor")
+  denunciasCreadas             DenunciaKarin[]     @relation("DenunciaCreadaPor")
+  denunciasRevisadas           DenunciaKarin[]     @relation("DenunciaRevisadaPor")
+  incidentesCreados            IncidenteSST[]      @relation("IncidenteCreadoPor")
+  incidentesRevisados          IncidenteSST[]      @relation("IncidenteRevisadoPor")
+  eppEntregados                EntregaEPP[]        @relation("EppEntregadoPor")
+  capacitacionesCreadas        CapacitacionRegistro[] @relation("CapacitacionCreadaPor")
   asientosCreados              AsientoContable[]   @relation("AsientoCreadoPor")
   cierresContables             CierreContable[]    @relation("CierreContablePor")
 }
@@ -2033,6 +2039,10 @@ model Company {
   vacacionesSolicitudes VacacionSolicitud[]
   asistenciaRegistros   AsistenciaRegistro[]
   hitosObraFaena        ObraFaenaHito[]
+  denunciasKarin        DenunciaKarin[]
+  incidentesSST         IncidenteSST[]
+  entregasEpp           EntregaEPP[]
+  capacitaciones        CapacitacionRegistro[]
   cuentasContables      CuentaContable[]
   asientosContables     AsientoContable[]
   cierresContables      CierreContable[]
@@ -2325,6 +2335,11 @@ model Worker {
   contratos       Contrato[]
   vacaciones      VacacionSolicitud[]
   asistencia      AsistenciaRegistro[]
+  denunciasComoDenunciante DenunciaKarin[] @relation("DenunciaDenunciante")
+  denunciasComoAfectado     DenunciaKarin[] @relation("DenunciaAfectado")
+  incidentes          IncidenteSST[] @relation("IncidenteAfectado")
+  entregasEpp         EntregaEPP[]
+  capacitaciones      CapacitacionAsistente[]
 
   @@unique([companyId, name])
   @@unique([companyId, rut])
@@ -2434,6 +2449,143 @@ model AsistenciaRegistro {
 
   @@unique([companyId, workerId, fecha])
   @@index([companyId, fecha])
+}
+
+enum EstadoDenunciaKarin {
+  RECIBIDA
+  EN_INVESTIGACION
+  CERRADA
+}
+
+/** Denuncia por Ley Karin (acoso laboral, sexual y violencia en el trabajo). */
+model DenunciaKarin {
+  id                  String              @id @default(cuid())
+  companyId           String
+  anonima             Boolean             @default(false)
+  denuncianteWorkerId String?
+  afectadoWorkerId    String?
+  relato              String
+  fechaHecho          DateTime?           @db.Date
+  estado              EstadoDenunciaKarin @default(RECIBIDA)
+  conclusion          String?
+  medidas             String?
+  canal               String              @default("PORTAL") // PORTAL | MANUAL
+  createdById         String?
+  revisadoById        String?
+  fechaCierre         DateTime?           @db.Date
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  denunciante Worker? @relation("DenunciaDenunciante", fields: [denuncianteWorkerId], references: [id], onDelete: SetNull)
+  afectado    Worker? @relation("DenunciaAfectado", fields: [afectadoWorkerId], references: [id], onDelete: SetNull)
+  createdBy   User?   @relation("DenunciaCreadaPor", fields: [createdById], references: [id], onDelete: SetNull)
+  revisadoBy  User?   @relation("DenunciaRevisadaPor", fields: [revisadoById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, estado])
+  @@index([companyId, denuncianteWorkerId])
+  @@index([companyId, afectadoWorkerId])
+}
+
+enum TipoIncidenteSST {
+  ACCIDENTE
+  INCIDENTE
+  ENFERMEDAD_PROFESIONAL
+  CONDICION_INSEGURA
+}
+
+enum GravedadIncidente {
+  LEVE
+  MODERADA
+  GRAVE
+  FATAL
+}
+
+enum EstadoIncidenteSST {
+  REPORTADO
+  EN_INVESTIGACION
+  CERRADO
+}
+
+/** Incidente o condición de riesgo de seguridad y salud ocupacional (Ley 16.744). */
+model IncidenteSST {
+  id                String              @id @default(cuid())
+  companyId         String
+  workerId          String?
+  tipo              TipoIncidenteSST
+  gravedad          GravedadIncidente   @default(LEVE)
+  fecha             DateTime            @db.Date
+  lugar             String?
+  descripcion       String
+  estado            EstadoIncidenteSST  @default(REPORTADO)
+  conclusion        String?
+  createdById       String
+  revisadoById      String?
+  fechaCierre       DateTime?           @db.Date
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  company    Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  worker     Worker? @relation("IncidenteAfectado", fields: [workerId], references: [id], onDelete: SetNull)
+  createdBy  User    @relation("IncidenteCreadoPor", fields: [createdById], references: [id])
+  revisadoBy User?   @relation("IncidenteRevisadoPor", fields: [revisadoById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, estado])
+  @@index([companyId, fecha])
+  @@index([companyId, workerId])
+}
+
+/** Entrega de elementos de protección personal (EPP) a un trabajador. */
+model EntregaEPP {
+  id              String    @id @default(cuid())
+  companyId       String
+  workerId        String
+  elemento        String
+  cantidad        Int       @default(1)
+  fechaEntrega    DateTime  @db.Date
+  fechaDevolucion DateTime? @db.Date
+  observaciones   String?
+  entregadoPorId  String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  company      Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  worker       Worker  @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  entregadoPor User    @relation("EppEntregadoPor", fields: [entregadoPorId], references: [id])
+
+  @@index([companyId, workerId])
+  @@index([companyId, fechaEntrega])
+}
+
+/** Capacitación interna (Karin, SST, inducción u otra) con sus asistentes. */
+model CapacitacionRegistro {
+  id                 String   @id @default(cuid())
+  companyId          String
+  titulo             String
+  tema               String   @default("OTRA")
+  fecha              DateTime @db.Date
+  capacitador        String?
+  createdById        String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  company    Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy  User                     @relation("CapacitacionCreadaPor", fields: [createdById], references: [id])
+  asistentes CapacitacionAsistente[]
+
+  @@index([companyId, fecha])
+}
+
+model CapacitacionAsistente {
+  id            String @id @default(cuid())
+  capacitacionId String
+  workerId      String
+
+  capacitacion CapacitacionRegistro @relation(fields: [capacitacionId], references: [id], onDelete: Cascade)
+  worker       Worker               @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([capacitacionId, workerId])
+  @@index([workerId])
 }
 
 // ---------------------------------------------------------------------------

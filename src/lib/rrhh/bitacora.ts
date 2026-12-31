@@ -21,7 +21,11 @@ export type BitacoraEntrance = {
     | "VacacionSolicitud"
     | "AsistenciaRegistro"
     | "ObraFaenaHito"
-    | "Company";
+    | "Company"
+    | "DenunciaKarin"
+    | "IncidenteSST"
+    | "EntregaEPP"
+    | "CapacitacionRegistro";
   entidadId: string;
   accion:
     | "CREATE"

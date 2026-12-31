@@ -29,7 +29,8 @@ Funcionalidades principales:
   (asientos automáticos idempotentes desde ventas/compras/gastos/pagos/nómina/comisiones,
   libro diario, balance de comprobación, borrador F29 y cierre mensual en
   `/facturas/contabilidad`), ausencias, portal del
-  trabajador, vacaciones, asistencia y bitácora (`BitacoraRrhh`). Editan RRHH, ADMIN y ACCOUNTANT;
+  trabajador (con canal Ley Karin anónimo), vacaciones, asistencia, SST liviano
+  (incidentes, EPP, capacitaciones) y bitácora (`BitacoraRrhh`). Editan RRHH, ADMIN y ACCOUNTANT;
   JEFATURA lee sin datos sensibles. Factura solo conserva `Expense.workerId` como referencia
   escalar mínima escrita por RRHH; ya no muestra trabajadores en gastos ni reportes.
   **Guarda de RUT**: `partnerRutExists` en `lib/rrhh.ts` impide que un trabajador tome el RUT

@@ -53,6 +53,8 @@ export default async function RrhhLayout({ children }: LayoutProps<"/rrhh">) {
         { href: "/rrhh/ausencias", label: "Ausencias", icon: "calendario" },
         { href: "/rrhh/vacaciones", label: "Vacaciones", icon: "calendario" },
         { href: "/rrhh/asistencia", label: "Asistencia", icon: "asistencia" },
+        { href: "/rrhh/karin", label: "Ley Karin", icon: "documentos" },
+        { href: "/rrhh/sst", label: "Seguridad y salud", icon: "calendario" },
       ],
     },
     {

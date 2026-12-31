@@ -8,6 +8,7 @@ import { registrarBitacora } from "@/lib/rrhh/bitacora";
 import { todayDate, toDateOnly, toISODate } from "@/lib/money";
 import { requirePortalWorker } from "@/lib/portal-auth";
 import { calcularSaldoVacaciones, validarSolicitudVacacion } from "@/lib/rrhh/vacaciones";
+import { validarRelatoDenuncia } from "@/lib/rrhh/karin-sst";
 
 export type RrhhPortalState = { error?: string; ok?: boolean; mensaje?: string } | undefined;
 
@@ -150,4 +151,36 @@ export async function registrarAsistenciaPortal(
   revalidatePath("/portal/asistencia");
   revalidatePath("/rrhh/asistencia");
   return { ok: true, mensaje: `Asistencia del ${toISODate(registro.fecha)} guardada.` };
+}
+
+/** Denuncia Ley Karin desde el portal. Anónima por defecto: no se guarda vínculo con la cuenta. */
+export async function presentarDenunciaKarin(
+  _prev: RrhhPortalState,
+  formData: FormData,
+): Promise<RrhhPortalState> {
+  const { user, company, worker } = await requirePortalWorker();
+  const relato = String(formData.get("relato") ?? "").trim();
+  const errores = validarRelatoDenuncia(relato);
+  if (errores.length) return { error: errores[0] };
+  const anonima = formData.get("identificada") !== "true";
+  const fechaRaw = String(formData.get("fechaHecho") ?? "").trim();
+  await db.denunciaKarin.create({
+    data: {
+      companyId: company.id,
+      anonima,
+      denuncianteWorkerId: anonima ? null : worker.id,
+      relato,
+      fechaHecho: /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw) ? toDateOnly(fechaRaw) : null,
+      canal: "PORTAL",
+      createdById: anonima ? null : user.id,
+    },
+  });
+  revalidatePath("/portal/denuncias");
+  revalidatePath("/rrhh/karin");
+  return {
+    ok: true,
+    mensaje: anonima
+      ? "Denuncia enviada anónimamente. RRHH la revisará con reserva."
+      : "Denuncia enviada. RRHH la revisará con reserva.",
+  };
 }
