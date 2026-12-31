@@ -4,7 +4,8 @@ import { RrhhPageHead, RrhhSectionHead, RrhhEmpty, SemaforoBadge, rrhhRowClass, 
 import { db } from "@/lib/db";
 import { formatCLP, formatDate, todayDate } from "@/lib/money";
 import { requirePortalWorker } from "@/lib/portal-auth";
-import { TIPO_CONTRATO_LABEL, type TipoContrato } from "@/lib/rrhh/constants";
+import { TIPO_CONTRATO_LABEL, TIPO_DOCUMENTO_LABEL, type TipoContrato } from "@/lib/rrhh/constants";
+import { documentosObligatoriosDeEmpresa } from "@/lib/rrhh/documentos";
 import { resumenContrato, type Semaforo } from "@/lib/rrhh/contratos";
 import { cardClass, secondaryButtonClass } from "@/lib/ui";
 import { calcularSaldoVacaciones } from "@/lib/rrhh/vacaciones";
@@ -14,7 +15,12 @@ export default async function PortalInicioPage() {
   const companyId = company.id;
   const hoy = todayDate();
 
-  const [contratos, documentos, solicitudes, aprobadas, entries] = await Promise.all([
+  const [tiposDocs, obligatoriosConfig, contratos, documentos, solicitudes, aprobadas, entries] = await Promise.all([
+    db.documentoTrabajador.findMany({
+      where: { companyId: company.id, workerId: worker.id, estado: { not: "REEMPLAZADO" } },
+      select: { tipo: true },
+    }),
+    db.company.findUnique({ where: { id: company.id }, select: { documentosObligatorios: true } }).then((c) => c?.documentosObligatorios ?? null),
     db.contrato.findMany({
       where: { companyId, trabajadorId: worker.id },
       orderBy: { fechaInicio: "desc" },
@@ -58,6 +64,13 @@ export default async function PortalInicioPage() {
   // Antigüedad para saldo informativo de vacaciones.
   const anios = worker.hireDate ? hoy.getUTCFullYear() - worker.hireDate.getUTCFullYear() : 0;
   const saldo = calcularSaldoVacaciones({ aniosCompletos: Math.max(0, anios), diasTomados: aprobadas._sum.dias ?? 0 });
+  const presentes = new Set(tiposDocs.map((d) => d.tipo));
+  const faltantesDocs = documentosObligatoriosDeEmpresa(obligatoriosConfig).filter((t) => !presentes.has(t));
+  const pendientesLegajo = [
+    ...faltantesDocs.map((t) => `Falta ${TIPO_DOCUMENTO_LABEL[t] ?? t} en tu legajo`),
+    ...(vigente && !vigente.firmado ? ["Tu contrato vigente aún no registra firma"] : []),
+    ...(!vigente ? ["No tienes un contrato vigente registrado"] : []),
+  ];
 
   return (
     <div className="flex flex-col gap-6">
@@ -89,6 +102,20 @@ export default async function PortalInicioPage() {
           <RrhhEmpty title="Sin contrato registrado" hint="Consulta con RRHH sobre tu situación contractual." />
         )}
       </section>
+
+      {pendientesLegajo.length > 0 ? (
+        <section className={cardClass}>
+          <RrhhSectionHead code="PENDIENTES" title="Pendientes de tu legajo" description="Regularízalos con RRHH para mantener tu ficha al día." />
+          <ul className="divide-y divide-border px-5">
+            {pendientesLegajo.map((p) => (
+              <li key={p} className="flex items-center gap-2 py-2.5 text-sm">
+                <span className="font-bold text-accent" aria-hidden="true">○</span>
+                {p}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className={cardClass}>

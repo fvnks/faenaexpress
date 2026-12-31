@@ -116,7 +116,7 @@ export async function getContrato(companyId: string, id: string, workerIds?: str
   return db.contrato.findFirst({
     where: { id, companyId, ...whereAlcance(workerIds ?? null, "trabajadorId") },
     include: {
-      trabajador: { select: { id: true, name: true, rut: true, position: true, areaId: true } },
+      trabajador: { select: { id: true, name: true, rut: true, position: true, areaId: true, hireDate: true } },
       contratoOrigen: { select: { id: true, tipo: true, nRenovacion: true, fechaInicio: true, fechaTermino: true } },
       renovaciones: { select: { id: true, tipo: true, nRenovacion: true, fechaInicio: true, fechaTermino: true, estado: true } },
       anexos: { orderBy: { fecha: "desc" } },

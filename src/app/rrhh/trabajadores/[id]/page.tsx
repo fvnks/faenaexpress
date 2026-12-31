@@ -30,6 +30,7 @@ import { resumenContrato, type Semaforo } from "@/lib/rrhh/contratos";
 import { semaforoDocumento } from "@/lib/rrhh/documentos";
 import { ABSENCE_STATUS_LABEL, ABSENCE_TYPE_LABEL } from "@/lib/rrhh/labels";
 import { resolverAlcanceRrhh } from "@/lib/rrhh/alcance";
+import { calcularOnboarding } from "@/lib/rrhh/onboarding";
 import { getBitacora, getTrabajador } from "@/lib/rrhh/queries";
 import { cardClass, controlClass, fieldClass, labelClass, primaryButtonClass } from "@/lib/ui";
 
@@ -137,6 +138,48 @@ export default async function TrabajadorFichaPage(props: PageProps<"/rrhh/trabaj
           <p className="px-5 py-6 text-sm text-danger">Sin contrato vigente registrado.</p>
         )}
       </section>
+
+      {(() => {
+        const onboarding = calcularOnboarding({
+          rut: trabajador.rut,
+          email: trabajador.email,
+          phone: trabajador.phone,
+          afp: trabajador.afp,
+          healthPlan: trabajador.healthPlan,
+          bankName: trabajador.bankName,
+          bankAccount: trabajador.bankAccount,
+          contactosEmergencia: contactos.length,
+          userId: trabajador.userId,
+          contratoVigente: vigente ? { firmado: vigente.firmado, escrito: vigente.escrito } : null,
+          documentosTipos: trabajador.documents.map((d) => d.tipo),
+          documentosObligatoriosConfig: ctx.company.documentosObligatorios,
+        });
+        return (
+          <section className={cardClass}>
+            <RrhhSectionHead
+              code="01B / INGRESO"
+              title="Checklist de ingreso"
+              description={`${onboarding.cumplidos}/${onboarding.total} ítems obligatorios (${onboarding.porcentaje}%)`}
+            />
+            <div className="px-5 pt-4">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated" role="progressbar" aria-valuenow={onboarding.porcentaje} aria-valuemin={0} aria-valuemax={100} aria-label="Avance de ingreso">
+                <div className="h-full bg-primary transition-all" style={{ width: `${onboarding.porcentaje}%` }} />
+              </div>
+            </div>
+            <ul className="grid gap-x-8 gap-y-1 p-5 sm:grid-cols-2">
+              {onboarding.items.map((item) => (
+                <li key={item.clave} className="flex items-baseline gap-2 border-b border-border/60 py-1.5 text-sm">
+                  <span className={item.cumplido ? "font-bold text-success" : "text-muted-foreground"} aria-hidden="true">{item.cumplido ? "✓" : "○"}</span>
+                  <span>
+                    <span className={item.cumplido ? "font-medium" : "text-muted-foreground"}>{item.etiqueta}{item.opcional ? " (opcional)" : ""}</span>
+                    {item.detalle ? <span className="block text-xs text-danger">{item.detalle}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
 
       <section className={cardClass}>
         <RrhhSectionHead code="02 / FICHA" title="Ficha del trabajador" />

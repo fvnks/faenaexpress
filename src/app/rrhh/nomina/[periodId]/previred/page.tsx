@@ -48,6 +48,7 @@ export default async function PreviredPage(props: PageProps<"/rrhh/nomina/[perio
             actions={
               <>
                 <a href={`/rrhh/nomina/${periodId}/previred/export`} className={secondaryButtonClass}>Descargar Excel ↓</a>
+                <a href={`/rrhh/nomina/${periodId}/previred/export?formato=csv`} className={secondaryButtonClass}>CSV ↓</a>
                 <Link href={`/rrhh/nomina/${periodId}/libro`} className={secondaryButtonClass}>Libro de Remuneraciones</Link>
               </>
             }

@@ -86,7 +86,8 @@ export default async function ContratoDetallePage(props: PageProps<"/rrhh/contra
             description={`${TIPO_CONTRATO_LABEL[contrato.tipo as TipoContrato] ?? contrato.tipo} · renovación N°${contrato.nRenovacion}`}
           />
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <a href={`/rrhh/contratos/${contrato.id}/pdf`} className={secondaryButtonClass}>Descargar PDF del contrato ↓</a>
           <SemaforoBadge color={r.semaforo as Semaforo} texto={r.mensaje} />
           <EstadoBadge texto={ESTADO_CONTRATO_LABEL[r.estado]} critico={r.alertaCritica} />
           {r.excedeMaximoLegal ? <EstadoBadge texto="Excede máximo legal" critico /> : null}

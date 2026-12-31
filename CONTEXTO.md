@@ -23,9 +23,11 @@ Funcionalidades principales:
 - **RRHH** (`/rrhh`, módulo independiente de Facturas): trabajadores con RUT validado y único,
   contratos (indefinido, plazo fijo, obra/faena, transitorio, práctica) con renovaciones,
   alertas a 45/30/15/7 días, conversión a indefinido en renovación N°2 o tras >30 días,
-  decisiones previas, anexos, legajo documental con vencimientos configurables, dashboard,
+  decisiones previas, anexos, legajo documental con vencimientos configurables, checklist
+  de ingreso en la ficha, PDF del contrato desde plantilla, dashboard,
   bandejas, nómina con ITC automático y declaración Previred mensual (topes UF y tasas
-  desde indicadores.cl, con registro declarado/pagado en el período), contabilidad MVP
+  desde indicadores.cl, con registro declarado/pagado en el período y exportaciones
+  Excel/CSV), contabilidad MVP
   (asientos automáticos idempotentes desde ventas/compras/gastos/pagos/nómina/comisiones,
   libro diario, balance de comprobación, borrador F29, cierre mensual y activos fijos
   depreciables con asiento mensual en `/facturas/contabilidad`), ausencias, portal del
