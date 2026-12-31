@@ -356,7 +356,37 @@ const portal: AppModule = {
   },
 };
 
-const ALL_MODULES: AppModule[] = [facturas, colegios, billing, pos, obras, rrhh, portal];
+const portalCliente: AppModule = {
+  code: "portal-cliente",
+  name: "Mi cuenta",
+  description: "Tus documentos, saldos y pago en línea de tus facturas.",
+  href: "/portal-cliente",
+  core: true,
+  hasAccess: async (userId) => {
+    const user = await getCurrentUser();
+    if (!user || user.id !== userId) return false;
+    return Boolean(await db.partner.findFirst({ where: { userId: user.id }, select: { id: true } }));
+  },
+  pendings: async (userId) => {
+    const user = await getCurrentUser();
+    if (!user || user.id !== userId) return [];
+    const partner = await db.partner.findFirst({
+      where: { userId: user.id },
+      select: { id: true, companyId: true },
+    });
+    if (!partner) return [];
+    const pendientes = await db.sale.count({
+      where: {
+        partnerId: partner.id,
+        companyId: partner.companyId,
+        status: { in: ["PENDING", "PARTIAL", "OVERDUE"] },
+      },
+    });
+    return pendientes > 0 ? [{ label: "Documentos por pagar", value: String(pendientes) }] : [];
+  },
+};
+
+const ALL_MODULES: AppModule[] = [facturas, colegios, billing, pos, obras, rrhh, portal, portalCliente];
 
 /**
  * Módulos a los que el usuario puede entrar: los del registry a los que tiene
@@ -437,6 +467,7 @@ const TAGLINES: Record<string, string> = {
   obras: "Presupuesto por partidas, avance y control de costos de obra.",
   rrhh: "Trabajadores, contratos, renovaciones y control documental laboral.",
   portal: "Tu ficha, contratos, liquidaciones, asistencia y solicitud de vacaciones.",
+  "portal-cliente": "Tus facturas, saldos y pago en línea.",
 };
 
 export const PRODUCTOS_PUBLICOS: ProductoPublico[] = ALL_MODULES.map((m) => ({

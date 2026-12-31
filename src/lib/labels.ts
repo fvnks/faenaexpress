@@ -147,6 +147,8 @@ export const entityTypeLabels: Record<string, string> = {
   ContratoAnexo: "Anexo de contrato",
   DocumentoTrabajador: "Documento de trabajador",
   BitacoraRrhh: "Bitácora RRHH",
+  FirmaSolicitud: "Solicitud de firma",
+  PagoPortalIntento: "Pago portal cliente",
   Remuneration: "Remuneración",
   Company: "Empresa",
   Membership: "Usuario de empresa",

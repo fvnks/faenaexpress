@@ -29,7 +29,9 @@ Funcionalidades principales:
   (asientos automáticos idempotentes desde ventas/compras/gastos/pagos/nómina/comisiones,
   libro diario, balance de comprobación, borrador F29 y cierre mensual en
   `/facturas/contabilidad`), ausencias, portal del
-  trabajador (con canal Ley Karin anónimo), vacaciones, asistencia, SST liviano
+  trabajador (con canal Ley Karin anónimo), portal cliente en `/portal-cliente` (vinculado
+  por `Partner.userId`: documentos, saldos y pago Webpay con la config TPV de la empresa),
+  solicitudes de firma con hash en `/facturas/firma`, vacaciones, asistencia, SST liviano
   (incidentes, EPP, capacitaciones) y bitácora (`BitacoraRrhh`). Editan RRHH, ADMIN y ACCOUNTANT;
   JEFATURA lee sin datos sensibles. Factura solo conserva `Expense.workerId` como referencia
   escalar mínima escrita por RRHH; ya no muestra trabajadores en gastos ni reportes.

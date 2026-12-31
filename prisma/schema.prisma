@@ -1815,6 +1815,8 @@ model User {
   capacitacionesCreadas        CapacitacionRegistro[] @relation("CapacitacionCreadaPor")
   asientosCreados              AsientoContable[]   @relation("AsientoCreadoPor")
   cierresContables             CierreContable[]    @relation("CierreContablePor")
+  partnerPortal                Partner?
+  firmasCreadas                FirmaSolicitud[]    @relation("FirmaCreadaPor")
 }
 
 // Códigos de recuperación: por si el cliente pierde su teléfono. Se muestran
@@ -2046,6 +2048,8 @@ model Company {
   cuentasContables      CuentaContable[]
   asientosContables     AsientoContable[]
   cierresContables      CierreContable[]
+  pagosPortal           PagoPortalIntento[]
+  firmasSolicitudes     FirmaSolicitud[]
   productLots           ProductLot[]
   bankAccounts          BankAccount[]
   bankMovements         BankMovement[]
@@ -2099,6 +2103,10 @@ model Partner {
 
   salespersonId String?
   salesperson   Salesperson? @relation("PartnerDefaultSalesperson", fields: [salespersonId], references: [id], onDelete: SetNull)
+  // Cuenta del portal cliente (un usuario por cliente).
+  userId        String? @unique
+  user          User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  pagosPortal   PagoPortalIntento[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3267,6 +3275,7 @@ model Sale {
   // Un documento tiene a lo sumo una asignación de comisión (único por documento).
   commissionAssignment CommissionAssignment?
   commissionEntries    CommissionEntry[]
+  pagosPortal          PagoPortalIntento[]
 
   // Notas de crédito/débito: cada nota apunta al documento que ajusta (una
   // factura o una guía), y el documento sabe qué notas lo afectan (así la
@@ -3563,6 +3572,53 @@ model CierreContable {
 
   @@unique([companyId, periodo])
   @@index([companyId])
+}
+
+/** Intento de pago online del portal cliente (Webpay); el pago real es el Payment al confirmar. */
+model PagoPortalIntento {
+  id                  String   @id @default(cuid())
+  companyId           String
+  partnerId           String
+  saleId              String
+  buyOrder            String   @unique
+  tokenWs             String?
+  amount              Int
+  estado              String   @default("CREADO") // CREADO | PAGADO | RECHAZADO | ERROR
+  authorizationCode   String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, saleId])
+  @@index([companyId, partnerId])
+}
+
+/** Solicitud de firma con registro (hash + firmantes): constancia, no firma electrónica avanzada. */
+model FirmaSolicitud {
+  id           String   @id @default(cuid())
+  companyId    String
+  titulo       String
+  archivoNombre String
+  archivoMime  String
+  archivoData  Bytes?
+  archivoHash  String?
+  // [{ nombre, email, estado: PENDIENTE|FIRMADA|RECHAZADA, fecha }]
+  firmantes    Json
+  estado       String   @default("PENDIENTE") // PENDIENTE | FIRMADA | RECHAZADA
+  entityType   String?
+  entityId     String?
+  createdById  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("FirmaCreadaPor", fields: [createdById], references: [id])
+
+  @@index([companyId, estado])
+  @@index([companyId, entityType, entityId])
 }
 
 // Guía de despacho emitida pero todavía sin factura. El vendedor quiere

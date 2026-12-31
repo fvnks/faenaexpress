@@ -50,6 +50,7 @@ const BRAND_ICONS = {
   school: "M3 9l9-5 9 5-9 5zM6 11v5c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5v-5M21 9v6",
   pos: "M4 3h16v18H4zM8 7h8M8 11h3v3H8zM14 11h3v3h-3zM8 17h8",
   rrhh: "M12 3 2 8l10 5 10-5zM6 11v5c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5v-5",
+  cliente: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM9 15l2 2 4-4",
 } as const;
 
 function Icon({ name, className = "h-4 w-4 shrink-0" }: { name?: string; className?: string }) {

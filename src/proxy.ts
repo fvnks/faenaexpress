@@ -21,6 +21,7 @@ const PROTEGIDAS = [
   "/facturas",
   "/rrhh",
   "/portal",
+  "/portal-cliente",
   "/pos",
   "/obras",
   "/admin",
