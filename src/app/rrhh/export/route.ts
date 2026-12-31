@@ -111,6 +111,7 @@ export async function GET(request: Request) {
       ? [
           { header: "AFP", width: 18, style: "text" as const },
           { header: "Salud", width: 18, style: "text" as const },
+          { header: "Cotización salud (%)", width: 18, style: "text" as const },
           { header: "Banco", width: 18, style: "text" as const },
           { header: "Cuenta", width: 22, style: "text" as const },
         ]
@@ -139,7 +140,7 @@ export async function GET(request: Request) {
         w.phone ?? "",
         t?.yearTotal ?? 0,
         t?.lastPayment ? csvDate(t.lastPayment) : "",
-        ...(sensible ? [w.afp ?? "", w.healthPlan ?? "", w.bankName ?? "", w.bankAccount ?? ""] : []),
+        ...(sensible ? [w.afp ?? "", w.healthPlan ?? "", w.healthRate ?? "", w.bankName ?? "", w.bankAccount ?? ""] : []),
       ];
     }),
   });

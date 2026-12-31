@@ -56,7 +56,7 @@ export async function cargarDeclaracionPrevired(
       where: { periodId, period: { companyId }, ...whereAlcance(workerIds, "workerId") },
       include: {
         worker: {
-          select: { name: true, rut: true, afp: true, healthPlan: true, hireDate: true, contractType: true },
+          select: { name: true, rut: true, afp: true, healthPlan: true, healthRate: true, hireDate: true, contractType: true },
         },
       },
       orderBy: { worker: { name: "asc" } },
@@ -107,8 +107,9 @@ export async function cargarDeclaracionPrevired(
       tasaAfp: encontrada ? encontrada.cotizacionTrabajador : (company?.afpRate ?? null),
       tasaAfpEstimada: !encontrada,
       saludNombre: e.worker.healthPlan,
-      tasaSalud: company?.healthRate ?? 7,
-      saludEstimada: esIsapre,
+      // Pacto de salud del trabajador (Isapre) si está registrado; si no, tasa de empresa.
+      tasaSalud: e.worker.healthRate ?? company?.healthRate ?? 7,
+      saludEstimada: esIsapre && e.worker.healthRate == null,
       tipoContrato: contratoPorWorker.get(e.workerId) ?? e.worker.contractType,
       aniosServicio: aniosCompletosServicio(e.worker.hireDate, ultimoDia),
       bruto: e.grossAmount,

@@ -87,6 +87,7 @@ type WorkerLike = {
   afp?: string | null;
   contractType?: string | null;
   hireDate?: Date | null;
+  healthRate?: number | null;
 };
 
 type ContextoLiquidacion = {
@@ -136,6 +137,7 @@ async function resolverContextoLiquidacion(
             afpNombre: worker.afp ?? null,
             tipoContrato: tipoContrato ?? worker.contractType ?? null,
             aniosServicio: aniosCompletosServicio(worker.hireDate ?? null, finMes),
+            healthRate: worker.healthRate ?? null,
           },
           persistido,
           company,
@@ -147,10 +149,11 @@ async function resolverContextoLiquidacion(
       snapshot: null,
       snapshotPersistido: false,
       usingLegacyApi: true,
-      paraWorker: (worker) => ({
-        rates: resolvePayrollRates(legacyIndicators, worker, company),
-        topes: { afpSaludPesos: null, cesantiaPesos: null },
-      }),
+      paraWorker: (worker) => {
+        const rates = resolvePayrollRates(legacyIndicators, worker, company);
+        if (worker.healthRate != null) rates.healthRate = worker.healthRate;
+        return { rates, topes: { afpSaludPesos: null, cesantiaPesos: null } };
+      },
     };
   }
   const snapshot = await cargarSnapshotLiquidacionPrevisional(period.year, period.month, company.unemploymentRate);
@@ -164,6 +167,7 @@ async function resolverContextoLiquidacion(
           afpNombre: worker.afp ?? null,
           tipoContrato: tipoContrato ?? worker.contractType ?? null,
           aniosServicio: aniosCompletosServicio(worker.hireDate ?? null, finMes),
+          healthRate: worker.healthRate ?? null,
         },
         snapshot,
         company,

@@ -144,6 +144,7 @@ export async function crearTrabajador(
     emergencyContacts: contactos.length ? aJson(contactos) : undefined,
     afp: d.afp ?? null,
     healthPlan: d.healthPlan ?? null,
+    healthRate: d.healthRate ?? null,
     bankName: d.bankName ?? null,
     bankAccountType: d.bankAccountType ?? null,
     bankAccount: d.bankAccount ?? null,
@@ -228,6 +229,7 @@ export async function actualizarTrabajador(
     emergencyContacts: contactos.length ? aJson(contactos) : Prisma.DbNull,
     afp: d.afp ?? null,
     healthPlan: d.healthPlan ?? null,
+    healthRate: d.healthRate ?? null,
     bankName: d.bankName ?? null,
     bankAccountType: d.bankAccountType ?? null,
     bankAccount: d.bankAccount ?? null,
@@ -838,6 +840,7 @@ export async function registrarFiniquito(formData: FormData): Promise<void> {
       aniosServicio: trabajador.hireDate
         ? aniosCompletosServicio(trabajador.hireDate, fecha)
         : Math.floor(input.aniosServicio || 0),
+      healthRate: trabajador.healthRate,
     },
     snapshotPrevisional,
     {

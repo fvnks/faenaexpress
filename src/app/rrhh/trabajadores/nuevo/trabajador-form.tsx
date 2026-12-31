@@ -32,6 +32,9 @@ function Input({
   placeholder,
   value,
   onChange,
+  step,
+  min,
+  max,
 }: {
   name: string;
   label: string;
@@ -41,6 +44,9 @@ function Input({
   placeholder?: string;
   value?: string;
   onChange?: (valor: string) => void;
+  step?: string;
+  min?: string;
+  max?: string;
 }) {
   return (
     <div className={fieldClass}>
@@ -54,6 +60,9 @@ function Input({
         value={value}
         onChange={onChange ? (e) => onChange(e.target.value) : undefined}
         placeholder={placeholder}
+        step={step}
+        min={min}
+        max={max}
         className={controlClass}
       />
     </div>
@@ -213,6 +222,7 @@ export function TrabajadorForm({
           <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
             <Input name="afp" label="AFP" defaultValue={d("afp")} />
             <Input name="healthPlan" label="Fonasa / Isapre" defaultValue={d("healthPlan")} />
+            <Input name="healthRate" label="Cotización salud (%)" type="number" step="0.1" min="0" max="60" placeholder="Vacía = tasa empresa" defaultValue={d("healthRate")} />
             <Input name="bankName" label="Banco" defaultValue={d("bankName")} />
             <Input name="bankAccountType" label="Tipo de cuenta" defaultValue={d("bankAccountType")} />
             <Input name="bankAccount" label="Número de cuenta" defaultValue={d("bankAccount")} />

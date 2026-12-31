@@ -2352,6 +2352,8 @@ model Worker {
   // Previsión y datos bancarios (sensibles)
   afp             String?
   healthPlan      String?
+  /** % de cotización de salud del trabajador (pacto Isapre); null = tasa de la empresa. */
+  healthRate      Float?
   bankName        String?
   bankAccountType String?
   bankAccount     String?

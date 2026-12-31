@@ -28,6 +28,7 @@ Funcionalidades principales:
   solo sobre la base imponible (sin indemnización ni aviso previo; topes UF y tasa por
   AFP resueltas en servidor), dashboard,
   bandejas, nómina con ITC automático y cotizaciones alineadas a Previred (tasa por AFP,
+  pacto de salud % por trabajador en `Worker.healthRate` (vacío = tasa de empresa),
   cesantía por tipo de contrato/años y topes UF desde indicadores.cl, con snapshot
   previsional guardado por período en `indicatorsSnapshot.liquidacionPrevisional` vía
   `lib/rrhh/tasas-liquidacion.ts`) y declaración Previred mensual (con registro

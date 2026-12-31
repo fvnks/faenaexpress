@@ -57,6 +57,7 @@ export default async function EditarTrabajadorPage(props: PageProps<"/rrhh/traba
     terminationCause: texto(trabajador.terminationCause),
     afp: texto(trabajador.afp),
     healthPlan: texto(trabajador.healthPlan),
+    healthRate: texto(trabajador.healthRate),
     bankName: texto(trabajador.bankName),
     bankAccountType: texto(trabajador.bankAccountType),
     bankAccount: texto(trabajador.bankAccount),

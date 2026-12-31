@@ -100,6 +100,16 @@ export const rrhhWorkerSchema = z.object({
   ),
   afp: optionalText(80),
   healthPlan: optionalText(80),
+  // % de salud del trabajador (pacto Isapre); vacío = tasa de la empresa.
+  healthRate: z.preprocess(
+    (value) =>
+      typeof value === "string"
+        ? value.trim() === ""
+          ? undefined
+          : Number(value.trim().replace(",", "."))
+        : value,
+    z.number({ error: "Ingresa una tasa de salud válida." }).min(0).max(60).optional(),
+  ),
   bankName: optionalText(80),
   bankAccountType: optionalText(60),
   bankAccount: optionalText(80),

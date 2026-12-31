@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { calcPayrollEntry } from "@/lib/payroll";
+import { rrhhWorkerSchema } from "@/lib/rrhh/validation";
 import type { TasasPrevisionales } from "@/lib/rrhh/indicadores-cl";
 import type { ParametrosPrevired } from "@/lib/rrhh/previred-declaracion";
 import {
@@ -105,6 +106,29 @@ test("tasas para liquidación: por AFP, cesantía por contrato y 11 años", () =
   assert.equal(desconocida.tasaAfpEstimada, true);
 });
 
+test("salud: el pacto del trabajador manda sobre la tasa de empresa", () => {
+  const conPacto = tasasParaLiquidacion(
+    { afpNombre: "Capital", tipoContrato: "INDEFINIDO", aniosServicio: 3, healthRate: 8.5 },
+    snapshot,
+    fallback,
+  );
+  assert.equal(conPacto.rates.healthRate, 8.5);
+
+  const sinSnapshot = tasasParaLiquidacion(
+    { afpNombre: "Capital", tipoContrato: "INDEFINIDO", aniosServicio: 3, healthRate: 4.2 },
+    null,
+    fallback,
+  );
+  assert.equal(sinSnapshot.rates.healthRate, 4.2);
+
+  const sinPacto = tasasParaLiquidacion(
+    { afpNombre: "Capital", tipoContrato: "INDEFINIDO", aniosServicio: 3, healthRate: null },
+    snapshot,
+    fallback,
+  );
+  assert.equal(sinPacto.rates.healthRate, 7);
+});
+
 test("sin snapshot se usan las tasas de empresa y sin topes", () => {
   const r = tasasParaLiquidacion(
     { afpNombre: "Capital", tipoContrato: "INDEFINIDO", aniosServicio: 3 },
@@ -149,6 +173,19 @@ test("coincideAfp tolera prefijo y acentos; años de servicio exactos", () => {
   assert.equal(aniosCompletosServicio(desde, new Date("2026-01-14T00:00:00.000Z")), 5);
   assert.equal(aniosCompletosServicio(desde, new Date("2026-01-15T00:00:00.000Z")), 6);
   assert.equal(aniosCompletosServicio(null, new Date("2026-01-15T00:00:00.000Z")), 0);
+});
+
+test("la ficha acepta el pacto de salud con coma decimal y rechaza fuera de rango", () => {
+  const ok = rrhhWorkerSchema.safeParse({ name: "Ana Pérez", rut: "12.345.678-5", healthRate: "8,5" });
+  assert.equal(ok.success, true);
+  if (ok.success) assert.equal(ok.data.healthRate, 8.5);
+
+  const vacio = rrhhWorkerSchema.safeParse({ name: "Ana Pérez", rut: "12.345.678-5", healthRate: "" });
+  assert.equal(vacio.success, true);
+  if (vacio.success) assert.equal(vacio.data.healthRate, undefined);
+
+  const fuera = rrhhWorkerSchema.safeParse({ name: "Ana Pérez", rut: "12.345.678-5", healthRate: "70" });
+  assert.equal(fuera.success, false);
 });
 
 test("leerSnapshotLiquidacionPrevisional valida el JSON guardado", () => {

@@ -88,6 +88,12 @@ export default async function TrabajadorFichaPage(props: PageProps<"/rrhh/trabaj
   if (sensible) {
     datos.push(["AFP", trabajador.afp ?? "—"]);
     datos.push(["Salud", trabajador.healthPlan ?? "—"]);
+    if (trabajador.healthRate != null) {
+      datos.push([
+        "Cotización salud (pacto)",
+        `${trabajador.healthRate.toLocaleString("es-CL", { maximumFractionDigits: 2 })}%`,
+      ]);
+    }
     datos.push(["Banco", [trabajador.bankName, trabajador.bankAccountType].filter(Boolean).join(" · ") || "—"]);
     datos.push(["Cuenta bancaria", trabajador.bankAccount ?? "—"]);
   }

@@ -27,6 +27,7 @@ export const CAMPOS_SENSIBLES_TRABAJADOR = [
   "bankAccount",
   "afp",
   "healthPlan",
+  "healthRate",
   "baseAmount",
 ] as const;
 

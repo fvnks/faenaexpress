@@ -199,7 +199,13 @@ export function leerSnapshotLiquidacionPrevisional(
  * empresa y `tasaAfpEstimada` queda en true para poder advertirlo en la UI.
  */
 export function tasasParaLiquidacion(
-  worker: { afpNombre: string | null; tipoContrato: string | null; aniosServicio: number },
+  worker: {
+    afpNombre: string | null;
+    tipoContrato: string | null;
+    aniosServicio: number;
+    /** % de salud pactado del trabajador (Isapre); null = tasa de la empresa. */
+    healthRate?: number | null;
+  },
   snapshot: SnapshotLiquidacionPrevisional | null,
   fallback: TasasEmpresaFallback,
 ): {
@@ -207,9 +213,11 @@ export function tasasParaLiquidacion(
   topes: TopesLiquidacion;
   tasaAfpEstimada: boolean;
 } {
+  // El pacto de salud del trabajador (si está registrado) manda sobre la tasa de empresa.
+  const healthRate = worker.healthRate ?? fallback.healthRate;
   if (!snapshot) {
     return {
-      rates: { ...fallback },
+      rates: { ...fallback, healthRate },
       topes: { afpSaludPesos: null, cesantiaPesos: null },
       tasaAfpEstimada: false,
     };
@@ -218,7 +226,7 @@ export function tasasParaLiquidacion(
   return {
     rates: {
       afpRate: encontrada ? encontrada.cotizacionTrabajador : fallback.afpRate,
-      healthRate: fallback.healthRate,
+      healthRate,
       unemploymentRate: tasaCesantiaTrabajador(snapshot.params, worker.tipoContrato, worker.aniosServicio),
       anualBonusRate: fallback.anualBonusRate,
     },

@@ -40,6 +40,7 @@ export default async function FiniquitoPage(props: PageProps<"/rrhh/trabajadores
       afpNombre: trabajador.afp,
       tipoContrato: contratoVigente?.tipo ?? trabajador.contractType,
       aniosServicio: aniosReferencia,
+      healthRate: trabajador.healthRate,
     },
     snapshotPrevisional,
     {
