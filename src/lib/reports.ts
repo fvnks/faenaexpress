@@ -986,16 +986,33 @@ export async function cashFlowProjection(companyId: string) {
     return d;
   };
 
-  const [ventas, compras] = await Promise.all([
+  const [ventas, compras, ultimoPeriodo] = await Promise.all([
     db.sale.findMany({
       where: { companyId, confirmingAt: null, status: { in: ["PENDING", "PARTIAL", "OVERDUE"] }, documentType: { not: "QUOTATION" } },
-      select: { documentType: true, totalAmount: true, dueDate: true, date: true },
+      select: {
+        documentType: true, totalAmount: true, retentionAmount: true, dueDate: true, date: true,
+        payments: { select: { amount: true } },
+      },
     }),
     db.purchase.findMany({
-      where: { companyId, status: "PENDING", documentType: { not: "QUOTATION" } },
-      select: { documentType: true, totalAmount: true, dueDate: true, date: true },
+      where: { companyId, status: { in: ["PENDING", "PARTIAL"] }, documentType: { not: "QUOTATION" } },
+      select: {
+        documentType: true, totalAmount: true, dueDate: true, date: true,
+        payments: { select: { amount: true } },
+      },
+    }),
+    db.payrollPeriod.findFirst({
+      where: { companyId, status: "CLOSED" },
+      orderBy: [{ year: "desc" }, { month: "desc" }],
+      select: { id: true, year: true, month: true, entries: { select: { netAmount: true } } },
     }),
   ]);
+  const nominaEstimadaMensual = ultimoPeriodo
+    ? ultimoPeriodo.entries.reduce((a, e) => a + e.netAmount, 0)
+    : 0;
+  const nominaEstimadaEtiqueta = ultimoPeriodo
+    ? `${ultimoPeriodo.year}-${String(ultimoPeriodo.month).padStart(2, "0")}`
+    : null;
 
   const buckets: CashBucket[] = [
     { key: "vencido", label: "Vencido", entradas: 0, salidas: 0, countEntradas: 0, countSalidas: 0 },
@@ -1017,13 +1034,25 @@ export async function cashFlowProjection(companyId: string) {
 
   for (const venta of ventas) {
     const bucket = bucketFor(venta.dueDate, venta.date);
-    bucket.entradas += documentSign(venta.documentType) * venta.totalAmount;
+    const abonado = venta.payments.reduce((a, p) => a + p.amount, 0);
+    const netoCobrable = Math.max(venta.totalAmount - venta.retentionAmount, 0);
+    const pendiente = documentSign(venta.documentType) * Math.max(netoCobrable - abonado, 0);
+    bucket.entradas += pendiente;
     bucket.countEntradas += 1;
   }
   for (const compra of compras) {
     const bucket = bucketFor(compra.dueDate, compra.date);
-    bucket.salidas += documentSign(compra.documentType) * compra.totalAmount;
+    const abonado = compra.payments.reduce((a, p) => a + p.amount, 0);
+    const pendiente = documentSign(compra.documentType) * Math.max(compra.totalAmount - abonado, 0);
+    bucket.salidas += pendiente;
     bucket.countSalidas += 1;
+  }
+  // Nómina mensual estimada: el líquido del último período cerrado se repite
+  // en los próximos 3 meses (sin contar documentos: es una estimación).
+  if (nominaEstimadaMensual > 0) {
+    for (const clave of ["mes0", "mes1", "mes2"]) {
+      index.get(clave)!.salidas += nominaEstimadaMensual;
+    }
   }
 
   const totalEntradas = buckets.reduce((acc, bucket) => acc + bucket.entradas, 0);
@@ -1037,6 +1066,8 @@ export async function cashFlowProjection(companyId: string) {
     netoProyectado: totalEntradas - totalSalidas,
     vencidoEntradas: vencido.entradas,
     vencidoSalidas: vencido.salidas,
+    nominaEstimadaMensual,
+    nominaEstimadaEtiqueta,
   };
 }
 

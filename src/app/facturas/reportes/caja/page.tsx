@@ -20,6 +20,13 @@ export default async function CashFlowPage() {
   const ctx = await requireContext("reportes");
   const flow = await cashFlowProjection(ctx.company.id);
   const netos = flow.buckets.map((bucket) => bucket.entradas - bucket.salidas);
+  const conAcumulado = flow.buckets.reduce<Array<{ bucket: (typeof flow.buckets)[number]; acumulado: number }>>(
+    (acc, bucket) => {
+      const previo = acc.length ? acc[acc.length - 1].acumulado : 0;
+      return [...acc, { bucket, acumulado: previo + bucket.entradas - bucket.salidas }];
+    },
+    [],
+  );
   const maxNeto = Math.max(1, ...netos.map((neto) => Math.abs(neto)));
 
   return (
@@ -62,11 +69,17 @@ export default async function CashFlowPage() {
           />
         </div>
         <div className="mt-2">
-          <AmountBasis base="total" nota="No descuenta retención." />
+          <AmountBasis base="total" nota="Saldos pendientes reales (total − retención − abonos), más nómina mensual estimada." />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           El saldo proyectado suma todo lo pendiente sin fecha límite: entradas menos salidas. Los
           reembolsos a pagadores se revisan en el reporte de pagos.
+          {flow.nominaEstimadaMensual > 0 ? (
+            <>
+              {" "}Se incluye una nómina estimada de <strong>{formatCLP(flow.nominaEstimadaMensual)}</strong> por
+              mes (último período cerrado {flow.nominaEstimadaEtiqueta}) en los próximos 3 meses.
+            </>
+          ) : null}
         </p>
       </section>
 
@@ -86,10 +99,11 @@ export default async function CashFlowPage() {
                 <th scope="col" className="px-3 py-2 text-right font-medium">Entra (por cobrar, con IVA)</th>
                 <th scope="col" className="px-3 py-2 text-right font-medium">Sale (por pagar, con IVA)</th>
                 <th scope="col" className="px-3 py-2 text-right font-medium">Saldo (con IVA)</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Saldo acumulado</th>
               </tr>
             </thead>
             <tbody>
-              {flow.buckets.map((bucket) => {
+              {conAcumulado.map(({ bucket, acumulado }) => {
                 const neto = bucket.entradas - bucket.salidas;
                 const vacio = bucket.entradas === 0 && bucket.salidas === 0;
                 return (
@@ -125,6 +139,9 @@ export default async function CashFlowPage() {
                           style={{ width: `${anchoRelativo(neto, maxNeto)}%` }}
                         />
                       </span>
+                    </td>
+                    <td className={"tabular whitespace-nowrap px-3 py-2.5 text-right align-top font-semibold " + (acumulado >= 0 ? "" : "text-danger")}>
+                      {formatCLP(acumulado)}
                     </td>
                   </tr>
                 );

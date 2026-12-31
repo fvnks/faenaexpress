@@ -285,6 +285,7 @@ const groups: SidebarGroup[] = [
       { href: "/facturas/contabilidad/asientos", label: "Libro diario", section: "contabilidad", icon: "documentos" },
       { href: "/facturas/contabilidad/plan", label: "Plan de cuentas", section: "contabilidad", icon: "configuracion" },
       { href: "/facturas/firma", label: "Firmas", section: "firma", icon: "documentos" },
+      { href: "/facturas/contabilidad/activos", label: "Activos fijos", section: "contabilidad", icon: "configuracion" },
     ],
   },
   {

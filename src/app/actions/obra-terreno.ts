@@ -124,3 +124,97 @@ export async function registrarHorometro(
   revalidatePath("/obras/maquinaria");
   return { ok: true, message: tipo === "MANTENCION" ? "Mantención registrada." : "Horómetro actualizado." };
 }
+
+/** Registra una mantención/ticket de taller y, si viene, su próxima fecha/horas. */
+export async function registrarMantencionFlota(
+  _prev: ObraActionState,
+  formData: FormData,
+): Promise<ObraActionState> {
+  const ctx = await requireObraContext("maquinaria");
+  if (!obraCanWrite(ctx, "maquinaria")) return { error: "Tu rol no permite registrar mantenciones." };
+
+  const maquinariaId = String(formData.get("maquinariaId") ?? "");
+  const descripcion = String(formData.get("descripcion") ?? "").trim();
+  const maq = await db.maquinaria.findFirst({ where: { id: maquinariaId, obraId: ctx.obra.id }, select: { id: true, nombre: true } });
+  if (!maq) return { error: "La maquinaria no existe." };
+  if (descripcion.length < 3) return { error: "Describe el trabajo de mantención." };
+
+  const numero = (v: string) => {
+    const n = Number(v.replace(/\./g, "").replace(",", "."));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const proximaHorometro = numero(String(formData.get("proximaHorometro") ?? ""));
+  const horometroAlMomento = numero(String(formData.get("horometroAlMomento") ?? ""));
+  const fechaRaw = String(formData.get("fecha") ?? "").trim();
+  await db.$transaction(async (tx) => {
+    await tx.mantencionMaquinaria.create({
+      data: {
+        maquinariaId,
+        fecha: /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw) ? new Date(`${fechaRaw}T00:00:00.000Z`) : new Date(),
+        tipo: String(formData.get("tipo") ?? "PREVENTIVA") === "CORRECTIVA" ? "CORRECTIVA" : "PREVENTIVA",
+        descripcion: descripcion.slice(0, 500),
+        costo: numero(String(formData.get("costo") ?? "")) ? Math.round(numero(String(formData.get("costo") ?? ""))!) : null,
+        horometroAlMomento,
+        proximaFecha: /^\d{4}-\d{2}-\d{2}$/.test(String(formData.get("proximaFecha") ?? "")) ? new Date(`${String(formData.get("proximaFecha"))}T00:00:00.000Z`) : null,
+        proximaHorometro,
+        proveedor: String(formData.get("proveedor") ?? "").trim() || null,
+        estado: String(formData.get("estado") ?? "COMPLETADA"),
+        createdById: ctx.user.id,
+      },
+    });
+    if (proximaHorometro != null) {
+      await tx.maquinaria.update({ where: { id: maquinariaId }, data: { proximaMantencion: proximaHorometro } });
+    }
+    if (horometroAlMomento != null) {
+      await tx.horometro.create({
+        data: { maquinariaId, horas: horometroAlMomento, tipo: "MANTENCION", descripcion: descripcion.slice(0, 200), createdById: ctx.user.id },
+      });
+      await tx.maquinaria.update({ where: { id: maquinariaId }, data: { horometro: horometroAlMomento } });
+    }
+  });
+  await recordObraAudit(ctx, {
+    action: "CREATE",
+    entityType: "MantencionMaquinaria",
+    entityId: maquinariaId,
+    summary: `Registró mantención en ${maq.nombre}: ${descripcion.slice(0, 80)}`,
+  });
+  revalidatePath("/obras/maquinaria");
+  return { ok: true, message: "Mantención registrada." };
+}
+
+/** Registra una carga de combustible de una maquinaria. */
+export async function registrarCargaCombustible(
+  _prev: ObraActionState,
+  formData: FormData,
+): Promise<ObraActionState> {
+  const ctx = await requireObraContext("maquinaria");
+  if (!obraCanWrite(ctx, "maquinaria")) return { error: "Tu rol no permite registrar combustible." };
+
+  const maquinariaId = String(formData.get("maquinariaId") ?? "");
+  const litros = Number(String(formData.get("litros") ?? "").replace(",", "."));
+  const maq = await db.maquinaria.findFirst({ where: { id: maquinariaId, obraId: ctx.obra.id }, select: { id: true, nombre: true } });
+  if (!maq) return { error: "La maquinaria no existe." };
+  if (!Number.isFinite(litros) || litros <= 0) return { error: "Ingresa los litros cargados." };
+
+  const montoRaw = String(formData.get("monto") ?? "").trim().replace(/\./g, "").replace(",", ".");
+  const monto = montoRaw ? Math.round(Number(montoRaw) || 0) : null;
+  const fechaRaw = String(formData.get("fecha") ?? "").trim();
+  await db.cargaCombustible.create({
+    data: {
+      maquinariaId,
+      fecha: /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw) ? new Date(`${fechaRaw}T00:00:00.000Z`) : new Date(),
+      litros,
+      monto: monto && monto > 0 ? monto : null,
+      operador: String(formData.get("operador") ?? "").trim() || null,
+      createdById: ctx.user.id,
+    },
+  });
+  await recordObraAudit(ctx, {
+    action: "CREATE",
+    entityType: "CargaCombustible",
+    entityId: maquinariaId,
+    summary: `Registró carga de ${litros} L en ${maq.nombre}.`,
+  });
+  revalidatePath("/obras/maquinaria");
+  return { ok: true, message: "Carga de combustible registrada." };
+}

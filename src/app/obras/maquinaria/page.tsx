@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
 import { obraCanWrite, requireObraContext } from "@/lib/obra-auth";
 import { cardClass } from "@/lib/ui";
-import { NuevaMaquinaria, NuevoHorometro } from "./acciones";
+import { formatDate } from "@/lib/money";
+import { NuevaCarga, NuevaMaquinaria, NuevaMantencion, NuevoHorometro } from "./acciones";
 
 export default async function ObraMaquinariaPage() {
   const ctx = await requireObraContext("maquinaria");
@@ -12,10 +13,11 @@ export default async function ObraMaquinariaPage() {
     orderBy: { nombre: "asc" },
     include: {
       horometros: { orderBy: { fecha: "desc" }, take: 5 },
+      mantenciones: { orderBy: { fecha: "desc" }, take: 5 },
+      cargasCombustible: { orderBy: { fecha: "desc" }, take: 5 },
     },
   });
 
-  const hoy = Date.now();
   const fmt = (v: number) => new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 }).format(v);
 
   return (
@@ -46,10 +48,21 @@ export default async function ObraMaquinariaPage() {
             <div className="mt-3"><NuevaMaquinaria /></div>
           </section>
           {maquinarias.length > 0 ? (
-            <section className={`${cardClass} p-5`}>
-              <h2 className="font-semibold">Registrar horómetro o mantención</h2>
-              <div className="mt-3"><NuevoHorometro maquinarias={maquinarias.map((m) => ({ id: m.id, nombre: m.nombre, horometro: m.horometro }))} /></div>
-            </section>
+            <>
+              <section className={`${cardClass} p-5`}>
+                <h2 className="font-semibold">Registrar horómetro o mantención</h2>
+                <div className="mt-3"><NuevoHorometro maquinarias={maquinarias.map((m) => ({ id: m.id, nombre: m.nombre, horometro: m.horometro }))} /></div>
+              </section>
+              <section className={`${cardClass} p-5`}>
+                <h2 className="font-semibold">Registrar mantención / ticket de taller</h2>
+                <p className="mt-1 text-xs text-muted-foreground">Incluye costo, proveedor y la próxima mantención por fecha u horómetro.</p>
+                <div className="mt-3"><NuevaMantencion maquinarias={maquinarias.map((m) => ({ id: m.id, nombre: m.nombre }))} /></div>
+              </section>
+              <section className={`${cardClass} p-5`}>
+                <h2 className="font-semibold">Registrar carga de combustible</h2>
+                <div className="mt-3"><NuevaCarga maquinarias={maquinarias.map((m) => ({ id: m.id, nombre: m.nombre }))} /></div>
+              </section>
+            </>
           ) : null}
         </>
       ) : null}
@@ -92,6 +105,37 @@ export default async function ObraMaquinariaPage() {
                       </li>
                     ))}
                   </ul>
+                ) : null}
+                {m.mantenciones.length > 0 ? (
+                  <div className="mt-4">
+                    <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Mantenciones / taller</p>
+                    <ul className="mt-1 divide-y divide-border text-xs text-muted-foreground">
+                      {m.mantenciones.map((mt) => (
+                        <li key={mt.id} className="flex justify-between gap-3 py-1.5">
+                          <span>
+                            {formatDate(mt.fecha)} · {mt.tipo === "CORRECTIVA" ? "Correctiva" : "Preventiva"} · {mt.descripcion}
+                            {mt.estado !== "COMPLETADA" ? ` (${mt.estado})` : ""}
+                          </span>
+                          <span className="tabular">{mt.costo != null ? `$${mt.costo.toLocaleString("es-CL")}` : "—"}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {m.cargasCombustible.length > 0 ? (
+                  <div className="mt-3">
+                    <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                      Combustible · {fmt(m.cargasCombustible.reduce((s, c) => s + c.litros, 0))} L (últimas cargas)
+                    </p>
+                    <ul className="mt-1 divide-y divide-border text-xs text-muted-foreground">
+                      {m.cargasCombustible.map((c) => (
+                        <li key={c.id} className="flex justify-between gap-3 py-1.5">
+                          <span>{formatDate(c.fecha)}{c.operador ? ` · ${c.operador}` : ""}</span>
+                          <span className="tabular">{fmt(c.litros)} L{c.monto != null ? ` · $${c.monto.toLocaleString("es-CL")}` : ""}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ) : null}
               </article>
             );

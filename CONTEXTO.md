@@ -27,8 +27,8 @@ Funcionalidades principales:
   bandejas, nómina con ITC automático y declaración Previred mensual (topes UF y tasas
   desde indicadores.cl, con registro declarado/pagado en el período), contabilidad MVP
   (asientos automáticos idempotentes desde ventas/compras/gastos/pagos/nómina/comisiones,
-  libro diario, balance de comprobación, borrador F29 y cierre mensual en
-  `/facturas/contabilidad`), ausencias, portal del
+  libro diario, balance de comprobación, borrador F29, cierre mensual y activos fijos
+  depreciables con asiento mensual en `/facturas/contabilidad`), ausencias, portal del
   trabajador (con canal Ley Karin anónimo), portal cliente en `/portal-cliente` (vinculado
   por `Partner.userId`: documentos, saldos y pago Webpay con la config TPV de la empresa),
   solicitudes de firma con hash en `/facturas/firma`, vacaciones, asistencia, SST liviano

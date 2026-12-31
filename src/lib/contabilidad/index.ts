@@ -6,9 +6,11 @@ import { db } from "@/lib/db";
 import { ventaContable } from "@/lib/ledger";
 import { documentSign, monthRange, toDateOnly, toISODate } from "@/lib/money";
 import { cargarDeclaracionPrevired } from "@/lib/rrhh/previred-data";
+import { cuotaPeriodo } from "./activos";
 import {
   CODIGOS_CUENTA,
   consolidarLineas,
+  lineasDepreciacionActivos,
   lineasAportesEmpleador,
   lineasComisionCierre,
   lineasCompra,
@@ -26,6 +28,7 @@ export const PLAN_CONTABLE_DEFAULT: { codigo: string; nombre: string; tipo: Tipo
   { codigo: CODIGOS_CUENTA.CUENTAS_POR_COBRAR, nombre: "Cuentas por cobrar comerciales", tipo: "ACTIVO" },
   { codigo: CODIGOS_CUENTA.IVA_CREDITO_FISCAL, nombre: "IVA crédito fiscal", tipo: "ACTIVO" },
   { codigo: CODIGOS_CUENTA.RETENCIONES_POR_RECUPERAR, nombre: "Retenciones por recuperar", tipo: "ACTIVO" },
+  { codigo: CODIGOS_CUENTA.DEPRECIACION_ACUMULADA, nombre: "Depreciación acumulada (contra-activo)", tipo: "ACTIVO" },
   { codigo: CODIGOS_CUENTA.CUENTAS_POR_PAGAR, nombre: "Cuentas por pagar comerciales", tipo: "PASIVO" },
   { codigo: CODIGOS_CUENTA.IVA_DEBITO_FISCAL, nombre: "IVA por pagar (débito fiscal)", tipo: "PASIVO" },
   { codigo: CODIGOS_CUENTA.REMUNERACIONES_POR_PAGAR, nombre: "Remuneraciones por pagar", tipo: "PASIVO" },
@@ -39,6 +42,7 @@ export const PLAN_CONTABLE_DEFAULT: { codigo: string; nombre: string; tipo: Tipo
   { codigo: CODIGOS_CUENTA.GASTOS_PERSONAL, nombre: "Gastos de personal", tipo: "GASTO" },
   { codigo: CODIGOS_CUENTA.COMPRAS_Y_GASTOS, nombre: "Compras y gastos operacionales", tipo: "GASTO" },
   { codigo: CODIGOS_CUENTA.COMISIONES, nombre: "Comisiones de ventas", tipo: "GASTO" },
+  { codigo: CODIGOS_CUENTA.GASTO_DEPRECIACION, nombre: "Gasto por depreciación", tipo: "GASTO" },
 ];
 
 export function periodoDesdeFecha(fecha: Date): string {
@@ -326,6 +330,22 @@ export async function generarAsientosPeriodo(
     } catch (error) {
       errores.push(`Aportes empleador ${periodo}: ${error instanceof Error ? error.message : "no se pudo calcular"}`);
     }
+  }
+
+  // --- Depreciación de activos fijos del período ---
+  const activos = await db.activoFijo.findMany({
+    where: { companyId, fechaAdquisicion: { lt: range.to } },
+    select: { costo: true, valorResidual: true, vidaUtilMeses: true, fechaAdquisicion: true, estado: true, fechaBaja: true },
+  });
+  const totalDepreciacion = activos.reduce((acc, a) => acc + cuotaPeriodo(a, periodo), 0);
+  if (totalDepreciacion > 0) {
+    await intentar(
+      "ASSET_DEPRECIATION",
+      periodo,
+      finPeriodo,
+      `Depreciación de activos fijos · ${periodo}`,
+      lineasDepreciacionActivos(totalDepreciacion),
+    );
   }
 
   // --- Comisiones cerradas del período ---

@@ -7,6 +7,7 @@ export const CODIGOS_CUENTA = {
   CUENTAS_POR_COBRAR: "1.1.03",
   IVA_CREDITO_FISCAL: "1.1.04",
   RETENCIONES_POR_RECUPERAR: "1.1.06",
+  DEPRECIACION_ACUMULADA: "1.1.07",
   CUENTAS_POR_PAGAR: "2.1.01",
   IVA_DEBITO_FISCAL: "2.1.02",
   REMUNERACIONES_POR_PAGAR: "2.1.03",
@@ -20,6 +21,7 @@ export const CODIGOS_CUENTA = {
   GASTOS_PERSONAL: "5.1.02",
   COMPRAS_Y_GASTOS: "5.1.03",
   COMISIONES: "5.1.04",
+  GASTO_DEPRECIACION: "5.1.05",
 } as const;
 
 export type LineaCalculo = { codigo: string; debe: number; haber: number };
@@ -142,6 +144,17 @@ export function lineasAportesEmpleador(total: number): LineaCalculo[] {
     [
       { codigo: CODIGOS_CUENTA.GASTOS_PERSONAL, debe: monto, haber: 0 },
       { codigo: CODIGOS_CUENTA.COTIZACIONES_POR_PAGAR, debe: 0, haber: monto },
+    ],
+    1,
+  );
+}
+
+export function lineasDepreciacionActivos(total: number): LineaCalculo[] {
+  const monto = Math.max(0, Math.round(total));
+  return orientar(
+    [
+      { codigo: CODIGOS_CUENTA.GASTO_DEPRECIACION, debe: monto, haber: 0 },
+      { codigo: CODIGOS_CUENTA.DEPRECIACION_ACUMULADA, debe: 0, haber: monto },
     ],
     1,
   );

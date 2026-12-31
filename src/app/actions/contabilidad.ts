@@ -13,7 +13,8 @@ import {
 } from "@/lib/contabilidad";
 import { db } from "@/lib/db";
 import { setFlash } from "@/lib/flash";
-import { formatPeriod, toDateOnly, toISODate } from "@/lib/money";
+import { depreciacionAcumulada, validarActivo } from "@/lib/contabilidad/activos";
+import { formatPeriod, toDateOnly, toISODate, todayDate } from "@/lib/money";
 
 export type ContabilidadState = { error?: string; ok?: boolean; mensaje?: string } | undefined;
 
@@ -184,4 +185,80 @@ export async function reabrirContableAction(formData: FormData): Promise<void> {
   });
   await setFlash("success", `Período ${formatPeriod(periodo)} reabierto`);
   redirect(volver(periodo));
+}
+
+// --- Activos fijos ------------------------------------------------------------
+
+export async function crearActivoAction(formData: FormData): Promise<void> {
+  const ctx = await requireContext("contabilidad");
+  if (!canWrite(ctx, "contabilidad")) redirect("/facturas/contabilidad/activos");
+  const numero = (clave: string) => Math.round(Number(texto(formData, clave).replace(/\./g, "").replace(",", ".")) || 0);
+  const input = {
+    codigo: texto(formData, "codigo"),
+    nombre: texto(formData, "nombre"),
+    costo: numero("costo"),
+    valorResidual: numero("valorResidual"),
+    vidaUtilMeses: numero("vidaUtilMeses"),
+  };
+  const errores = validarActivo(input);
+  const fechaRaw = texto(formData, "fechaAdquisicion");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaRaw)) errores.push("Ingresa la fecha de adquisición.");
+  if (errores.length) {
+    await setFlash("error", errores[0]);
+    redirect("/facturas/contabilidad/activos");
+  }
+  try {
+    const activo = await db.activoFijo.create({
+      data: {
+        companyId: ctx.company.id,
+        codigo: input.codigo,
+        nombre: input.nombre,
+        categoria: texto(formData, "categoria") || null,
+        fechaAdquisicion: toDateOnly(fechaRaw),
+        costo: input.costo,
+        valorResidual: input.valorResidual,
+        vidaUtilMeses: input.vidaUtilMeses,
+        createdById: ctx.user.id,
+      },
+    });
+    await recordAudit(ctx, {
+      action: "CREATE",
+      entityType: "ActivoFijo",
+      entityId: activo.id,
+      summary: `Registró el activo ${activo.codigo} · ${activo.nombre} por $${activo.costo.toLocaleString("es-CL")}.`,
+    });
+    await setFlash("success", "Activo registrado", `${activo.codigo} · ${activo.nombre}`);
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+      await setFlash("error", "Ya existe un activo con ese código en esta empresa");
+    } else {
+      await setFlash("error", "No se pudo registrar el activo", error instanceof Error ? error.message : undefined);
+    }
+  }
+  revalidatePath("/facturas/contabilidad/activos");
+  redirect("/facturas/contabilidad/activos");
+}
+
+export async function darBajaActivoAction(formData: FormData): Promise<void> {
+  const ctx = await requireContext("contabilidad");
+  if (!canWrite(ctx, "contabilidad")) redirect("/facturas/contabilidad/activos");
+  const id = texto(formData, "activoId");
+  const activo = await db.activoFijo.findFirst({ where: { id, companyId: ctx.company.id } });
+  if (!activo || activo.estado === "BAJA") redirect("/facturas/contabilidad/activos");
+  const fechaRaw = texto(formData, "fechaBaja");
+  const fechaBaja = /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw) ? toDateOnly(fechaRaw) : todayDate();
+  const acumulada = depreciacionAcumulada({ ...activo, estado: activo.estado, fechaBaja: null }, fechaBaja);
+  await db.activoFijo.update({
+    where: { id },
+    data: { estado: "BAJA", fechaBaja, motivoBaja: texto(formData, "motivo") || null },
+  });
+  await recordAudit(ctx, {
+    action: "UPDATE",
+    entityType: "ActivoFijo",
+    entityId: id,
+    summary: `Dio de baja el activo ${activo.codigo} · ${activo.nombre} (depreciación acumulada $${acumulada.toLocaleString("es-CL")}).`,
+  });
+  await setFlash("success", "Activo dado de baja", activo.nombre);
+  revalidatePath("/facturas/contabilidad/activos");
+  redirect("/facturas/contabilidad/activos");
 }

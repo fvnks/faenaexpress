@@ -918,6 +918,8 @@ model Maquinaria {
 
   obra       Obra        @relation(fields: [obraId], references: [id], onDelete: Cascade)
   horometros Horometro[]
+  mantenciones MantencionMaquinaria[]
+  cargasCombustible CargaCombustible[]
 
   @@index([obraId])
 }
@@ -933,6 +935,47 @@ model Horometro {
   createdAt   DateTime @default(now())
 
   maquinaria Maquinaria @relation(fields: [maquinariaId], references: [id], onDelete: Cascade)
+
+  @@index([maquinariaId, fecha])
+}
+
+/** Mantención/ticket de taller de una maquinaria (preventiva o correctiva). */
+model MantencionMaquinaria {
+  id               String    @id @default(cuid())
+  maquinariaId     String
+  fecha            DateTime  @db.Date
+  tipo             String    @default("PREVENTIVA") // PREVENTIVA | CORRECTIVA
+  descripcion      String
+  costo            Int?
+  horometroAlMomento Float?
+  proximaFecha     DateTime? @db.Date
+  proximaHorometro Float?
+  proveedor        String?
+  estado           String    @default("COMPLETADA") // PROGRAMADA | EN_REPARACION | COMPLETADA
+  createdById      String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  maquinaria Maquinaria @relation(fields: [maquinariaId], references: [id], onDelete: Cascade)
+  createdBy  User       @relation("MantencionCreadaPor", fields: [createdById], references: [id])
+
+  @@index([maquinariaId, fecha])
+  @@index([estado])
+}
+
+/** Carga de combustible de una maquinaria (litros, monto y operador). */
+model CargaCombustible {
+  id           String   @id @default(cuid())
+  maquinariaId String
+  fecha        DateTime @db.Date
+  litros       Float
+  monto        Int?
+  operador     String?
+  createdById  String
+  createdAt    DateTime @default(now())
+
+  maquinaria Maquinaria @relation(fields: [maquinariaId], references: [id], onDelete: Cascade)
+  createdBy  User       @relation("CombustibleRegistradoPor", fields: [createdById], references: [id])
 
   @@index([maquinariaId, fecha])
 }
@@ -1817,6 +1860,9 @@ model User {
   cierresContables             CierreContable[]    @relation("CierreContablePor")
   partnerPortal                Partner?
   firmasCreadas                FirmaSolicitud[]    @relation("FirmaCreadaPor")
+  mantencionesCreadas          MantencionMaquinaria[] @relation("MantencionCreadaPor")
+  combustiblesRegistrados      CargaCombustible[]  @relation("CombustibleRegistradoPor")
+  activosCreados               ActivoFijo[]        @relation("ActivoCreadoPor")
 }
 
 // Códigos de recuperación: por si el cliente pierde su teléfono. Se muestran
@@ -2050,6 +2096,7 @@ model Company {
   cierresContables      CierreContable[]
   pagosPortal           PagoPortalIntento[]
   firmasSolicitudes     FirmaSolicitud[]
+  activosFijos          ActivoFijo[]
   productLots           ProductLot[]
   bankAccounts          BankAccount[]
   bankMovements         BankMovement[]
@@ -3572,6 +3619,31 @@ model CierreContable {
 
   @@unique([companyId, periodo])
   @@index([companyId])
+}
+
+/** Activo fijo depreciable: línea recta sobre la vida útil según el SII. */
+model ActivoFijo {
+  id                String    @id @default(cuid())
+  companyId         String
+  codigo            String
+  nombre            String
+  categoria         String?
+  fechaAdquisicion  DateTime  @db.Date
+  costo             Int
+  valorResidual     Int       @default(0)
+  vidaUtilMeses     Int
+  estado            String    @default("ACTIVO") // ACTIVO | BAJA
+  fechaBaja         DateTime? @db.Date
+  motivoBaja        String?
+  createdById       String
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("ActivoCreadoPor", fields: [createdById], references: [id])
+
+  @@unique([companyId, codigo])
+  @@index([companyId, estado])
 }
 
 /** Intento de pago online del portal cliente (Webpay); el pago real es el Payment al confirmar. */
